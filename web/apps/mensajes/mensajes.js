@@ -13,6 +13,8 @@
 
 (() => {
   const APP_ID = "messages";
+  const RECENT_EMOJIS_STORAGE_KEY = "dp-phone:mensajes:recent-emojis";
+  const MAX_RECENT_EMOJIS = 8;
 
   // Asegura que el icono de carita de emoji exista en DPPhoneIconify desde este JS
   if (window.DPPhoneIconify && !window.DPPhoneIconify["mood-smile"]) {
@@ -23,31 +25,49 @@
     };
   }
 
-  const EMOJI_BANK = [
-    "😀",
-    "😂",
-    "🤣",
-    "😍",
-    "🥰",
-    "😎",
-    "🤔",
-    "😭",
-    "😡",
-    "👍",
-    "👎",
-    "❤️",
-    "🔥",
-    "🎉",
-    "📍",
-    "💸",
-    "🚗",
-    "🚨",
-    "🏥",
-    "👌",
+  const EMOTICON_GROUPS = [
+    {
+      label: "Alegres",
+      items: ["(＾▽＾)", "(｡◕‿◕｡)", "(≧▽≦)", "ヽ(・∀・)ﾉ", "(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧"],
+    },
+    {
+      label: "Reacciones",
+      items: ["(¬‿¬)", "(￣ヘ￣)", "(╯°□°）╯︵ ┻━┻", "¯\\_(ツ)_/¯", "(ง'̀-'́)ง"],
+    },
+    {
+      label: "Cariño",
+      items: ["(づ｡◕‿‿◕｡)づ", "(♡˙︶˙♡)", "( ˘ ³˘)♥", "(っ˘з(˘⌣˘ )"],
+    },
+    { label: "Animales", items: ["／(=･ x ･=)＼", "ฅ^•ﻌ•^ฅ", "(=^･ω･^=)", "ʕ•ᴥ•ʔ"] },
+    {
+      label: "ASCII",
+      items: [":-)", ":-(", ";-)", ":-D", ":-P", "<3", "</3", "¯\\_(ツ)_/¯", "(ง'̀-'́)ง"],
+    },
+  ];
+
+  const SYMBOL_GROUPS = [
+    {
+      label: "Comunes",
+      items: ["✓", "✔", "✕", "✖", "•", "…", "∞", "№", "©", "®", "™", "§", "¶"],
+    },
+    {
+      label: "Flechas",
+      items: ["←", "↑", "→", "↓", "↔", "↕", "↖", "↗", "↘", "↙", "⇐", "⇒", "⇧", "⇩"],
+    },
+    {
+      label: "Estrellas y formas",
+      items: ["★", "☆", "✦", "✧", "◆", "◇", "■", "□", "●", "○", "▲", "△", "♥", "♡"],
+    },
+    {
+      label: "Matemáticas",
+      items: ["+", "−", "×", "÷", "=", "≠", "≈", "≤", "≥", "√", "∑", "π", "％", "±"],
+    },
+    { label: "Monedas", items: ["$", "€", "£", "¥", "₽", "₩", "¢", "₹"] },
   ];
 
   const PLUS_MENU_ITEMS = [
-    { id: "photo", label: "Foto", sub: "Galería o cámara", icon: "photo" },
+    { id: "take-photo", label: "Sacar foto", sub: "Abrir cámara", icon: "camera" },
+    { id: "photo", label: "Galería", sub: "Fotos y vídeos", icon: "photo" },
     { id: "location", label: "Ubicación", sub: "Punto actual en mapa", icon: "map-pin" },
     {
       id: "live-location",
@@ -61,7 +81,6 @@
       sub: "Compartir ficha de contacto",
       icon: "address-book",
     },
-    { id: "sticker", label: "Sticker", sub: "Pegatinas del chat", icon: "sparkles" },
     { id: "bank", label: "Banco", sub: "Pagar o pedir dinero", icon: "coins" },
     {
       id: "account",
@@ -775,15 +794,6 @@
           </div>
         </div>
 
-        <div class="m2-media-camera-top">
-          <button type="button" class="m2-media-cam-btn" id="m2-media-take-photo-btn">
-            ${icon("camera-plus", "ui-icon")}
-            <span>Sacar foto</span>
-          </button>
-        </div>
-
-        <div class="m2-media-gal-label">GALERÍA (PULSA HASTA 5 FOTOS O VÍDEOS Y ESCRIBE TEXTO SI QUIERES)</div>
-
         <div class="m2-media-grid">
           ${
             items.length
@@ -912,6 +922,8 @@
     mediaPickerOpen: false,
     selectedMedia: [], // Máximo 5 elementos: { url, video }
     subPicker: null, // null | "bank" | "account" | "docs" | "emoji"
+    emojiTab: "emoji",
+    recentEmojis: null,
     msgContext: null, // { msgId, x, y } para mensajes propios (mine)
     editingMsgId: null,
     editingProfile: false,
@@ -941,6 +953,81 @@
 
   const icon = (name, cls = "ui-icon") =>
     typeof window.iconifySvg === "function" ? window.iconifySvg(name, cls) : "";
+
+  function loadRecentEmojis() {
+    if (Array.isArray(msgState.recentEmojis)) return msgState.recentEmojis;
+
+    try {
+      const stored = window.localStorage.getItem(RECENT_EMOJIS_STORAGE_KEY);
+      const parsed = stored ? JSON.parse(stored) : [];
+      if (!Array.isArray(parsed)) {
+        throw new TypeError("El historial de emojis recientes no es una lista.");
+      }
+      msgState.recentEmojis = [
+        ...new Set(parsed.filter((emoji) => typeof emoji === "string" && emoji.length > 0)),
+      ].slice(0, MAX_RECENT_EMOJIS);
+    } catch (error) {
+      console.warn("[DP-Phone] No se pudieron cargar los emojis recientes.", error);
+      msgState.recentEmojis = [];
+    }
+
+    return msgState.recentEmojis;
+  }
+
+  function rememberRecentEmoji(emoji) {
+    const recentEmojis = [
+      emoji,
+      ...loadRecentEmojis().filter((recentEmoji) => recentEmoji !== emoji),
+    ].slice(0, MAX_RECENT_EMOJIS);
+    msgState.recentEmojis = recentEmojis;
+
+    try {
+      window.localStorage.setItem(RECENT_EMOJIS_STORAGE_KEY, JSON.stringify(recentEmojis));
+    } catch (error) {
+      console.warn("[DP-Phone] No se pudieron guardar los emojis recientes.", error);
+    }
+
+    return recentEmojis;
+  }
+
+  function renderRecentEmojiButtons(recentEmojis) {
+    return recentEmojis
+      .map(
+        (emoji, index) => `
+          <button
+            type="button"
+            class="m2-picker-item m2-emoji-recent"
+            data-m2-recent-emoji="${esc(emoji)}"
+            title="Insertar emoji reciente"
+            aria-label="Emoji reciente ${index + 1}">${esc(emoji)}</button>
+        `,
+      )
+      .join("");
+  }
+
+  function updateRecentEmojiButtons(container, recentEmojis) {
+    if (!container) return;
+    const recentList = container.querySelector("[data-m2-recent-list]");
+    if (!recentList) return;
+
+    recentList.innerHTML = renderRecentEmojiButtons(recentEmojis);
+    recentList.hidden = recentEmojis.length === 0;
+  }
+
+  function insertDraftText(text) {
+    const input = document.getElementById("m2-draft-inp");
+    const draft = msgState.draft || "";
+    const start = input ? input.selectionStart : draft.length;
+    const end = input ? input.selectionEnd : start;
+    const nextDraft = `${draft.slice(0, start)}${text}${draft.slice(end)}`;
+
+    msgState.draft = nextDraft;
+    if (!input) return;
+
+    input.value = nextDraft;
+    input.focus();
+    input.setSelectionRange(start + text.length, start + text.length);
+  }
 
   function showSection() {
     if (typeof window.hideOverlayApps === "function") window.hideOverlayApps();
@@ -1178,16 +1265,32 @@
         </div>
       `;
     } else if (m.type === "location") {
+      const placeLabel = m.place || "Vespucci Blvd / Prosperity St";
+      const zoneLabel = m.zone || "Vespucci · Los Santos";
       inner = `
         <div class="m2-loc-box">
-          <div class="m2-loc-map-mock">
-            ${icon("map-pin", "ui-icon")}
-            <span>MAPA DE MUESTRA</span>
-          </div>
-          <div class="m2-loc-meta">
-            <strong>UBICACIÓN COMPARTIDA</strong>
-            <span>${esc(m.place || "Los Santos")}</span>
-            <button type="button" class="m2-loc-route-btn" data-m2-demo="Poner rumbo en GPS a ${esc(m.place)} (demo)">
+          <div class="m2-loc-inner-card">
+            <div class="m2-loc-top-strip">
+              <span class="m2-loc-pin-circle">${icon("map-pin", "ui-icon")}</span>
+              <div class="m2-loc-top-titles">
+                <span class="m2-loc-kicker">UBICACIÓN COMPARTIDA</span>
+                <small class="m2-loc-zone">${esc(zoneLabel)}</small>
+              </div>
+            </div>
+
+            <div class="m2-loc-place-panel">
+              <strong>${esc(placeLabel)}</strong>
+              <span>Marcador listo para ruta en el mapa</span>
+            </div>
+
+            <button
+              type="button"
+              class="m2-loc-route-btn"
+              data-m2-set-gps="1"
+              data-m2-gps-place="${esc(placeLabel)}"
+              data-m2-gps-x="${esc(m.x ?? 195.5)}"
+              data-m2-gps-y="${esc(m.y ?? -933.7)}"
+            >
               ${icon("map-2", "ui-icon")}<span>Poner rumbo</span>
             </button>
           </div>
@@ -1290,18 +1393,18 @@
       groupAvatarHtml =
         info.isSavedContact && info.avatarUrl
           ? `<div class="m2-msg-member-avatar"><img src="${esc(info.avatarUrl)}" alt="${esc(info.profileName)}" onerror="this.parentElement.textContent='${esc(info.initials)}'" /></div>`
-          : `<div class="m2-msg-member-avatar is-initials" style="border-color:${esc(info.color)}44;color:${esc(info.color)}">${esc(info.initials)}</div>`;
+          : `<div class="m2-msg-member-avatar is-initials" style="--member-color:${esc(info.color)}">${esc(info.initials)}</div>`;
 
       if (info.isSavedContact) {
         senderHeaderHtml = `
           <div class="m2-group-sender-row">
-            <span class="m2-sender" style="color:${esc(info.color)}">${esc(info.profileName)}</span>
+            <span class="m2-sender" style="--sender-color:${esc(info.color)}">${esc(info.profileName)}</span>
           </div>
         `;
       } else {
         senderHeaderHtml = `
           <div class="m2-group-sender-row">
-            <span class="m2-sender" style="color:${esc(info.color)}">~ ${esc(info.profileName)}</span>
+            <span class="m2-sender" style="--sender-color:${esc(info.color)}">~ ${esc(info.profileName)}</span>
             <span class="m2-sender-num">${esc(info.contactNumber)}</span>
           </div>
         `;
@@ -1364,10 +1467,69 @@
     if (!msgState.subPicker) return "";
 
     if (msgState.subPicker === "emoji") {
+      const recentEmojis = loadRecentEmojis();
+      const renderItemGroup = (groups, attribute) =>
+        groups
+          .map(
+            (group) => `
+              <section class="m2-picker-group">
+                <h3>${esc(group.label)}</h3>
+                <div class="m2-picker-grid">
+                  ${group.items
+                    .map(
+                      (item) => `
+                        <button type="button" class="m2-picker-item" ${attribute}="${esc(item)}" title="${esc(item)}">
+                          ${esc(item)}
+                        </button>
+                      `,
+                    )
+                    .join("")}
+                </div>
+              </section>
+            `,
+          )
+          .join("");
+
       return `
-        <div class="m2-sub-sheet">
-          <div class="m2-emoji-grid">
-            ${EMOJI_BANK.map((em) => `<button type="button" class="m2-emoji-cell" data-m2-em="${em}">${em}</button>`).join("")}
+        <div class="m2-sub-sheet m2-emoji-sheet" data-m2-emoji-picker>
+          <div class="m2-picker-tabs" role="tablist" aria-label="Tipo de contenido">
+            <button
+              type="button"
+              class="m2-picker-tab ${msgState.emojiTab === "emoji" ? "active" : ""}"
+              role="tab"
+              aria-selected="${msgState.emojiTab === "emoji"}"
+              data-m2-picker-tab="emoji">${icon("mood-smile", "ui-icon")}<span>Emojis</span></button>
+            <button
+              type="button"
+              class="m2-picker-tab ${msgState.emojiTab === "ascii" ? "active" : ""}"
+              role="tab"
+              aria-selected="${msgState.emojiTab === "ascii"}"
+              data-m2-picker-tab="ascii">${icon("hash", "ui-icon")}<span>ASCII</span></button>
+            <button
+              type="button"
+              class="m2-picker-tab ${msgState.emojiTab === "symbols" ? "active" : ""}"
+              role="tab"
+              aria-selected="${msgState.emojiTab === "symbols"}"
+              data-m2-picker-tab="symbols">${icon("sparkles", "ui-icon")}<span>Símbolos</span></button>
+          </div>
+          <div class="m2-picker-panel m2-emoji-panel" role="tabpanel" data-m2-picker-panel="emoji" ${msgState.emojiTab === "emoji" ? "" : "hidden"}>
+            <emoji-picker
+              class="dark m2-native-emoji-picker"
+              data-source="apps/mensajes/vendor/emoji-picker-element/emoji-data-es.json"
+              locale="es"
+              aria-label="Selector de emojis"></emoji-picker>
+            <div
+              class="m2-emoji-recents"
+              data-m2-recent-list
+              role="group"
+              aria-label="Emojis recientes"
+              ${recentEmojis.length ? "" : "hidden"}>${renderRecentEmojiButtons(recentEmojis)}</div>
+          </div>
+          <div class="m2-picker-panel m2-picker-content" role="tabpanel" data-m2-picker-panel="ascii" ${msgState.emojiTab === "ascii" ? "" : "hidden"}>
+            ${renderItemGroup(EMOTICON_GROUPS, "data-m2-picker-insert")}
+          </div>
+          <div class="m2-picker-panel m2-picker-content" role="tabpanel" data-m2-picker-panel="symbols" ${msgState.emojiTab === "symbols" ? "" : "hidden"}>
+            ${renderItemGroup(SYMBOL_GROUPS, "data-m2-picker-insert")}
           </div>
         </div>
       `;
@@ -1450,7 +1612,7 @@
     ];
 
     return `
-      <div class="m2-wa-menu" style="left:${Math.max(10, msgState.msgContext.x)}px;top:${Math.max(54, msgState.msgContext.y)}px" role="menu">
+      <div class="m2-wa-menu" style="--menu-left:${Math.max(10, msgState.msgContext.x)}px;--menu-top:${Math.max(54, msgState.msgContext.y)}px" role="menu">
         ${actions
           .map(
             (a) => `
@@ -1674,6 +1836,20 @@
         </section>
       </div>
     `;
+
+    const emojiPicker = sec.querySelector("emoji-picker");
+    if (emojiPicker) {
+      if (window.DPPhoneEmojiPickerI18n) {
+        emojiPicker.i18n = window.DPPhoneEmojiPickerI18n;
+      }
+      emojiPicker.addEventListener("emoji-click", (e) => {
+        const emoji = e.detail?.unicode;
+        if (typeof emoji === "string" && emoji) {
+          updateRecentEmojiButtons(sec, rememberRecentEmoji(emoji));
+          insertDraftText(emoji);
+        }
+      });
+    }
 
     const shouldKeepFocus = Boolean(msgState.keepDraftFocus);
     msgState.keepDraftFocus = false;
@@ -1913,10 +2089,34 @@
         return;
       }
 
-      const emCell = e.target.closest("[data-m2-em]");
-      if (emCell) {
-        msgState.draft = `${msgState.draft || ""}${emCell.dataset.m2Em}`;
-        renderMessagesApp();
+      const pickerTab = e.target.closest("[data-m2-picker-tab]");
+      if (pickerTab) {
+        msgState.emojiTab = pickerTab.dataset.m2PickerTab;
+        const picker = sec.querySelector("[data-m2-emoji-picker]");
+        picker?.querySelectorAll("[data-m2-picker-tab]").forEach((tab) => {
+          const isActive = tab === pickerTab;
+          tab.classList.toggle("active", isActive);
+          tab.setAttribute("aria-selected", String(isActive));
+        });
+        picker?.querySelectorAll("[data-m2-picker-panel]").forEach((panel) => {
+          panel.hidden = panel.dataset.m2PickerPanel !== msgState.emojiTab;
+        });
+        return;
+      }
+
+      const recentEmojiButton = e.target.closest("[data-m2-recent-emoji]");
+      if (recentEmojiButton) {
+        const emoji = recentEmojiButton.dataset.m2RecentEmoji || "";
+        if (emoji) {
+          updateRecentEmojiButtons(sec, rememberRecentEmoji(emoji));
+          insertDraftText(emoji);
+        }
+        return;
+      }
+
+      const pickerItem = e.target.closest("[data-m2-picker-insert]");
+      if (pickerItem) {
+        insertDraftText(pickerItem.dataset.m2PickerInsert || "");
         return;
       }
 
@@ -1936,21 +2136,57 @@
           return;
         }
         if (kind === "location") {
-          activeChat.messages.push({
-            id: `m-${Date.now()}`,
-            mine: true,
-            sender: "Tú",
-            type: "location",
-            place: "Vespucci Blvd / Prosperity St (demo)",
-            time: "Ahora",
-          });
-          touchChat(activeChat, "Ubicación compartida");
-          msgState.notice = "Ubicación puntual enviada al chat (demo)";
-          renderMessagesApp();
+          const fallbackPlace = "Vespucci Blvd / Prosperity St";
+          const fallbackZone = "Vespucci · Los Santos";
+          const fallbackX = 195.5;
+          const fallbackY = -933.7;
+
+          const pushLocationMsg = (loc) => {
+            const placeName = (loc && loc.place) || fallbackPlace;
+            const zoneName = (loc && loc.zone) || fallbackZone;
+            const posX = typeof loc?.x === "number" ? loc.x : fallbackX;
+            const posY = typeof loc?.y === "number" ? loc.y : fallbackY;
+
+            activeChat.messages.push({
+              id: `m-${Date.now()}`,
+              mine: true,
+              sender: "Tú",
+              type: "location",
+              place: placeName,
+              zone: zoneName,
+              x: posX,
+              y: posY,
+              time: "Ahora",
+            });
+            touchChat(activeChat, "Ubicación compartida");
+            msgState.notice = `Ubicación compartida: ${placeName}`;
+            renderMessagesApp();
+            scrollMessagesToBottom();
+          };
+
+          if (typeof window.nui === "function") {
+            window
+              .nui("getCurrentLocation", {})
+              .then((res) => {
+                if (res && typeof res.x === "number" && typeof res.y === "number") {
+                  pushLocationMsg(res);
+                } else {
+                  pushLocationMsg(null);
+                }
+              })
+              .catch(() => pushLocationMsg(null));
+          } else {
+            pushLocationMsg(null);
+          }
           return;
         }
         if (kind === "live-location") {
           startLiveLocationSim(activeChat);
+          renderMessagesApp();
+          return;
+        }
+        if (kind === "take-photo") {
+          msgState.plusMenuOpen = false;
           renderMessagesApp();
           return;
         }
@@ -1960,12 +2196,6 @@
           msgState.msgContext = null;
           renderMessagesApp();
           refreshGalleryFromDb();
-          return;
-        }
-        if (kind === "sticker") {
-          msgState.draft = `${msgState.draft || ""} [Sticker · demo]`.trim();
-          msgState.notice = "Sticker preparado en el mensaje (demo)";
-          renderMessagesApp();
           return;
         }
         if (kind === "contact") {
@@ -2103,6 +2333,19 @@
           }
           renderMessagesApp();
         }
+        return;
+      }
+
+      const gpsBtn = e.target.closest("[data-m2-set-gps]");
+      if (gpsBtn) {
+        const place = gpsBtn.dataset.m2GpsPlace || "Ubicación";
+        const x = Number(gpsBtn.dataset.m2GpsX);
+        const y = Number(gpsBtn.dataset.m2GpsY);
+        if (typeof window.nui === "function" && Number.isFinite(x) && Number.isFinite(y)) {
+          window.nui("setGps", { x, y, place }).catch(() => {});
+        }
+        msgState.notice = `Rumbo marcado en el GPS: ${place}`;
+        renderMessagesApp();
         return;
       }
     });

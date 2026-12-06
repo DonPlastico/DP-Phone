@@ -158,7 +158,7 @@
 
 .store-progress span {
     display: block;
-    width: 0;
+    width: var(--store-progress, 0);
     height: 100%;
     background: #fff;
     transition: width 120ms linear;
@@ -1447,6 +1447,7 @@
 
 .store-rating-fill {
     height: 100%;
+    width: var(--rating-progress);
     border-radius: 2px;
     background: #ffffff;
 }

@@ -1323,6 +1323,36 @@ RegisterNUICallback('setGps', function(data, cb)
     end
 end)
 
+RegisterNuiCallback('getCurrentLocation', function(_, cb)
+    local ped = cache.ped
+    local coords = GetEntityCoords(ped)
+    local streetHash, crossingHash = GetStreetNameAtCoord(coords.x, coords.y, coords.z)
+    local streetName = GetStreetNameFromHashKey(streetHash)
+    local crossingName = crossingHash ~= 0 and GetStreetNameFromHashKey(crossingHash) or ''
+    local zoneCode = GetNameOfZone(coords.x, coords.y, coords.z)
+    local zoneLabel = GetLabelText(zoneCode)
+    if not zoneLabel or zoneLabel == 'NULL' then
+        zoneLabel = zoneCode
+    end
+
+    local placeText = streetName
+    if crossingName ~= '' and crossingName ~= streetName then
+        placeText = ('%s / %s'):format(streetName, crossingName)
+    end
+    if not placeText or placeText == '' then
+        placeText = zoneLabel
+    end
+
+    cb({
+        ok = true,
+        x = coords.x + 0.0,
+        y = coords.y + 0.0,
+        z = coords.z + 0.0,
+        place = placeText,
+        zone = zoneLabel
+    })
+end)
+
 RegisterNUICallback('cameraFacing', function(data, cb)
     cb(1)
     if type(data) == 'table' and (data.facing == 'front' or data.facing == 'back') then

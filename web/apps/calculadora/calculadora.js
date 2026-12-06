@@ -952,7 +952,7 @@
         <button type="button" class="calc-key fn" data-calc-act="prog-hex" data-val="F" ${!hexAllowed ? "disabled" : ""}>F</button>
         <button type="button" class="calc-key fn" data-calc-act="prog-sign">+/−</button>
         <button type="button" class="calc-key num" data-calc-act="prog-digit" data-val="0">0</button>
-        <button type="button" class="calc-key eq" data-calc-act="prog-eq" style="grid-column: span 2;">=</button>
+        <button type="button" class="calc-key eq" data-calc-act="prog-eq" data-dp-style="dp-calculadora-grid-column-span-2">=</button>
       </div>
     `;
   }

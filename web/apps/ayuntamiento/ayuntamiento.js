@@ -161,7 +161,7 @@
     return `
       <div class="mun-logo-box">
         <img src="${esc(src)}" alt="" class="${cls}" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';" />
-        <div class="mun-logo-fallback" style="display:none">${icon(fbName || "building-community", "ui-icon")}</div>
+        <div class="mun-logo-fallback" data-dp-style="dp-ayuntamiento-display-none">${icon(fbName || "building-community", "ui-icon")}</div>
       </div>
     `;
   }

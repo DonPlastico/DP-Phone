@@ -1074,3 +1074,37 @@
     height: 16px;
 }
 
+/* Static markup styles moved from JavaScript templates. */
+#phone [data-dp-style="dp-vibora-background-ff5a52"] {
+    background: #ff5a52;
+}
+#phone [data-dp-style="dp-vibora-background-ffa500"] {
+    background: #ffa500;
+}
+#phone [data-dp-style="dp-vibora-background-ffea00"] {
+    background: #ffea00;
+}
+#phone [data-dp-style="dp-vibora-background-8be36a"] {
+    background: #8be36a;
+}
+#phone [data-dp-style="dp-vibora-background-5a9eff"] {
+    background: #5a9eff;
+}
+#phone [data-dp-style="dp-vibora-background-c48bff"] {
+    background: #c48bff;
+}
+#phone [data-dp-style="dp-vibora-background-ffffff"] {
+    background: #ffffff;
+}
+#phone [data-dp-style="dp-vibora-background-00ffff"] {
+    background: #00ffff;
+}
+#phone [data-dp-style="dp-vibora-background-ff0000"] {
+    background: #ff0000;
+}
+#phone [data-dp-style="dp-vibora-width-280px"] {
+    width: 280px;
+}
+#phone [data-dp-style="dp-vibora-margin-top-8px-padding-4px-12px-font-size-11px-width-100"] {
+    margin-top: 8px;padding: 4px 12px;font-size: 11px;width: 100%;
+}

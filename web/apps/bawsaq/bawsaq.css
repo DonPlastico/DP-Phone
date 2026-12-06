@@ -310,6 +310,7 @@
 
 .bsq-fill {
     height: 100%;
+    width: var(--fill-width);
     background: #ffffff;
 }
 
@@ -385,6 +386,7 @@
 
 .bsq-spark-bar {
     width: 100%;
+    height: var(--spark-height);
     border-radius: 2px 2px 0 0;
     background: rgba(255, 255, 255, 0.78);
     transition: height 0.16s ease;
@@ -527,3 +529,7 @@
     font-size: calc(10px * var(--text-scale, 1));
 }
 
+/* Static markup styles moved from JavaScript templates. */
+#phone [data-dp-style="dp-bawsaq-margin-top-10px"] {
+    margin-top:10px;
+}

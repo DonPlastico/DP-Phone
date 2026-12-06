@@ -490,3 +490,11 @@
 .m2-bundle-caption {
     margin-top: 4px !important;
 }
+
+/* Static markup styles moved from JavaScript templates. */
+#phone [data-dp-style="dp-llamar-margin-top-6px"] {
+    margin-top:6px;
+}
+#phone [data-dp-style="dp-llamar-margin-top-10px"] {
+    margin-top:10px;
+}

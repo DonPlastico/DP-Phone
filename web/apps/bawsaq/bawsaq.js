@@ -279,7 +279,7 @@
               const isDip = val < 35;
               return `
                 <div class="bsq-spark-slot">
-                  <span class="bsq-spark-bar ${isDip ? "is-dip" : ""}" style="height:${val}%"></span>
+                  <span class="bsq-spark-bar ${isDip ? "is-dip" : ""}" style="--spark-height:${val}%"></span>
                 </div>
               `;
             })
@@ -327,7 +327,7 @@
                     <span>Venta/Subasta: ${c.marketOfferPct}%</span>
                   </div>
                   <div class="bsq-track">
-                    <div class="bsq-fill" style="width:${Math.min(100, c.playerPct + c.marketOfferPct)}%"></div>
+                    <div class="bsq-fill" style="--fill-width:${Math.min(100, c.playerPct + c.marketOfferPct)}%"></div>
                   </div>
                 </div>
 
@@ -502,7 +502,7 @@
                   .join("")}
               </div>
 
-              <div class="bsq-btn-row" style="margin-top:10px">
+              <div class="bsq-btn-row" data-dp-style="dp-bawsaq-margin-top-10px">
                 <button type="button" class="bsq-action-btn primary" data-bsq-action="Gestionar rack ${r.rackId}">
                   ${icon("cpu", "ui-icon")}
                   <span>Gestionar rack</span>

@@ -1,3 +1,248 @@
+
+
+/* HTML templates moved from index.html. */
+(()=>{
+  const files_app_root = document.getElementById("files-app");
+  if (!files_app_root) throw new Error("Missing HTML root #files-app");
+  files_app_root.innerHTML = [
+    "          <header class=\"files-topbar\">",
+    "            <div class=\"files-brand\">",
+    "              <div class=\"files-brand-badge\" data-iconify=\"folder\" aria-hidden=\"true\"></div>",
+    "              <div class=\"files-brand-copy\">",
+    "                <span class=\"files-eyebrow\">IFRUIT OS · GESTOR DOCUMENTAL</span>",
+    "                <div class=\"files-title-line\">",
+    "                  <h2>Archivos</h2>",
+    "                  <span class=\"files-chip\" id=\"files-total-chip\">0 archivos</span>",
+    "                </div>",
+    "              </div>",
+    "            </div>",
+    "",
+    "            <nav class=\"files-tabs\" role=\"tablist\" aria-label=\"Secciones de Archivos\">",
+    "              <button",
+    "                type=\"button\"",
+    "                class=\"files-tab active\"",
+    "                role=\"tab\"",
+    "                aria-selected=\"true\"",
+    "                data-files-page=\"explorer\">",
+    "                <span class=\"ui-icon\" data-iconify=\"folder\"></span>",
+    "                <span>Explorador</span>",
+    "              </button>",
+    "              <button",
+    "                type=\"button\"",
+    "                class=\"files-tab\"",
+    "                role=\"tab\"",
+    "                aria-selected=\"false\"",
+    "                data-files-page=\"drafts\">",
+    "                <span class=\"ui-icon\" data-iconify=\"edit\"></span>",
+    "                <span>Borradores</span>",
+    "                <span class=\"files-tab-badge\" id=\"files-drafts-badge\">0</span>",
+    "              </button>",
+    "              <button",
+    "                type=\"button\"",
+    "                class=\"files-tab\"",
+    "                role=\"tab\"",
+    "                aria-selected=\"false\"",
+    "                data-files-page=\"printer\">",
+    "                <span class=\"ui-icon\" data-iconify=\"printer\"></span>",
+    "                <span>Impresora</span>",
+    "                <span class=\"files-tab-badge\" id=\"files-queue-badge\">0</span>",
+    "              </button>",
+    "            </nav>",
+    "",
+    "            <div class=\"files-topbar-right\">",
+    "              <div class=\"expandable-search files-search-box\" id=\"files-search-container\">",
+    "                <span class=\"ui-icon search-icon\" data-iconify=\"search\"></span>",
+    "                <input",
+    "                  id=\"files-search-input\"",
+    "                  type=\"text\"",
+    "                  placeholder=\"Buscar por título, código o texto…\"",
+    "                  autocomplete=\"off\" />",
+    "                <button",
+    "                  type=\"button\"",
+    "                  class=\"clear-search-btn\"",
+    "                  tabindex=\"-1\"",
+    "                  title=\"Borrar\"",
+    "                  aria-label=\"Borrar búsqueda\">",
+    "                  <span class=\"ui-icon\" data-iconify=\"x\"></span>",
+    "                </button>",
+    "              </div>",
+    "",
+    "              <button type=\"button\" class=\"files-new-btn\" id=\"files-btn-new-doc\">",
+    "                <span class=\"ui-icon\" data-iconify=\"file-plus\"></span>",
+    "                <span>Nuevo</span>",
+    "              </button>",
+    "            </div>",
+    "          </header>",
+    "",
+    "          <div class=\"files-body\">",
+    "            <!-- PÁGINA 1: EXPLORADOR (BARRA LATERAL ÚNICA A LA IZQUIERDA + REJILLA A ANCHO/ALTO COMPLETO) -->",
+    "            <div class=\"files-page\" id=\"files-page-explorer\">",
+    "              <div class=\"files-kpis-row\" id=\"files-kpis-row\"></div>",
+    "",
+    "              <div class=\"files-workspace-grid\">",
+    "                <aside class=\"files-sidebar-col\">",
+    "                  <div class=\"files-sidebar-block\">",
+    "                    <div class=\"files-sec-head\">",
+    "                      <span class=\"files-eyebrow\">VISTA Y TIPOS</span>",
+    "                    </div>",
+    "                    <div class=\"files-nav-list\" id=\"files-type-nav\"></div>",
+    "                  </div>",
+    "",
+    "                  <div class=\"files-sidebar-block\">",
+    "                    <div class=\"files-sec-head\">",
+    "                      <span class=\"files-eyebrow\">CARPETAS</span>",
+    "                      <button type=\"button\" class=\"files-mini-btn\" id=\"files-btn-new-folder\">",
+    "                        <span class=\"ui-icon\" data-iconify=\"folder-plus\"></span>",
+    "                        <span>Carpeta</span>",
+    "                      </button>",
+    "                    </div>",
+    "                    <div class=\"files-folders-list\" id=\"files-folders-list\"></div>",
+    "                  </div>",
+    "                </aside>",
+    "",
+    "                <main class=\"files-docs-col\">",
+    "                  <div class=\"files-sec-head\">",
+    "                    <div>",
+    "                      <span class=\"files-eyebrow\" id=\"files-current-scope-eyebrow\"",
+    "                        >EXPLORACIÓN</span",
+    "                      >",
+    "                      <h3 id=\"files-current-folder-label\">Todos los archivos</h3>",
+    "                    </div>",
+    "                    <span class=\"files-count-label\" id=\"files-filtered-count\"",
+    "                      >0 elementos</span",
+    "                    >",
+    "                  </div>",
+    "                  <div class=\"files-docs-grid\" id=\"files-docs-grid\"></div>",
+    "                </main>",
+    "              </div>",
+    "            </div>",
+    "",
+    "            <!-- PÁGINA 2: BORRADORES DEDICADOS -->",
+    "            <div class=\"files-page\" id=\"files-page-drafts\" hidden>",
+    "              <div class=\"files-sec-head\">",
+    "                <div>",
+    "                  <span class=\"files-eyebrow\">DOCUMENTOS Y CONTRATOS EN PREPARACIÓN</span>",
+    "                  <h3>Borradores</h3>",
+    "                </div>",
+    "                <span class=\"files-pill\" id=\"files-drafts-count-pill\">0 borradores</span>",
+    "              </div>",
+    "              <div class=\"files-docs-grid\" id=\"files-drafts-grid\"></div>",
+    "            </div>",
+    "",
+    "            <!-- PÁGINA 3: IMPRESORA CERCANA (GTA V PROP) E HISTORIAL -->",
+    "            <div class=\"files-page\" id=\"files-page-printer\" hidden>",
+    "              <div class=\"files-printer-banner\" id=\"files-printer-status-card\">",
+    "                <div class=\"files-printer-banner-left\">",
+    "                  <span class=\"files-printer-icon\" data-iconify=\"printer\"></span>",
+    "                  <div>",
+    "                    <span class=\"files-eyebrow\">ENLACE FÍSICO GTA V · PROP IMPRESORA</span>",
+    "                    <h3 id=\"files-printer-status-title\">Comprobando impresora cercana…</h3>",
+    "                    <p id=\"files-printer-status-desc\">",
+    "                      Acércate a un prop de impresora en el mundo para enviar documentos a",
+    "                      papel (pendiente de entregar ítem físico en inventario).",
+    "                    </p>",
+    "                  </div>",
+    "                </div>",
+    "                <div class=\"files-printer-banner-actions\">",
+    "                  <button",
+    "                    type=\"button\"",
+    "                    class=\"files-btn-secondary\"",
+    "                    id=\"files-btn-check-printer\">",
+    "                    <span class=\"ui-icon\" data-iconify=\"refresh\"></span>",
+    "                    <span>Buscar impresora</span>",
+    "                  </button>",
+    "                </div>",
+    "              </div>",
+    "",
+    "              <div class=\"files-printer-grid\">",
+    "                <div class=\"files-printer-col\">",
+    "                  <div class=\"files-sec-head\">",
+    "                    <span class=\"files-eyebrow\">LISTOS PARA ENVIAR A IMPRESORA</span>",
+    "                    <span class=\"files-count-label\">1 clic para imprimir</span>",
+    "                  </div>",
+    "                  <div class=\"files-print-queue-list\" id=\"files-print-queue-list\"></div>",
+    "                </div>",
+    "",
+    "                <div class=\"files-printer-col\">",
+    "                  <div class=\"files-sec-head\">",
+    "                    <span class=\"files-eyebrow\">REGISTRO DE IMPRESIONES</span>",
+    "                    <span class=\"files-count-label\" id=\"files-printed-history-count\"",
+    "                      >0 impresos</span",
+    "                    >",
+    "                  </div>",
+    "                  <div",
+    "                    class=\"files-printed-history-list\"",
+    "                    id=\"files-printed-history-list\"></div>",
+    "                </div>",
+    "              </div>",
+    "            </div>",
+    "          </div>",
+    "",
+    "          <!-- MODAL AMPLIO DE VISOR / EDITOR / NUEVA CARPETA -->",
+    "          <div class=\"files-modal-backdrop\" id=\"files-doc-modal\" hidden>",
+    "            <div",
+    "              class=\"files-modal-card\"",
+    "              role=\"dialog\"",
+    "              aria-modal=\"true\"",
+    "              aria-labelledby=\"files-modal-title\">",
+    "              <header class=\"files-modal-header\">",
+    "                <div>",
+    "                  <span class=\"files-eyebrow\" id=\"files-modal-eyebrow\">DOCUMENTO</span>",
+    "                  <h3 id=\"files-modal-title\">Detalle del archivo</h3>",
+    "                </div>",
+    "                <button",
+    "                  type=\"button\"",
+    "                  class=\"files-modal-close\"",
+    "                  id=\"files-modal-close\"",
+    "                  aria-label=\"Cerrar\">",
+    "                  <span class=\"ui-icon\" data-iconify=\"x\"></span>",
+    "                </button>",
+    "              </header>",
+    "",
+    "              <div class=\"files-modal-body\" id=\"files-modal-body\"></div>",
+    "",
+    "              <footer class=\"files-modal-footer\" id=\"files-modal-footer\"></footer>",
+    "            </div>",
+    "          </div>",
+    "",
+    "          <!-- MODAL DE CONFIRMACIÓN DE BORRADO -->",
+    "          <div class=\"files-modal-backdrop\" id=\"files-confirm-modal\" hidden>",
+    "            <div",
+    "              class=\"files-modal-card files-confirm-card\"",
+    "              role=\"dialog\"",
+    "              aria-modal=\"true\"",
+    "              aria-labelledby=\"files-confirm-title\">",
+    "              <header class=\"files-modal-header\">",
+    "                <div>",
+    "                  <span class=\"files-eyebrow\">CONFIRMACIÓN REQUERIDA</span>",
+    "                  <h3 id=\"files-confirm-title\">Eliminar archivo</h3>",
+    "                </div>",
+    "                <button",
+    "                  type=\"button\"",
+    "                  class=\"files-modal-close\"",
+    "                  id=\"files-confirm-close\"",
+    "                  aria-label=\"Cerrar\">",
+    "                  <span class=\"ui-icon\" data-iconify=\"x\"></span>",
+    "                </button>",
+    "              </header>",
+    "",
+    "              <div class=\"files-modal-body\" id=\"files-confirm-body\"></div>",
+    "",
+    "              <footer class=\"files-modal-footer\">",
+    "                <button type=\"button\" class=\"files-btn-secondary\" id=\"files-confirm-cancel\">",
+    "                  Cancelar",
+    "                </button>",
+    "                <button type=\"button\" class=\"files-btn-danger\" id=\"files-confirm-accept\">",
+    "                  <span class=\"ui-icon\" data-iconify=\"trash\"></span>",
+    "                  <span>Sí, eliminar</span>",
+    "                </button>",
+    "              </footer>",
+    "            </div>",
+    "          </div>",
+    "        ",
+  ].join("\n");
+})();
+
 // ==========================================
 // ARCHIVOS (files) — GESTOR DOCUMENTAL, BORRADORES, ARCHIVO E IMPRESORA
 // ==========================================
@@ -557,8 +802,8 @@
     if (titleEl) titleEl.textContent = title || "Confirmar eliminación";
     bodyEl.innerHTML = `
       <div class="files-doc-sheet">
-        <strong style="color:#ffffff;font-size:calc(14px * var(--text-scale))">¿Seguro que deseas eliminar este elemento?</strong>
-        <p class="files-doc-sheet-text" style="color:rgba(255,255,255,0.68)">${esc(description || "Esta acción no se puede deshacer.")}</p>
+        <strong data-dp-style="dp-archivos-color-ffffff-font-size-calc-14px-var-text-scale">¿Seguro que deseas eliminar este elemento?</strong>
+        <p class="files-doc-sheet-text" data-dp-style="dp-archivos-color-rgba-255-255-255-0-68">${esc(description || "Esta acción no se puede deshacer.")}</p>
       </div>
     `;
     modal.hidden = false;
@@ -780,7 +1025,7 @@
     if (docsGridEl) {
       docsGridEl.innerHTML = filtered.length
         ? filtered.map(renderDocCard).join("")
-        : `<div class="gallery-empty" style="grid-column:1/-1"><span class="ui-icon" data-iconify="folder"></span><p>No hay archivos en esta vista.</p></div>`;
+        : `<div class="gallery-empty" data-dp-style="dp-archivos-grid-column-1-1"><span class="ui-icon" data-iconify="folder"></span><p>No hay archivos en esta vista.</p></div>`;
     }
 
     // Pestaña Borradores
@@ -792,7 +1037,7 @@
     if (draftsGridEl) {
       draftsGridEl.innerHTML = draftsList.length
         ? draftsList.map(renderDocCard).join("")
-        : `<div class="gallery-empty" style="grid-column:1/-1"><span class="ui-icon" data-iconify="edit"></span><p>No tienes borradores guardados.</p></div>`;
+        : `<div class="gallery-empty" data-dp-style="dp-archivos-grid-column-1-1"><span class="ui-icon" data-iconify="edit"></span><p>No tienes borradores guardados.</p></div>`;
     }
 
     // Pestaña Impresora
@@ -948,7 +1193,7 @@
         </div>
         <div class="files-templates-bar" id="files-templates-bar">
           <span class="files-eyebrow">PLANTILLAS:</span>
-          <span id="files-templates-chips-wrap" style="display:inline-flex;gap:6px;flex-wrap:wrap">${renderTemplateButtons()}</span>
+          <span id="files-templates-chips-wrap" data-dp-style="dp-archivos-display-inline-flex-gap-6px-flex-wrap-wrap">${renderTemplateButtons()}</span>
           <button type="button" class="files-template-chip" id="files-tpl-blank">En blanco</button>
         </div>
       `
@@ -958,7 +1203,7 @@
         <span>Título</span>
         <input type="text" id="files-edit-title" class="files-field-input" maxlength="80" value="${esc(existing?.title || "")}" placeholder="Ej: Contrato de Compraventa.pdf" />
       </label>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
+      <div data-dp-style="dp-archivos-display-grid-grid-template-columns-1fr-1fr-1fr-gap-10px">
         <div class="files-field-label">
           <span>Tipo</span>
           ${buildCustomSelectHtml(

@@ -1375,4 +1375,10 @@
     color: #ff847d;
 }
 
-
+/* Static markup styles moved from JavaScript templates. */
+#phone [data-dp-style="dp-tiempo-width-100"] {
+    width: 100%;
+}
+#phone [data-dp-style="dp-tiempo-width-84"] {
+    width: 84%;
+}

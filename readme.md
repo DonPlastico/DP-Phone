@@ -72,6 +72,14 @@
 
 ---
 
+## 🧩 Estructura de la interfaz
+
+`web/index.html` conserva el esqueleto del teléfono y las anclas que necesitan los módulos. El marcado de cada aplicación se monta desde su propio archivo `web/apps/<app>/<app>.js`; las pantallas y controles generales se montan desde `web/script.js`. Cada módulo inserta su marcado antes de inicializar sus referencias al DOM.
+
+Los estilos estáticos viven en `web/styles.css` o en el CSS de la aplicación correspondiente. En JavaScript solo se mantienen propiedades CSS calculadas durante la ejecución, como colores, porcentajes y coordenadas.
+
+---
+
 ## 📋 Requisitos Previos
 
 Asegúrate de tener instalados los siguientes recursos antes de iniciar **DP-Phone**:
@@ -266,6 +274,123 @@ DP-Phone/
 │   ├── 📄 tablet_verde_lima.ydr
 │   └── 📄 tablet_verde_oliva.ydr
 ├── 📁 web
+│   ├── 📁 apps
+│   │   ├── 📁 a-domicilio
+│   │   │   ├── 🎨 a-domicilio.css
+│   │   │   └── 📄 a-domicilio.js
+│   │   ├── 📁 ajustes
+│   │   │   ├── 🎨 ajustes.css
+│   │   │   └── 📄 ajustes.js
+│   │   ├── 📁 archivos
+│   │   │   ├── 🎨 archivos.css
+│   │   │   └── 📄 archivos.js
+│   │   ├── 📁 asistencia
+│   │   │   ├── 🎨 asistencia.css
+│   │   │   └── 📄 asistencia.js
+│   │   ├── 📁 ayuntamiento
+│   │   │   ├── 🎨 ayuntamiento.css
+│   │   │   └── 📄 ayuntamiento.js
+│   │   ├── 📁 banco
+│   │   │   ├── 🎨 banco.css
+│   │   │   └── 📄 banco.js
+│   │   ├── 📁 bawsaq
+│   │   │   ├── 🎨 bawsaq.css
+│   │   │   └── 📄 bawsaq.js
+│   │   ├── 📁 calculadora
+│   │   │   ├── 🎨 calculadora.css
+│   │   │   └── 📄 calculadora.js
+│   │   ├── 📁 camara
+│   │   │   ├── 🎨 camara.css
+│   │   │   └── 📄 camara.js
+│   │   ├── 📁 comms
+│   │   │   ├── 🎨 comms.css
+│   │   │   └── 📄 comms.js
+│   │   ├── 📁 correo
+│   │   │   ├── 🎨 correo.css
+│   │   │   └── 📄 correo.js
+│   │   ├── 📁 cupido
+│   │   │   ├── 🎨 cupido.css
+│   │   │   └── 📄 cupido.js
+│   │   ├── 📁 darkchat
+│   │   │   ├── 🎨 darkchat.css
+│   │   │   └── 📄 darkchat.js
+│   │   ├── 📁 dynasty8
+│   │   │   ├── 🎨 dynasty8.css
+│   │   │   └── 📄 dynasty8.js
+│   │   ├── 📁 ems
+│   │   │   ├── 🎨 ems.css
+│   │   │   └── 📄 ems.js
+│   │   ├── 📁 eventos
+│   │   │   ├── 🎨 eventos.css
+│   │   │   └── 📄 eventos.js
+│   │   ├── 📁 fusion
+│   │   │   ├── 🎨 fusion.css
+│   │   │   └── 📄 fusion.js
+│   │   ├── 📁 galeria
+│   │   │   ├── 🎨 galeria.css
+│   │   │   └── 📄 galeria.js
+│   │   ├── 📁 garaje
+│   │   │   ├── 🎨 garaje.css
+│   │   │   └── 📄 garaje.js
+│   │   ├── 📁 licencias
+│   │   │   ├── 🎨 licencias.css
+│   │   │   └── 📄 licencias.js
+│   │   ├── 📁 llamar
+│   │   │   ├── 🎨 llamar.css
+│   │   │   └── 📄 llamar.js
+│   │   ├── 📁 mascota
+│   │   │   ├── 🎨 mascota.css
+│   │   │   └── 📄 mascota.js
+│   │   ├── 📁 mdt
+│   │   │   ├── 🎨 mdt.css
+│   │   │   └── 📄 mdt.js
+│   │   ├── 📁 mensajes
+│   │   │   ├── 🎨 mensajes.css
+│   │   │   ├── 📄 mensajes.js
+│   │   │   ├── 📄 emoji-picker-setup.js
+│   │   │   └── 📁 vendor/emoji-picker-element
+│   │   │       ├── 📄 picker.js
+│   │   │       ├── 📄 database.js
+│   │   │       ├── 📄 emoji-data-es.json
+│   │   │       ├── 📁 i18n
+│   │   │       │   └── 📄 es.js
+│   │   │       └── 📄 LICENSE-*.txt
+│   │   ├── 📁 mi-salud
+│   │   │   ├── 🎨 mi-salud.css
+│   │   │   └── 📄 mi-salud.js
+│   │   ├── 📁 notas
+│   │   │   ├── 🎨 notas.css
+│   │   │   └── 📄 notas.js
+│   │   ├── 📁 rockola
+│   │   │   ├── 🎨 rockola.css
+│   │   │   └── 📄 rockola.js
+│   │   ├── 📁 social
+│   │   │   ├── 🎨 social.css
+│   │   │   └── 📄 social.js
+│   │   ├── 📁 taller
+│   │   │   ├── 🎨 taller.css
+│   │   │   └── 📄 taller.js
+│   │   ├── 📁 taxi
+│   │   │   ├── 🎨 taxi.css
+│   │   │   └── 📄 taxi.js
+│   │   ├── 📁 tiempo
+│   │   │   ├── 🎨 tiempo.css
+│   │   │   └── 📄 tiempo.js
+│   │   ├── 📁 tienda
+│   │   │   ├── 🎨 tienda.css
+│   │   │   └── 📄 tienda.js
+│   │   ├── 📁 tribunal
+│   │   │   ├── 🎨 tribunal.css
+│   │   │   └── 📄 tribunal.js
+│   │   ├── 📁 trivial
+│   │   │   ├── 🎨 trivial.css
+│   │   │   └── 📄 trivial.js
+│   │   ├── 📁 vibora
+│   │   │   ├── 🎨 vibora.css
+│   │   │   └── 📄 vibora.js
+│   │   └── 📁 weazel-news
+│   │       ├── 🎨 weazel-news.css
+│   │       └── 📄 weazel-news.js
 │   ├── 📁 images
 │   │   ├── 📁 backgrounds
 │   │   │   ├── 🖼️ bg_0.webp
@@ -284,52 +409,21 @@ DP-Phone/
 │   │   ├── 🖼️ ems-logo.webp
 │   │   ├── 🖼️ ifruit-logo.webp
 │   │   └── 🖼️ lspd-logo.webp
-│   ├── 📁 apps
-│   │   ├── 📁 a-domicilio (📄 a-domicilio.js, 🎨 a-domicilio.css)
-│   │   ├── 📁 ajustes (📄 ajustes.js, 🎨 ajustes.css)
-│   │   ├── 📁 archivos (📄 archivos.js, 🎨 archivos.css)
-│   │   ├── 📁 asistencia (📄 asistencia.js, 🎨 asistencia.css)
-│   │   ├── 📁 ayuntamiento (📄 ayuntamiento.js, 🎨 ayuntamiento.css)
-│   │   ├── 📁 banco (📄 banco.js, 🎨 banco.css)
-│   │   ├── 📁 bawsaq (📄 bawsaq.js, 🎨 bawsaq.css)
-│   │   ├── 📁 calculadora (📄 calculadora.js, 🎨 calculadora.css)
-│   │   ├── 📁 camara (📄 camara.js, 🎨 camara.css)
-│   │   ├── 📁 comms (📄 comms.js, 🎨 comms.css; código compartido)
-│   │   ├── 📁 correo (📄 correo.js, 🎨 correo.css)
-│   │   ├── 📁 cupido (📄 cupido.js, 🎨 cupido.css)
-│   │   ├── 📁 darkchat (📄 darkchat.js, 🎨 darkchat.css)
-│   │   ├── 📁 dynasty8 (📄 dynasty8.js, 🎨 dynasty8.css)
-│   │   ├── 📁 ems (📄 ems.js, 🎨 ems.css)
-│   │   ├── 📁 eventos (📄 eventos.js, 🎨 eventos.css)
-│   │   ├── 📁 fusion (📄 fusion.js, 🎨 fusion.css)
-│   │   ├── 📁 galeria (📄 galeria.js, 🎨 galeria.css)
-│   │   ├── 📁 garaje (📄 garaje.js, 🎨 garaje.css)
-│   │   ├── 📁 licencias (📄 licencias.js, 🎨 licencias.css)
-│   │   ├── 📁 llamar (📄 llamar.js, 🎨 llamar.css)
-│   │   ├── 📁 mascota (📄 mascota.js, 🎨 mascota.css; mascota virtual)
-│   │   ├── 📁 mdt (📄 mdt.js, 🎨 mdt.css)
-│   │   ├── 📁 mensajes (📄 mensajes.js, 🎨 mensajes.css)
-│   │   ├── 📁 mi-salud (📄 mi-salud.js, 🎨 mi-salud.css)
-│   │   ├── 📁 notas (📄 notas.js, 🎨 notas.css)
-│   │   ├── 📁 rockola (📄 rockola.js, 🎨 rockola.css)
-│   │   ├── 📁 social (📄 social.js, 🎨 social.css)
-│   │   ├── 📁 taller (📄 taller.js, 🎨 taller.css)
-│   │   ├── 📁 taxi (📄 taxi.js, 🎨 taxi.css)
-│   │   ├── 📁 tiempo (📄 tiempo.js, 🎨 tiempo.css)
-│   │   ├── 📁 tienda (📄 tienda.js, 🎨 tienda.css)
-│   │   ├── 📁 tribunal (📄 tribunal.js, 🎨 tribunal.css)
-│   │   ├── 📁 trivial (📄 trivial.js, 🎨 trivial.css)
-│   │   ├── 📁 vibora (📄 vibora.js, 🎨 vibora.css)
-│   │   └── 📁 weazel-news (📄 weazel-news.js, 🎨 weazel-news.css)
 │   ├── 📄 iconify.js
-│   ├── 📄 script.js
 │   ├── 🌐 index.html
+│   ├── 📄 script.js
 │   └── 🎨 styles.css
 ├── 📄 config.lua
 ├── 📄 fxmanifest.lua
 └── 📝 readme.md
 ```
 </details>
+
+---
+
+### Selector de contenido de Mensajes
+
+El selector integra `emoji-picker-element` 1.30.0 y `emoji-picker-element-data` 1.9.0, con interfaz y datos en español empaquetados localmente para funcionar sin conexión. Incluye categorías y los ocho emojis usados más recientemente, guardados localmente; ASCII y símbolos se organizan en pestañas propias con el mismo estilo visual. Los GIFs quedan fuera de esta versión offline.
 
 ---
 

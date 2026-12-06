@@ -2997,3 +2997,7 @@
     margin-left: auto;
 }
 
+/* Static markup styles moved from JavaScript templates. */
+#phone [data-dp-style="dp-licencias-grid-column-1-1"] {
+    grid-column: 1 / -1;
+}

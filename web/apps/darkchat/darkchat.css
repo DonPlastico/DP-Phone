@@ -384,6 +384,15 @@
     flex-shrink: 0;
 }
 
+#darkchat-app .gn-avatar.has-image {
+    border-color: var(--avatar-color);
+}
+
+#darkchat-app .gn-avatar.has-color {
+    background: var(--avatar-color);
+    color: #101012;
+}
+
 #darkchat-app .gn-avatar.sm {
     width: 32px;
     height: 32px;
@@ -1204,6 +1213,7 @@
     border: 2px solid transparent;
     cursor: pointer;
     padding: 0;
+    background: var(--swatch-color);
 }
 
 #darkchat-app .gn-color-swatch.active {

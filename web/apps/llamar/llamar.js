@@ -128,7 +128,7 @@
             </button>
           </div>
 
-          <div class="call-controls-grid" style="margin-top:6px">
+          <div class="call-controls-grid" data-dp-style="dp-llamar-margin-top-6px">
             <button type="button" class="hub-btn-xs" data-jump-msg-num="${esc(callUi.targetNumber)}" data-jump-msg-name="${esc(callUi.targetName)}">
               ${icon("message-circle", "ui-icon")}<span>Ir a Mensajes</span>
             </button>
@@ -140,7 +140,7 @@
           ${
             callUi.tab === "keypad"
               ? `
-            <div class="call-pad" style="margin-top:10px">
+            <div class="call-pad" data-dp-style="dp-llamar-margin-top-10px">
               ${keys.map((k) => `<button type="button" class="call-pad-key" data-pad-k="${k}">${k}</button>`).join("")}
             </div>
           `

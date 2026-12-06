@@ -900,3 +900,7 @@
     color: #101012;
 }
 
+/* Static markup styles moved from JavaScript templates. */
+#phone [data-dp-style="dp-calculadora-grid-column-span-2"] {
+    grid-column: span 2;
+}

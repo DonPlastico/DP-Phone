@@ -267,7 +267,7 @@
     return `
       <div class="ast-emblem-box">
         <img src="${esc(srv.logo)}" alt="${esc(srv.name)}" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';" />
-        <div class="ast-emblem-fallback" style="display:none">${icon(srv.fallback || "lifebuoy", "ui-icon")}</div>
+        <div class="ast-emblem-fallback" data-dp-style="dp-asistencia-display-none">${icon(srv.fallback || "lifebuoy", "ui-icon")}</div>
       </div>
     `;
   }
@@ -288,7 +288,7 @@
           <div class="ast-bar-row">
             <div>
               <span class="ast-kicker">DIRECTORIO DE SERVICIOS</span>
-              <div class="ast-filter-pills" style="margin-top:4px">
+              <div class="ast-filter-pills" data-dp-style="dp-asistencia-margin-top-4px">
                 <button type="button" class="ast-filter-pill ${categoryFilter === "all" ? "active" : ""}" data-ast-filter="all">Todos (${SERVICES.length})</button>
                 <button type="button" class="ast-filter-pill ${categoryFilter === "emergency" ? "active" : ""}" data-ast-filter="emergency">Emergencias</button>
                 <button type="button" class="ast-filter-pill ${categoryFilter === "vehicles" ? "active" : ""}" data-ast-filter="vehicles">Grúa y Taxi</button>
@@ -353,7 +353,7 @@
                 </button>
               </div>
 
-              <div class="ast-quick-channel-bar" style="margin-top:8px">
+              <div class="ast-quick-channel-bar" data-dp-style="dp-asistencia-margin-top-8px">
                 <button type="button" class="ast-btn" data-ast-action="anon-call" data-ast-srv="${esc(activeSrv.id)}">
                   ${icon("eye-off", "ui-icon")}
                   <span>Llamada anónima</span>
@@ -364,7 +364,7 @@
                 </button>
               </div>
 
-              <div class="ast-input-wrap" style="margin-top:8px">
+              <div class="ast-input-wrap" data-dp-style="dp-asistencia-margin-top-8px">
                 <div class="ast-input-top">
                   <span>Motivo o detalle del aviso</span>
                   <small>${messageText.length}/280</small>
@@ -376,7 +376,7 @@
                   placeholder="${esc(activeSrv.placeholder)}">${esc(messageText)}</textarea>
               </div>
 
-              <div class="ast-chips-wrap" style="margin-top:7px">
+              <div class="ast-chips-wrap" data-dp-style="dp-asistencia-margin-top-7px">
                 ${activeSrv.presets
                   .map(
                     (p) => `
@@ -388,7 +388,7 @@
                   .join("")}
               </div>
 
-              <div class="ast-options-stack" style="margin-top:8px">
+              <div class="ast-options-stack" data-dp-style="dp-asistencia-margin-top-8px">
                 <div class="ast-option-line">
                   <div>
                     <small>Prioridad de muestra</small>
@@ -439,7 +439,7 @@
               </div>
             </div>
 
-            <div class="ast-footer-cta" style="margin-top:8px">
+            <div class="ast-footer-cta" data-dp-style="dp-asistencia-margin-top-8px">
               <button type="button" class="ast-cta-main" data-ast-action="dispatch" data-ast-srv="${esc(activeSrv.id)}">
                 ${icon("bell", "ui-icon")}
                 <span>Mandar alerta</span>
@@ -478,11 +478,11 @@
       historyFilter === "all" ? DEMO_LOGS : DEMO_LOGS.filter((l) => l.kind === historyFilter);
 
     return `
-      <div class="ast-directory-col" style="flex:1">
+      <div class="ast-directory-col" data-dp-style="dp-asistencia-flex-1">
         <div class="ast-bar-row">
           <div>
             <span class="ast-kicker">REGISTRO DE PRUEBA · SIN CONEXIÓN</span>
-            <div class="ast-filter-pills" style="margin-top:4px">
+            <div class="ast-filter-pills" data-dp-style="dp-asistencia-margin-top-4px">
               <button type="button" class="ast-filter-pill ${historyFilter === "all" ? "active" : ""}" data-ast-hfilter="all">Todo</button>
               <button type="button" class="ast-filter-pill ${historyFilter === "dispatch" ? "active" : ""}" data-ast-hfilter="dispatch">Alertas</button>
               <button type="button" class="ast-filter-pill ${historyFilter === "call" ? "active" : ""}" data-ast-hfilter="call">Llamadas</button>
@@ -505,7 +505,7 @@
                 <span class="ast-unit-count">${esc(log.time)}</span>
               </div>
               <strong>${esc(log.title)}</strong>
-              <span style="font-size:11px;color:rgba(255,255,255,0.55)">${esc(log.note)}</span>
+              <span data-dp-style="dp-asistencia-font-size-11px-color-rgba-255-255-255-0-55">${esc(log.note)}</span>
             </div>
           `,
             )

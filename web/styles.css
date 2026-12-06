@@ -1190,6 +1190,14 @@ button {
     margin-top: 2px;
 }
 
+.notification-dot.is-visible {
+    display: block;
+}
+
+.dl-ring-fg {
+    stroke-dasharray: var(--download-progress) 100;
+}
+
 .desktop-status-right {
     gap: 12px;
     display: flex;
@@ -3709,6 +3717,7 @@ input[type="search"]::-webkit-search-results-decoration {
     margin-left: var(--recent-margin-left, -220px) !important;
     transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
     will-change: transform;
+    z-index: var(--stack-order);
 }
 
 .recents-stack-card:first-child {
@@ -4354,4 +4363,24 @@ input[type="search"]::-webkit-search-results-decoration {
     background: #ffffff !important;
     color: #111114 !important;
     border-color: #ffffff !important;
+}
+
+/* Static markup styles moved from JavaScript templates. */
+#phone [data-dp-style="dp-core-display-none"] {
+    display: none;
+}
+#phone [data-dp-style="dp-core-p-0-7"] {
+    --p: 0.7;
+}
+#phone [data-dp-style="dp-core-p-0-5"] {
+    --p: 0.5;
+}
+#phone [data-dp-style="dp-core-width-100"] {
+    width: 100%;
+}
+#phone [data-dp-style="dp-core-width-85"] {
+    width: 85%;
+}
+#phone [data-dp-style="dp-core-width-80"] {
+    width: 80%;
 }

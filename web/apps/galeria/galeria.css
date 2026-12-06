@@ -2158,4 +2158,41 @@
     border: 1px solid rgba(255, 255, 255, 0.16) !important;
 }
 
+/* Static markup styles moved from JavaScript templates. */
+.gallery-album-color-dot {
+    width: 10px;
+    height: 10px;
+    flex-shrink: 0;
+    background: var(--album-color);
+}
 
+#phone [data-dp-style="dp-galeria-background-e5a93c"] {
+    background: #e5a93c;
+}
+#phone [data-dp-style="dp-galeria-background-4b8bf5"] {
+    background: #4b8bf5;
+}
+#phone [data-dp-style="dp-galeria-background-38b778"] {
+    background: #38b778;
+}
+#phone [data-dp-style="dp-galeria-background-e05260"] {
+    background: #e05260;
+}
+#phone [data-dp-style="dp-galeria-background-9b6dff"] {
+    background: #9b6dff;
+}
+#phone [data-dp-style="dp-galeria-background-2bb3c0"] {
+    background: #2bb3c0;
+}
+#phone [data-dp-style="dp-galeria-background-d0d0d0"] {
+    background: #d0d0d0;
+}
+#phone [data-dp-style="dp-galeria-padding-12px"] {
+    padding:12px;
+}
+#phone [data-dp-style="dp-galeria-display-inline-flex-align-items-center-gap-8px-min-width-0"] {
+    display:inline-flex;align-items:center;gap:8px;min-width:0;
+}
+#phone [data-dp-style="dp-galeria-overflow-hidden-text-overflow-ellipsis-white-space-nowrap"] {
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}

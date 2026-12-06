@@ -457,9 +457,9 @@
   function renderAvatarBadge(chat, sizeClass = "md") {
     const bg = chat.color || "#e4e4e7";
     if (chat.photoUrl) {
-      return `<div class="gn-avatar ${sizeClass}" style="border-color:${escHtml(bg)}"><img src="${escHtml(chat.photoUrl)}" alt="${escHtml(chat.name)}" onerror="this.remove()" /></div>`;
+      return `<div class="gn-avatar ${sizeClass} has-image" style="--avatar-color:${escHtml(bg)}"><img src="${escHtml(chat.photoUrl)}" alt="${escHtml(chat.name)}" onerror="this.remove()" /></div>`;
     }
-    return `<div class="gn-avatar ${sizeClass}" style="background:${escHtml(bg)};color:#101012"><span>${escHtml(getInitials(chat.name))}</span></div>`;
+    return `<div class="gn-avatar ${sizeClass} has-color" style="--avatar-color:${escHtml(bg)}"><span>${escHtml(getInitials(chat.name))}</span></div>`;
   }
 
   function getAccessBadgeText(access) {
@@ -812,7 +812,7 @@
           <div class="gn-field">
             <span>Color distintivo</span>
             <div class="gn-color-swatches">
-              ${GROUP_COLORS.map((hex) => `<button type="button" class="gn-color-swatch ${(chat.color || "#e4e4e7") === hex ? "active" : ""}" data-group-color="${hex}" style="background:${hex}" ${!canEdit ? "disabled" : ""}></button>`).join("")}
+              ${GROUP_COLORS.map((hex) => `<button type="button" class="gn-color-swatch ${(chat.color || "#e4e4e7") === hex ? "active" : ""}" data-group-color="${hex}" style="--swatch-color:${hex}" ${!canEdit ? "disabled" : ""}></button>`).join("")}
             </div>
           </div>
 
@@ -935,7 +935,7 @@
         <div class="gn-field">
           <span>Color</span>
           <div class="gn-color-swatches">
-            ${GROUP_COLORS.map((hex, idx) => `<button type="button" class="gn-color-swatch ${hex === modalColor ? "active" : ""}" data-modal-color="${hex}" style="background:${hex}"></button>`).join("")}
+            ${GROUP_COLORS.map((hex, idx) => `<button type="button" class="gn-color-swatch ${hex === modalColor ? "active" : ""}" data-modal-color="${hex}" style="--swatch-color:${hex}"></button>`).join("")}
           </div>
         </div>
       `;

@@ -1,4 +1,65 @@
 /* ================= APP NOTAS STICKY NOTES STUDIO (SINERGIA AJUSTES / TIENDA / GALERÍA) ================= */
+.notes-link-modal {
+    position: absolute;
+    inset: 0;
+    z-index: 100;
+    display: grid;
+    place-items: center;
+    background: rgba(0, 0, 0, 0.8);
+}
+
+.notes-link-modal[hidden] {
+    display: none;
+}
+
+.notes-link-dialog {
+    width: 300px;
+    padding: 20px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--palette-monochrome-surface);
+}
+
+.notes-link-title {
+    margin: 0 0 12px;
+    color: #fff;
+    font-size: 16px;
+}
+
+.notes-link-input {
+    width: 100%;
+    margin-bottom: 15px;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    outline: none;
+    background: var(--palette-monochrome-bg);
+    color: #fff;
+}
+
+.notes-link-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.notes-link-cancel {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+}
+
+.notes-link-confirm {
+    padding: 6px 12px;
+    border: none;
+    border-radius: 4px;
+    background: var(--palette-monochrome-accent);
+    color: #111;
+    font-weight: bold;
+    cursor: pointer;
+}
+
 .notes-app {
     position: absolute;
     inset: var(--desktop-status-height) 0 0 0;
@@ -398,6 +459,7 @@
     border-radius: 2px;
     border: 1px solid rgba(0, 0, 0, 0.32);
     cursor: pointer;
+    background: var(--note-color);
 }
 
 .sticky-mini-swatch.active {
@@ -986,3 +1048,28 @@
     margin-bottom: 2px !important;
 }
 
+/* Static markup styles moved from JavaScript templates. */
+#phone [data-dp-style="dp-notas-background-f2f2f5"] {
+    background: #f2f2f5;
+}
+#phone [data-dp-style="dp-notas-background-f7e379"] {
+    background: #f7e379;
+}
+#phone [data-dp-style="dp-notas-background-9be7c4"] {
+    background: #9be7c4;
+}
+#phone [data-dp-style="dp-notas-background-9ec5ff"] {
+    background: #9ec5ff;
+}
+#phone [data-dp-style="dp-notas-background-f5a3b8"] {
+    background: #f5a3b8;
+}
+#phone [data-dp-style="dp-notas-background-cfb4ff"] {
+    background: #cfb4ff;
+}
+#phone [data-dp-style="dp-notas-background-ffd29d"] {
+    background: #ffd29d;
+}
+#phone [data-dp-style="dp-notas-opacity-0-48-font-style-italic"] {
+    opacity:0.48;font-style:italic;
+}
