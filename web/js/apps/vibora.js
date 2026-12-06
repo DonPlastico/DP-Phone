@@ -350,24 +350,7 @@ document.getElementById("snake-btn-restart")?.addEventListener("click", () => {
   initSnakeGame();
 });
 
-// Registro en APP_HANDLERS
-if (window.APP_HANDLERS) {
-  window.APP_HANDLERS["snake"] = function () {
-    if (!state.hasBooted || state.booting || phone.hidden) return;
-
-    hideOverlayApps();
-    state.screen = "snake";
-    state.appOpen = true;
-
-    snakeApp.hidden = false;
-    snakeLogoScreen.hidden = false;
-    snakeGameScreen.hidden = true;
-    if (window.snakeInterval) clearInterval(window.snakeInterval);
-
-    desktopStatusbar.hidden = true;
-    homeButton.hidden = false;
-  };
-}
+// Registro en APP_HANDLERS (unificado con DP_APP_HANDLERS)
 
 // Botón para salir de la partida y volver al menú del juego
 document.getElementById("snake-btn-exit")?.addEventListener("click", () => {
@@ -653,6 +636,7 @@ if (togglePanelBtn) {
 
 // Registro de la app en el escritorio (lo lee launchApp en script.js)
 (window.DP_APP_HANDLERS ||= {}).snake = async () => {
+  if (typeof saveUiState === "function") saveUiState();
   if (!state.hasBooted || state.booting || phone.hidden) return;
 
   hideOverlayApps();

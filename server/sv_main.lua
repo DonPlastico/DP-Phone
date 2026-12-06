@@ -2444,3 +2444,1267 @@ lib.callback.register('dp-phone:server:respondGalleryAlbumInvite', function(sour
         albumId = newAlbumId
     }
 end)
+
+-- ==========================================================
+-- DARKCHAT (red anónima) — TODO vive en la base de datos
+-- Perfiles, chats, integrantes, roles/permisos y mensajes se guardan aquí.
+-- La interfaz (darkchat.js) ya no guarda nada: solo pide y pinta lo que manda el servidor.
+--
+-- Identidad: el perfil queda unido al CitizenID del personaje SOLO en el servidor.
+-- A los demás jugadores únicamente se les muestra el alias (nunca CitizenID, IMEI ni SIM).
+-- ==========================================================
+local DC_ROLES = {
+    owner = {
+        label = 'Dueño',
+        canInvite = 1,
+        canAdd = 1,
+        canKick = 1,
+        canModify = 1,
+        canPost = 1
+    },
+    warden = {
+        label = 'Capo / Mod',
+        canInvite = 1,
+        canAdd = 1,
+        canKick = 1,
+        canModify = 1,
+        canPost = 1
+    },
+    courier = {
+        label = 'Enlace',
+        canInvite = 1,
+        canAdd = 1,
+        canKick = 0,
+        canModify = 0,
+        canPost = 1
+    },
+    member = {
+        label = 'Miembro',
+        canInvite = 0,
+        canAdd = 0,
+        canKick = 0,
+        canModify = 0,
+        canPost = 1
+    },
+    observer = {
+        label = 'Espectador',
+        canInvite = 0,
+        canAdd = 0,
+        canKick = 0,
+        canModify = 0,
+        canPost = 0
+    }
+}
+local DC_PERM_COLUMN = {
+    canInvite = 'can_invite',
+    canAdd = 'can_add',
+    canKick = 'can_kick',
+    canModify = 'can_modify',
+    canPost = 'can_post'
+}
+local DC_PERM_KEYS = {'canInvite', 'canAdd', 'canKick', 'canModify', 'canPost'}
+local DC_BADGES = {
+    ['MODO FANTASMA ACTIVO'] = true,
+    ['CERO RASTRO · NO SIM'] = true,
+    ['ENLACE ENCUBIERTO'] = true
+}
+local DC_ALIAS_PREFIXES = {'WRAITH', 'PHANTOM', 'CIPHER', 'VEIL', 'SHADOW', 'VORTEX', 'ZERO', 'NYX', 'SPECTRE', 'PULSE',
+                           'ECHO', 'KRONOS'}
+local DC_ACCESS = {
+    open = true,
+    pin = true,
+    invite = true
+}
+local DC_MAX_OWNED_CHATS = 20 -- grupos/difusiones que puede crear un mismo perfil
+local DC_MAX_MEMBERS = 100 -- tope de integrantes en un grupo
+local DC_MESSAGE_LIMIT = 200 -- mensajes que se cargan al abrir un chat
+local DC_MAX_TEXT = 500
+local DC_RATE = {
+    dcSendMessage = 600,
+    dcCreateChat = 1500,
+    dcCreateDirect = 1500,
+    dcJoinByCode = 800,
+    dcJoinBroadcast = 800
+}
+
+CreateThread(function()
+    Wait(800)
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_darkchat_profiles` (
+            `id` int(11) NOT NULL AUTO_INCREMENT,
+            `citizenid` varchar(60) NOT NULL,
+            `alias` varchar(20) NOT NULL,
+            `bio` varchar(140) NOT NULL DEFAULT '',
+            `badge` varchar(40) NOT NULL DEFAULT 'MODO FANTASMA ACTIVO',
+            `ephemeral_hours` int(11) NOT NULL DEFAULT 24,
+            `created_at` timestamp NULL DEFAULT current_timestamp(),
+            `updated_at` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `uq_dc_profile_citizen` (`citizenid`),
+            UNIQUE KEY `uq_dc_profile_alias` (`alias`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_darkchat_chats` (
+            `id` int(11) NOT NULL AUTO_INCREMENT,
+            `type` varchar(10) NOT NULL DEFAULT 'group',
+            `name` varchar(42) NOT NULL DEFAULT '',
+            `description` varchar(160) NOT NULL DEFAULT '',
+            `photo_url` varchar(512) NOT NULL DEFAULT '',
+            `color` varchar(9) NOT NULL DEFAULT '#e4e4e7',
+            `access` varchar(8) NOT NULL DEFAULT 'invite',
+            `pin` varchar(12) NOT NULL DEFAULT '',
+            `invite_code` varchar(32) NOT NULL,
+            `owner_id` int(11) NOT NULL,
+            `created_at` timestamp NULL DEFAULT current_timestamp(),
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `uq_dc_chat_code` (`invite_code`),
+            KEY `idx_dc_chat_type` (`type`, `access`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_darkchat_members` (
+            `chat_id` int(11) NOT NULL,
+            `profile_id` int(11) NOT NULL,
+            `role` varchar(10) NOT NULL DEFAULT 'member',
+            `tag` varchar(40) NOT NULL DEFAULT '',
+            `can_invite` tinyint(1) NOT NULL DEFAULT 0,
+            `can_add` tinyint(1) NOT NULL DEFAULT 0,
+            `can_kick` tinyint(1) NOT NULL DEFAULT 0,
+            `can_modify` tinyint(1) NOT NULL DEFAULT 0,
+            `can_post` tinyint(1) NOT NULL DEFAULT 1,
+            `last_read_id` bigint(20) NOT NULL DEFAULT 0,
+            `cleared_before_id` bigint(20) NOT NULL DEFAULT 0,
+            `joined_at` timestamp NULL DEFAULT current_timestamp(),
+            PRIMARY KEY (`chat_id`, `profile_id`),
+            KEY `idx_dc_member_profile` (`profile_id`),
+            CONSTRAINT `fk_dc_member_chat` FOREIGN KEY (`chat_id`) REFERENCES `dp_phone_darkchat_chats` (`id`) ON DELETE CASCADE,
+            CONSTRAINT `fk_dc_member_profile` FOREIGN KEY (`profile_id`) REFERENCES `dp_phone_darkchat_profiles` (`id`) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_darkchat_messages` (
+            `id` bigint(20) NOT NULL AUTO_INCREMENT,
+            `chat_id` int(11) NOT NULL,
+            `profile_id` int(11) DEFAULT NULL,
+            `text` varchar(500) NOT NULL,
+            `created_at` timestamp NULL DEFAULT current_timestamp(),
+            PRIMARY KEY (`id`),
+            KEY `idx_dc_msg_chat` (`chat_id`, `id`),
+            CONSTRAINT `fk_dc_msg_chat` FOREIGN KEY (`chat_id`) REFERENCES `dp_phone_darkchat_chats` (`id`) ON DELETE CASCADE,
+            CONSTRAINT `fk_dc_msg_profile` FOREIGN KEY (`profile_id`) REFERENCES `dp_phone_darkchat_profiles` (`id`) ON DELETE SET NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ]])
+end)
+
+-- ----------------------------------------------------------
+-- Utilidades
+-- ----------------------------------------------------------
+local function dcInt(value)
+    local n = tonumber(value)
+    if not n or n ~= math.floor(n) or n < 1 then
+        return nil
+    end
+    return math.floor(n)
+end
+
+-- "wraith 12" -> "WRAITH_12" (nil si no es válido)
+local function dcCleanAlias(value)
+    if type(value) ~= 'string' then
+        return nil
+    end
+    value = value:upper():gsub('%s+', '_')
+    if #value < 3 or #value > 20 or not value:match('^[A-Z0-9_%-]+$') then
+        return nil
+    end
+    return value
+end
+
+local function dcCleanUrl(value)
+    if value == nil or value == '' then
+        return ''
+    end
+    if type(value) ~= 'string' or #value > 512 or value:find('%s') then
+        return nil
+    end
+    if not (value:match('^https://') or value:match('^http://')) then
+        return nil
+    end
+    return value
+end
+
+local function dcCleanColor(value)
+    if type(value) == 'string' and value:match('^#%x%x%x%x%x%x$') then
+        return value
+    end
+    return '#e4e4e7'
+end
+
+-- Texto de una sola línea para nombres/descripciones (vacío permitido)
+local function dcCleanLine(value, maxLen)
+    if type(value) ~= 'string' then
+        return ''
+    end
+    value = value:gsub('%c', ' ')
+    value = value:match('^%s*(.-)%s*$') or ''
+    return value:sub(1, maxLen)
+end
+
+local function dcRandomCode()
+    local chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+    local function pick(n)
+        local out = ''
+        for _ = 1, n do
+            local i = math.random(1, #chars)
+            out = out .. chars:sub(i, i)
+        end
+        return out
+    end
+    return ('GNX-%s-%04d-%s'):format(pick(4), math.random(0, 9999), pick(3))
+end
+
+local function dcUniqueCode()
+    for _ = 1, 30 do
+        local code = dcRandomCode()
+        if not MySQL.scalar.await('SELECT 1 FROM dp_phone_darkchat_chats WHERE invite_code = ? LIMIT 1', {code}) then
+            return code
+        end
+    end
+    return nil
+end
+
+local function dcGenerateAlias()
+    for _ = 1, 50 do
+        local alias = ('%s_%d'):format(DC_ALIAS_PREFIXES[math.random(#DC_ALIAS_PREFIXES)], math.random(1000, 9999))
+        if not MySQL.scalar.await('SELECT 1 FROM dp_phone_darkchat_profiles WHERE alias = ? LIMIT 1', {alias}) then
+            return alias
+        end
+    end
+    return ('NODE_%d'):format(math.random(100000, 999999))
+end
+
+-- Perfil del jugador (se crea solo la primera vez). Exige tener el móvil abierto y desbloqueado.
+local function dcGetProfile(src)
+    if not getUsableActiveImei(src) then
+        return nil, 'Desbloquea el móvil para usar DarkChat.'
+    end
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player then
+        return nil, 'Jugador no válido.'
+    end
+    local citizenid = Player.PlayerData.citizenid
+    local profile = MySQL.single.await('SELECT * FROM dp_phone_darkchat_profiles WHERE citizenid = ? LIMIT 1',
+        {citizenid})
+    if profile then
+        return profile
+    end
+    MySQL.insert.await('INSERT IGNORE INTO dp_phone_darkchat_profiles (citizenid, alias) VALUES (?, ?)',
+        {citizenid, dcGenerateAlias()})
+    profile = MySQL.single.await('SELECT * FROM dp_phone_darkchat_profiles WHERE citizenid = ? LIMIT 1', {citizenid})
+    if not profile then
+        return nil, 'No se pudo crear tu perfil. Inténtalo de nuevo.'
+    end
+    return profile
+end
+
+local function dcProfileToClient(profile)
+    return {
+        id = profile.id,
+        alias = profile.alias,
+        bio = profile.bio or '',
+        stealthBadge = profile.badge,
+        ephemeralHours = tonumber(profile.ephemeral_hours) or 24
+    }
+end
+
+-- ¿Tiene este integrante (fila de dp_phone_darkchat_members) el permiso?
+local function dcCan(member, key)
+    if not member then
+        return false
+    end
+    if member.role == 'owner' then
+        return true
+    end
+    return dbBool(member[DC_PERM_COLUMN[key]])
+end
+
+local function dcRoleLabel(role)
+    return (DC_ROLES[role] or DC_ROLES.member).label
+end
+
+local function dcSrcByCitizen(citizenid)
+    local player = citizenid and QBCore.Functions.GetPlayerByCitizenId(citizenid)
+    return player and player.PlayerData and player.PlayerData.source or nil
+end
+
+-- Avisa en tiempo real (sin tocar la base de datos) a los integrantes conectados
+local function dcPushToChat(chatId, payload, exceptProfileId)
+    local rows = MySQL.query.await([[
+        SELECT p.id, p.citizenid FROM dp_phone_darkchat_members m
+        JOIN dp_phone_darkchat_profiles p ON p.id = m.profile_id WHERE m.chat_id = ?
+    ]], {chatId}) or {}
+    for _, row in ipairs(rows) do
+        if row.id ~= exceptProfileId then
+            local target = dcSrcByCitizen(row.citizenid)
+            if target then
+                TriggerClientEvent('dp-phone:client:darkchatEvent', target, payload)
+            end
+        end
+    end
+end
+
+local function dcPushToProfile(profileId, payload)
+    local citizenid = MySQL.scalar.await('SELECT citizenid FROM dp_phone_darkchat_profiles WHERE id = ? LIMIT 1',
+        {profileId})
+    local target = dcSrcByCitizen(citizenid)
+    if target then
+        TriggerClientEvent('dp-phone:client:darkchatEvent', target, payload)
+    end
+end
+
+-- ----------------------------------------------------------
+-- Lecturas
+-- ----------------------------------------------------------
+local DC_CHAT_SELECT = [[
+    SELECT c.id, c.type, c.name, c.description, c.photo_url, c.color, c.access, c.pin, c.invite_code, c.owner_id,
+           m.profile_id, m.role, m.can_invite, m.can_add, m.can_kick, m.can_modify, m.can_post,
+           m.last_read_id, m.cleared_before_id,
+           (SELECT COUNT(*) FROM dp_phone_darkchat_members x WHERE x.chat_id = c.id) AS member_count,
+           (SELECT COUNT(*) FROM dp_phone_darkchat_messages z
+             WHERE z.chat_id = c.id AND z.id > m.cleared_before_id) AS message_count,
+           (SELECT COUNT(*) FROM dp_phone_darkchat_messages u
+             WHERE u.chat_id = c.id AND u.id > GREATEST(m.last_read_id, m.cleared_before_id)
+               AND (u.profile_id IS NULL OR u.profile_id <> m.profile_id)) AS unread,
+           (SELECT l.text FROM dp_phone_darkchat_messages l
+             WHERE l.chat_id = c.id AND l.id > m.cleared_before_id ORDER BY l.id DESC LIMIT 1) AS last_text,
+           (SELECT UNIX_TIMESTAMP(l.created_at) FROM dp_phone_darkchat_messages l
+             WHERE l.chat_id = c.id AND l.id > m.cleared_before_id ORDER BY l.id DESC LIMIT 1) AS last_ts,
+           (SELECT p.alias FROM dp_phone_darkchat_members x JOIN dp_phone_darkchat_profiles p ON p.id = x.profile_id
+             WHERE x.chat_id = c.id AND x.profile_id <> m.profile_id LIMIT 1) AS other_alias,
+           UNIX_TIMESTAMP(c.created_at) AS created_ts
+    FROM dp_phone_darkchat_members m
+    JOIN dp_phone_darkchat_chats c ON c.id = m.chat_id
+]]
+
+local function dcChatToClient(row, profile)
+    local isDirect = row.type == 'direct'
+    local isOwner = (not isDirect) and row.owner_id == profile.id
+    local manage = isOwner or dcCan(row, 'canModify')
+    local perms = {}
+    for _, key in ipairs(DC_PERM_KEYS) do
+        perms[key] = dcCan(row, key)
+    end
+    local chat = {
+        id = row.id,
+        type = row.type,
+        name = isDirect and (row.other_alias or 'USUARIO') or row.name,
+        description = row.description or '',
+        photoUrl = row.photo_url or '',
+        color = row.color or '#e4e4e7',
+        access = row.access,
+        pin = manage and tostring(row.pin or '') or '', -- el PIN solo lo ven quienes pueden modificar la sala
+        inviteCode = isDirect and '' or row.invite_code,
+        isOwner = isOwner,
+        joined = true,
+        myRole = row.role,
+        myPerms = perms,
+        unread = tonumber(row.unread) or 0,
+        memberCount = tonumber(row.member_count) or 0,
+        messageCount = tonumber(row.message_count) or 0
+    }
+    if row.last_text then
+        chat.lastMessage = {
+            text = row.last_text,
+            ts = tonumber(row.last_ts)
+        }
+    end
+    return chat
+end
+
+local function dcGetMembers(chatId)
+    local rows = MySQL.query.await([[
+        SELECT m.profile_id, m.role, m.tag, m.can_invite, m.can_add, m.can_kick, m.can_modify, m.can_post,
+               p.alias, p.citizenid
+        FROM dp_phone_darkchat_members m
+        JOIN dp_phone_darkchat_profiles p ON p.id = m.profile_id
+        WHERE m.chat_id = ?
+        ORDER BY FIELD(m.role, 'owner', 'warden', 'courier', 'member', 'observer'), p.alias
+    ]], {chatId}) or {}
+    local members = {}
+    for _, row in ipairs(rows) do
+        local perms = {}
+        for _, key in ipairs(DC_PERM_KEYS) do
+            perms[key] = dcCan(row, key)
+        end
+        members[#members + 1] = {
+            id = row.profile_id,
+            alias = row.alias,
+            tag = row.tag ~= '' and row.tag or 'Perfil cifrado',
+            role = row.role,
+            permissions = perms,
+            online = dcSrcByCitizen(row.citizenid) ~= nil
+        }
+    end
+    return members
+end
+
+local function dcGetMessages(chatId, clearedBefore)
+    local rows = MySQL.query.await(([[
+        SELECT g.id, g.profile_id, g.text, UNIX_TIMESTAMP(g.created_at) AS ts, p.alias, mm.role
+        FROM dp_phone_darkchat_messages g
+        LEFT JOIN dp_phone_darkchat_profiles p ON p.id = g.profile_id
+        LEFT JOIN dp_phone_darkchat_members mm ON mm.chat_id = g.chat_id AND mm.profile_id = g.profile_id
+        WHERE g.chat_id = ? AND g.id > ?
+        ORDER BY g.id DESC LIMIT %d
+    ]]):format(DC_MESSAGE_LIMIT), {chatId, clearedBefore or 0}) or {}
+    local messages = {}
+    for i = #rows, 1, -1 do
+        local row = rows[i]
+        messages[#messages + 1] = {
+            id = row.id,
+            senderId = row.profile_id or 0,
+            senderAlias = row.alias or 'DarkChat',
+            senderRole = row.role and dcRoleLabel(row.role) or 'Ex-miembro',
+            text = row.text,
+            ts = tonumber(row.ts)
+        }
+    end
+    return messages
+end
+
+-- Un chat completo (datos + integrantes + mensajes) visto por este perfil
+local function dcLoadChat(profile, chatId, markRead)
+    local row = MySQL.single.await(DC_CHAT_SELECT .. ' WHERE m.profile_id = ? AND c.id = ? LIMIT 1',
+        {profile.id, chatId})
+    if not row then
+        return nil
+    end
+    local chat = dcChatToClient(row, profile)
+    chat.members = dcGetMembers(chatId)
+    chat.messages = dcGetMessages(chatId, tonumber(row.cleared_before_id) or 0)
+    if markRead ~= false then
+        MySQL.update.await(
+            'UPDATE dp_phone_darkchat_members SET last_read_id = (SELECT COALESCE(MAX(id), 0) FROM dp_phone_darkchat_messages WHERE chat_id = ?) WHERE chat_id = ? AND profile_id = ?',
+            {chatId, chatId, profile.id})
+        chat.unread = 0
+    end
+    return chat
+end
+
+local function dcGetBroadcasts(profile)
+    local rows = MySQL.query.await([[
+        SELECT c.id, c.name, c.description, c.photo_url, c.color, c.access,
+               (SELECT COUNT(*) FROM dp_phone_darkchat_members x WHERE x.chat_id = c.id) AS member_count,
+               (SELECT COUNT(*) FROM dp_phone_darkchat_messages z WHERE z.chat_id = c.id) AS message_count,
+               (SELECT l.text FROM dp_phone_darkchat_messages l WHERE l.chat_id = c.id ORDER BY l.id DESC LIMIT 1) AS last_text,
+               (SELECT UNIX_TIMESTAMP(l.created_at) FROM dp_phone_darkchat_messages l
+                 WHERE l.chat_id = c.id ORDER BY l.id DESC LIMIT 1) AS last_ts,
+               (SELECT 1 FROM dp_phone_darkchat_members j WHERE j.chat_id = c.id AND j.profile_id = ? LIMIT 1) AS joined
+        FROM dp_phone_darkchat_chats c
+        WHERE c.type = 'broadcast' AND c.access IN ('open', 'pin')
+        ORDER BY c.id DESC LIMIT 100
+    ]], {profile.id}) or {}
+    local list = {}
+    for _, row in ipairs(rows) do
+        local item = {
+            id = row.id,
+            type = 'broadcast',
+            name = row.name,
+            description = row.description or '',
+            photoUrl = row.photo_url or '',
+            color = row.color or '#e4e4e7',
+            access = row.access,
+            joined = row.joined ~= nil,
+            memberCount = tonumber(row.member_count) or 0,
+            messageCount = tonumber(row.message_count) or 0
+        }
+        if row.last_text then
+            item.lastMessage = {
+                text = row.last_text,
+                ts = tonumber(row.last_ts)
+            }
+        end
+        list[#list + 1] = item
+    end
+    return list
+end
+
+-- ----------------------------------------------------------
+-- Escrituras auxiliares
+-- ----------------------------------------------------------
+local function dcMemberRow(chatId, profileId)
+    return MySQL.single.await('SELECT * FROM dp_phone_darkchat_members WHERE chat_id = ? AND profile_id = ? LIMIT 1',
+        {chatId, profileId})
+end
+
+local function dcAddMemberRow(chatId, profileId, role, tag)
+    local preset = DC_ROLES[role] or DC_ROLES.member
+    MySQL.insert.await([[
+        INSERT IGNORE INTO dp_phone_darkchat_members
+            (chat_id, profile_id, role, tag, can_invite, can_add, can_kick, can_modify, can_post, last_read_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(id), 0) FROM dp_phone_darkchat_messages WHERE chat_id = ?))
+    ]],
+        {chatId, profileId, role, tag or '', preset.canInvite, preset.canAdd, preset.canKick, preset.canModify,
+         preset.canPost, chatId})
+end
+
+-- Sale de una sala. Si era el dueño, el cargo pasa al siguiente por rango; si no queda nadie, se borra.
+-- Un chat directo se borra para los dos.
+local function dcLeave(profile, chatId)
+    local chat = MySQL.single.await('SELECT * FROM dp_phone_darkchat_chats WHERE id = ? LIMIT 1', {chatId})
+    if not chat or not dcMemberRow(chatId, profile.id) then
+        return false
+    end
+    if chat.type == 'direct' then
+        dcPushToChat(chatId, {
+            type = 'removed',
+            chatId = chatId
+        }, profile.id)
+        MySQL.update.await('DELETE FROM dp_phone_darkchat_chats WHERE id = ?', {chatId})
+        return true
+    end
+    MySQL.update.await('DELETE FROM dp_phone_darkchat_members WHERE chat_id = ? AND profile_id = ?',
+        {chatId, profile.id})
+    local remaining =
+        MySQL.scalar.await('SELECT COUNT(*) FROM dp_phone_darkchat_members WHERE chat_id = ?', {chatId}) or 0
+    if remaining == 0 then
+        MySQL.update.await('DELETE FROM dp_phone_darkchat_chats WHERE id = ?', {chatId})
+        return true
+    end
+    if chat.owner_id == profile.id then
+        local nextOwner = MySQL.scalar.await([[
+            SELECT profile_id FROM dp_phone_darkchat_members WHERE chat_id = ?
+            ORDER BY FIELD(role, 'owner', 'warden', 'courier', 'member', 'observer'), joined_at, profile_id LIMIT 1
+        ]], {chatId})
+        if nextOwner then
+            MySQL.update.await('UPDATE dp_phone_darkchat_chats SET owner_id = ? WHERE id = ?', {nextOwner, chatId})
+            MySQL.update.await(
+                "UPDATE dp_phone_darkchat_members SET role = 'owner', can_invite = 1, can_add = 1, can_kick = 1, can_modify = 1, can_post = 1 WHERE chat_id = ? AND profile_id = ?",
+                {chatId, nextOwner})
+        end
+    end
+    dcPushToChat(chatId, {
+        type = 'refresh',
+        chatId = chatId
+    }, profile.id)
+    return true
+end
+
+-- Un integrante con permiso de modificar no puede tocar a un Capo/Mod si él no es el dueño
+local function dcCanTouch(me, target)
+    if target.role == 'owner' then
+        return false
+    end
+    if target.role == 'warden' and me.role ~= 'owner' then
+        return false
+    end
+    return true
+end
+
+local function dcRegister(name, handler)
+    lib.callback.register('dp-phone:server:' .. name, function(src, data)
+        data = type(data) == 'table' and data or {}
+        local profile, err = dcGetProfile(src)
+        if not profile then
+            return {
+                ok = false,
+                message = err or 'No disponible.'
+            }
+        end
+        if rateLimited(src, 'dc_' .. name, DC_RATE[name] or 250) then
+            return {
+                ok = false,
+                message = 'Vas demasiado rápido.'
+            }
+        end
+        local success, result = pcall(handler, src, profile, data)
+        if not success then
+            print(('^1[DP-Phone][DarkChat] %s: %s^0'):format(name, tostring(result)))
+            return {
+                ok = false,
+                message = 'Error interno de DarkChat.'
+            }
+        end
+        return result
+    end)
+end
+
+-- ----------------------------------------------------------
+-- Callbacks (los llama la interfaz a través de cl_main.lua)
+-- ----------------------------------------------------------
+dcRegister('dcBootstrap', function(_, profile)
+    local chats = {}
+    local rows = MySQL.query.await(DC_CHAT_SELECT ..
+                                       ' WHERE m.profile_id = ? ORDER BY COALESCE(last_ts, created_ts) DESC, c.id DESC',
+        {profile.id}) or {}
+    for _, row in ipairs(rows) do
+        chats[#chats + 1] = dcChatToClient(row, profile)
+    end
+    return {
+        ok = true,
+        profile = dcProfileToClient(profile),
+        chats = chats,
+        broadcasts = dcGetBroadcasts(profile)
+    }
+end)
+
+dcRegister('dcGetBroadcasts', function(_, profile)
+    return {
+        ok = true,
+        broadcasts = dcGetBroadcasts(profile)
+    }
+end)
+
+dcRegister('dcGetChat', function(_, profile, data)
+    local chatId = dcInt(data.chatId)
+    local chat = chatId and dcLoadChat(profile, chatId)
+    if not chat then
+        return {
+            ok = false,
+            gone = true,
+            message = 'Ya no formas parte de esta sala.'
+        }
+    end
+    return {
+        ok = true,
+        chat = chat
+    }
+end)
+
+dcRegister('dcMarkRead', function(_, profile, data)
+    local chatId = dcInt(data.chatId)
+    if not chatId then
+        return {
+            ok = false
+        }
+    end
+    MySQL.update.await(
+        'UPDATE dp_phone_darkchat_members SET last_read_id = (SELECT COALESCE(MAX(id), 0) FROM dp_phone_darkchat_messages WHERE chat_id = ?) WHERE chat_id = ? AND profile_id = ?',
+        {chatId, chatId, profile.id})
+    return {
+        ok = true
+    }
+end)
+
+dcRegister('dcUpdateProfile', function(_, profile, data)
+    local alias = profile.alias
+    if data.alias ~= nil then
+        local clean = dcCleanAlias(data.alias)
+        if not clean then
+            return {
+                ok = false,
+                message = 'Alias no válido (3-20 caracteres: letras, números, _ o -).'
+            }
+        end
+        if clean ~= profile.alias then
+            local taken = MySQL.scalar.await(
+                'SELECT 1 FROM dp_phone_darkchat_profiles WHERE alias = ? AND id <> ? LIMIT 1', {clean, profile.id})
+            if taken then
+                return {
+                    ok = false,
+                    message = 'Ese alias ya está en uso.'
+                }
+            end
+            alias = clean
+        end
+    end
+    local bio = dcCleanLine(data.bio, 140)
+    local badge = DC_BADGES[data.stealthBadge] and data.stealthBadge or profile.badge
+    local hours = tonumber(data.ephemeralHours)
+    if hours ~= 1 and hours ~= 6 and hours ~= 24 then
+        hours = tonumber(profile.ephemeral_hours) or 24
+    end
+    MySQL.update.await(
+        'UPDATE dp_phone_darkchat_profiles SET alias = ?, bio = ?, badge = ?, ephemeral_hours = ? WHERE id = ?',
+        {alias, bio, badge, hours, profile.id})
+    local updated = MySQL.single.await('SELECT * FROM dp_phone_darkchat_profiles WHERE id = ? LIMIT 1', {profile.id})
+    if alias ~= profile.alias then
+        -- los demás verán el alias nuevo
+        local chatIds = MySQL.query.await('SELECT chat_id FROM dp_phone_darkchat_members WHERE profile_id = ?',
+            {profile.id}) or {}
+        for _, row in ipairs(chatIds) do
+            dcPushToChat(row.chat_id, {
+                type = 'refresh',
+                chatId = row.chat_id
+            }, profile.id)
+        end
+    end
+    return {
+        ok = true,
+        profile = dcProfileToClient(updated)
+    }
+end)
+
+dcRegister('dcCreateChat', function(_, profile, data)
+    local chatType = data.type == 'broadcast' and 'broadcast' or 'group'
+    local name = dcCleanLine(data.name, 42)
+    if name == '' then
+        return {
+            ok = false,
+            message = 'Pon un nombre.'
+        }
+    end
+    local owned = MySQL.scalar.await(
+        "SELECT COUNT(*) FROM dp_phone_darkchat_chats WHERE owner_id = ? AND type <> 'direct'", {profile.id}) or 0
+    if owned >= DC_MAX_OWNED_CHATS then
+        return {
+            ok = false,
+            message = ('Has alcanzado el máximo de %d salas creadas.'):format(DC_MAX_OWNED_CHATS)
+        }
+    end
+    local access = DC_ACCESS[data.access] and data.access or (chatType == 'broadcast' and 'open' or 'invite')
+    local pin = dcCleanLine(data.pin, 12)
+    if access == 'pin' and pin == '' then
+        return {
+            ok = false,
+            message = 'Define un PIN para la sala.'
+        }
+    end
+    if access ~= 'pin' then
+        pin = ''
+    end
+    local photo = dcCleanUrl(data.photoUrl)
+    if not photo then
+        return {
+            ok = false,
+            message = 'La URL de la foto no es válida.'
+        }
+    end
+    local code = dcUniqueCode()
+    if not code then
+        return {
+            ok = false,
+            message = 'No se pudo generar el código. Inténtalo de nuevo.'
+        }
+    end
+    local chatId = MySQL.insert.await([[
+        INSERT INTO dp_phone_darkchat_chats (type, name, description, photo_url, color, access, pin, invite_code, owner_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ]], {chatType, name, dcCleanLine(data.description, 160), photo, dcCleanColor(data.color), access, pin, code,
+         profile.id})
+    if not chatId then
+        return {
+            ok = false,
+            message = 'No se pudo crear la sala.'
+        }
+    end
+    dcAddMemberRow(chatId, profile.id, 'owner', 'Creador')
+    return {
+        ok = true,
+        chat = dcLoadChat(profile, chatId)
+    }
+end)
+
+dcRegister('dcCreateDirect', function(_, profile, data)
+    local alias = dcCleanAlias(data.alias)
+    if not alias then
+        return {
+            ok = false,
+            message = 'Alias no válido.'
+        }
+    end
+    if alias == profile.alias then
+        return {
+            ok = false,
+            message = 'No puedes escribirte a ti mismo.'
+        }
+    end
+    local target = MySQL.single.await('SELECT id FROM dp_phone_darkchat_profiles WHERE alias = ? LIMIT 1', {alias})
+    if not target then
+        return {
+            ok = false,
+            message = 'No existe ningún usuario con ese alias.'
+        }
+    end
+    -- si ya hay un directo entre los dos, se reutiliza
+    local existing = MySQL.scalar.await([[
+        SELECT c.id FROM dp_phone_darkchat_chats c
+        JOIN dp_phone_darkchat_members a ON a.chat_id = c.id AND a.profile_id = ?
+        JOIN dp_phone_darkchat_members b ON b.chat_id = c.id AND b.profile_id = ?
+        WHERE c.type = 'direct' LIMIT 1
+    ]], {profile.id, target.id})
+    if existing then
+        return {
+            ok = true,
+            chat = dcLoadChat(profile, existing)
+        }
+    end
+    local code = dcUniqueCode()
+    if not code then
+        return {
+            ok = false,
+            message = 'No se pudo generar el código. Inténtalo de nuevo.'
+        }
+    end
+    local description = dcCleanLine(data.description, 120)
+    if description == '' then
+        description = 'Conversación directa 1 a 1 con clave efímera.'
+    end
+    local chatId = MySQL.insert.await([[
+        INSERT INTO dp_phone_darkchat_chats (type, name, description, color, access, invite_code, owner_id)
+        VALUES ('direct', '', ?, '#d4d4d8', 'invite', ?, ?)
+    ]], {description, code, profile.id})
+    if not chatId then
+        return {
+            ok = false,
+            message = 'No se pudo crear el chat.'
+        }
+    end
+    dcAddMemberRow(chatId, profile.id, 'member', 'Nodo local')
+    dcAddMemberRow(chatId, target.id, 'member', 'Par directo')
+    dcPushToProfile(target.id, {
+        type = 'refresh',
+        chatId = chatId
+    })
+    return {
+        ok = true,
+        chat = dcLoadChat(profile, chatId)
+    }
+end)
+
+-- Une al perfil a una sala (grupo/difusión). Devuelve ok, mensaje
+local function dcJoin(profile, chat, pin)
+    if chat.type == 'direct' then
+        return false, 'Código no válido.'
+    end
+    if dcMemberRow(chat.id, profile.id) then
+        return true
+    end
+    if chat.access == 'pin' and tostring(chat.pin or '') ~= '' and tostring(pin or '') ~= tostring(chat.pin) then
+        return false, 'El PIN de acceso no coincide.'
+    end
+    if chat.type == 'group' then
+        local members = MySQL.scalar
+                            .await('SELECT COUNT(*) FROM dp_phone_darkchat_members WHERE chat_id = ?', {chat.id}) or 0
+        if members >= DC_MAX_MEMBERS then
+            return false, 'La sala está llena.'
+        end
+    end
+    local isBroadcast = chat.type == 'broadcast'
+    dcAddMemberRow(chat.id, profile.id, isBroadcast and 'observer' or 'member',
+        isBroadcast and 'Oyente cifrado' or 'Conectado por código')
+    dcPushToChat(chat.id, {
+        type = 'refresh',
+        chatId = chat.id
+    }, profile.id)
+    return true
+end
+
+dcRegister('dcJoinByCode', function(_, profile, data)
+    local code = type(data.code) == 'string' and data.code:upper():match('^%s*(.-)%s*$') or ''
+    if code == '' or #code > 32 then
+        return {
+            ok = false,
+            message = 'Introduce un código.'
+        }
+    end
+    local chat = MySQL.single.await('SELECT * FROM dp_phone_darkchat_chats WHERE invite_code = ? LIMIT 1', {code})
+    if not chat then
+        return {
+            ok = false,
+            message = 'Ese código no existe.'
+        }
+    end
+    local ok, message = dcJoin(profile, chat, data.pin)
+    if not ok then
+        return {
+            ok = false,
+            message = message
+        }
+    end
+    return {
+        ok = true,
+        chat = dcLoadChat(profile, chat.id)
+    }
+end)
+
+dcRegister('dcJoinBroadcast', function(_, profile, data)
+    local chatId = dcInt(data.chatId)
+    local chat = chatId and
+                     MySQL.single
+                         .await("SELECT * FROM dp_phone_darkchat_chats WHERE id = ? AND type = 'broadcast' LIMIT 1",
+            {chatId})
+    if not chat or chat.access == 'invite' then
+        return {
+            ok = false,
+            message = 'Canal no disponible.'
+        }
+    end
+    local ok, message = dcJoin(profile, chat, data.pin)
+    if not ok then
+        return {
+            ok = false,
+            message = message
+        }
+    end
+    return {
+        ok = true,
+        chat = dcLoadChat(profile, chat.id)
+    }
+end)
+
+dcRegister('dcLeaveChat', function(_, profile, data)
+    local chatId = dcInt(data.chatId)
+    if not chatId or not dcLeave(profile, chatId) then
+        return {
+            ok = false,
+            message = 'No formas parte de esta sala.'
+        }
+    end
+    return {
+        ok = true
+    }
+end)
+
+dcRegister('dcLeaveAll', function(_, profile)
+    local rows =
+        MySQL.query.await('SELECT chat_id FROM dp_phone_darkchat_members WHERE profile_id = ?', {profile.id}) or {}
+    for _, row in ipairs(rows) do
+        dcLeave(profile, row.chat_id)
+    end
+    return {
+        ok = true
+    }
+end)
+
+dcRegister('dcSendMessage', function(_, profile, data)
+    local chatId = dcInt(data.chatId)
+    local me = chatId and dcMemberRow(chatId, profile.id)
+    if not me then
+        return {
+            ok = false,
+            message = 'Ya no formas parte de esta sala.'
+        }
+    end
+    if not dcCan(me, 'canPost') then
+        return {
+            ok = false,
+            message = 'Tu rol no permite enviar mensajes.'
+        }
+    end
+    local text = cleanText(data.text, DC_MAX_TEXT)
+    if not text then
+        return {
+            ok = false,
+            message = 'Mensaje vacío.'
+        }
+    end
+    local messageId = MySQL.insert.await(
+        'INSERT INTO dp_phone_darkchat_messages (chat_id, profile_id, text) VALUES (?, ?, ?)',
+        {chatId, profile.id, text})
+    if not messageId then
+        return {
+            ok = false,
+            message = 'No se pudo enviar.'
+        }
+    end
+    MySQL.update.await('UPDATE dp_phone_darkchat_members SET last_read_id = ? WHERE chat_id = ? AND profile_id = ?',
+        {messageId, chatId, profile.id})
+    local message = {
+        id = messageId,
+        senderId = profile.id,
+        senderAlias = profile.alias,
+        senderRole = dcRoleLabel(me.role),
+        text = text,
+        ts = MySQL.scalar.await('SELECT UNIX_TIMESTAMP(created_at) FROM dp_phone_darkchat_messages WHERE id = ?',
+            {messageId}) or os.time()
+    }
+    dcPushToChat(chatId, {
+        type = 'message',
+        chatId = chatId,
+        message = message
+    }, profile.id)
+    return {
+        ok = true,
+        message = message
+    }
+end)
+
+-- "Limpiar chat": oculta el historial SOLO para ti (los demás siguen viéndolo)
+dcRegister('dcClearChat', function(_, profile, data)
+    local chatId = dcInt(data.chatId)
+    if not chatId or not dcMemberRow(chatId, profile.id) then
+        return {
+            ok = false,
+            message = 'Ya no formas parte de esta sala.'
+        }
+    end
+    MySQL.update.await(
+        'UPDATE dp_phone_darkchat_members SET cleared_before_id = (SELECT COALESCE(MAX(id), 0) FROM dp_phone_darkchat_messages WHERE chat_id = ?), last_read_id = (SELECT COALESCE(MAX(id), 0) FROM dp_phone_darkchat_messages WHERE chat_id = ?) WHERE chat_id = ? AND profile_id = ?',
+        {chatId, chatId, chatId, profile.id})
+    return {
+        ok = true
+    }
+end)
+
+dcRegister('dcClearAll', function(_, profile)
+    MySQL.update.await([[
+        UPDATE dp_phone_darkchat_members m
+        SET m.cleared_before_id = (SELECT COALESCE(MAX(x.id), 0) FROM dp_phone_darkchat_messages x WHERE x.chat_id = m.chat_id),
+            m.last_read_id = (SELECT COALESCE(MAX(x.id), 0) FROM dp_phone_darkchat_messages x WHERE x.chat_id = m.chat_id)
+        WHERE m.profile_id = ?
+    ]], {profile.id})
+    return {
+        ok = true
+    }
+end)
+
+dcRegister('dcUpdateChat', function(_, profile, data)
+    local chatId = dcInt(data.chatId)
+    local me = chatId and dcMemberRow(chatId, profile.id)
+    local chat = chatId and MySQL.single.await('SELECT * FROM dp_phone_darkchat_chats WHERE id = ? LIMIT 1', {chatId})
+    if not me or not chat or chat.type == 'direct' then
+        return {
+            ok = false,
+            message = 'Sala no disponible.'
+        }
+    end
+    if not dcCan(me, 'canModify') then
+        return {
+            ok = false,
+            message = 'No tienes permiso para modificar esta sala.'
+        }
+    end
+    local name = dcCleanLine(data.name, 42)
+    if name == '' then
+        name = chat.name
+    end
+    local access = DC_ACCESS[data.access] and data.access or chat.access
+    local pin = dcCleanLine(data.pin, 12)
+    if access == 'pin' and pin == '' then
+        return {
+            ok = false,
+            message = 'Define un PIN para la sala.'
+        }
+    end
+    if access ~= 'pin' then
+        pin = ''
+    end
+    local photo = dcCleanUrl(data.photoUrl)
+    if not photo then
+        return {
+            ok = false,
+            message = 'La URL de la foto no es válida.'
+        }
+    end
+    MySQL.update.await(
+        'UPDATE dp_phone_darkchat_chats SET name = ?, description = ?, photo_url = ?, color = ?, access = ?, pin = ? WHERE id = ?',
+        {name, dcCleanLine(data.description, 160), photo, dcCleanColor(data.color), access, pin, chatId})
+    dcPushToChat(chatId, {
+        type = 'refresh',
+        chatId = chatId
+    }, profile.id)
+    return {
+        ok = true,
+        chat = dcLoadChat(profile, chatId)
+    }
+end)
+
+dcRegister('dcRegenCode', function(_, profile, data)
+    local chatId = dcInt(data.chatId)
+    local me = chatId and dcMemberRow(chatId, profile.id)
+    local chat = chatId and
+                     MySQL.single.await('SELECT type FROM dp_phone_darkchat_chats WHERE id = ? LIMIT 1', {chatId})
+    if not me or not chat or chat.type == 'direct' or not dcCan(me, 'canModify') then
+        return {
+            ok = false,
+            message = 'No tienes permiso para renovar el código.'
+        }
+    end
+    local code = dcUniqueCode()
+    if not code then
+        return {
+            ok = false,
+            message = 'No se pudo generar el código.'
+        }
+    end
+    MySQL.update.await('UPDATE dp_phone_darkchat_chats SET invite_code = ? WHERE id = ?', {code, chatId})
+    dcPushToChat(chatId, {
+        type = 'refresh',
+        chatId = chatId
+    }, profile.id)
+    return {
+        ok = true,
+        inviteCode = code
+    }
+end)
+
+dcRegister('dcSetRole', function(_, profile, data)
+    local chatId, targetId = dcInt(data.chatId), dcInt(data.profileId)
+    local role = data.role
+    local me = chatId and dcMemberRow(chatId, profile.id)
+    local target = chatId and targetId and dcMemberRow(chatId, targetId)
+    local chat = chatId and
+                     MySQL.single.await('SELECT type FROM dp_phone_darkchat_chats WHERE id = ? LIMIT 1', {chatId})
+    if not me or not target or not chat or chat.type == 'direct' then
+        return {
+            ok = false,
+            message = 'Integrante no disponible.'
+        }
+    end
+    if not dcCan(me, 'canModify') or not dcCanTouch(me, target) then
+        return {
+            ok = false,
+            message = 'No tienes permiso para cambiar ese rol.'
+        }
+    end
+    if type(role) ~= 'string' or not DC_ROLES[role] or role == 'owner' then
+        return {
+            ok = false,
+            message = 'Rol no válido.'
+        }
+    end
+    if role == 'warden' and me.role ~= 'owner' then
+        return {
+            ok = false,
+            message = 'Solo el dueño puede nombrar Capos / Mod.'
+        }
+    end
+    local p = DC_ROLES[role]
+    MySQL.update.await(
+        'UPDATE dp_phone_darkchat_members SET role = ?, can_invite = ?, can_add = ?, can_kick = ?, can_modify = ?, can_post = ? WHERE chat_id = ? AND profile_id = ?',
+        {role, p.canInvite, p.canAdd, p.canKick, p.canModify, p.canPost, chatId, targetId})
+    dcPushToChat(chatId, {
+        type = 'refresh',
+        chatId = chatId
+    }, profile.id)
+    return {
+        ok = true
+    }
+end)
+
+dcRegister('dcSetPerm', function(_, profile, data)
+    local chatId, targetId = dcInt(data.chatId), dcInt(data.profileId)
+    local column = type(data.perm) == 'string' and DC_PERM_COLUMN[data.perm]
+    local me = chatId and dcMemberRow(chatId, profile.id)
+    local target = chatId and targetId and dcMemberRow(chatId, targetId)
+    local chat = chatId and
+                     MySQL.single.await('SELECT type FROM dp_phone_darkchat_chats WHERE id = ? LIMIT 1', {chatId})
+    if not me or not target or not column or not chat or chat.type == 'direct' then
+        return {
+            ok = false,
+            message = 'Integrante no disponible.'
+        }
+    end
+    if not dcCan(me, 'canModify') or not dcCanTouch(me, target) then
+        return {
+            ok = false,
+            message = 'No tienes permiso para cambiar ese permiso.'
+        }
+    end
+    if data.perm == 'canModify' and me.role ~= 'owner' then
+        return {
+            ok = false,
+            message = 'Solo el dueño puede dar el permiso de modificar.'
+        }
+    end
+    MySQL.update.await(('UPDATE dp_phone_darkchat_members SET %s = ? WHERE chat_id = ? AND profile_id = ?'):format(
+        column), {data.value and 1 or 0, chatId, targetId})
+    dcPushToChat(chatId, {
+        type = 'refresh',
+        chatId = chatId
+    }, profile.id)
+    return {
+        ok = true
+    }
+end)
+
+dcRegister('dcKick', function(_, profile, data)
+    local chatId, targetId = dcInt(data.chatId), dcInt(data.profileId)
+    local me = chatId and dcMemberRow(chatId, profile.id)
+    local target = chatId and targetId and dcMemberRow(chatId, targetId)
+    local chat = chatId and
+                     MySQL.single.await('SELECT type FROM dp_phone_darkchat_chats WHERE id = ? LIMIT 1', {chatId})
+    if not me or not target or not chat or chat.type == 'direct' or targetId == profile.id then
+        return {
+            ok = false,
+            message = 'Integrante no disponible.'
+        }
+    end
+    if not dcCan(me, 'canKick') or not dcCanTouch(me, target) then
+        return {
+            ok = false,
+            message = 'No tienes permiso para expulsar a este integrante.'
+        }
+    end
+    MySQL.update.await('DELETE FROM dp_phone_darkchat_members WHERE chat_id = ? AND profile_id = ?', {chatId, targetId})
+    dcPushToProfile(targetId, {
+        type = 'removed',
+        chatId = chatId
+    })
+    dcPushToChat(chatId, {
+        type = 'refresh',
+        chatId = chatId
+    }, profile.id)
+    return {
+        ok = true
+    }
+end)
+
+dcRegister('dcAddMember', function(_, profile, data)
+    local chatId = dcInt(data.chatId)
+    local alias = dcCleanAlias(data.alias)
+    local role = DC_ROLES[data.role] and data.role ~= 'owner' and data.role or 'member'
+    local me = chatId and dcMemberRow(chatId, profile.id)
+    local chat = chatId and MySQL.single.await('SELECT * FROM dp_phone_darkchat_chats WHERE id = ? LIMIT 1', {chatId})
+    if not me or not chat or chat.type == 'direct' then
+        return {
+            ok = false,
+            message = 'Sala no disponible.'
+        }
+    end
+    if not (dcCan(me, 'canInvite') or dcCan(me, 'canAdd')) then
+        return {
+            ok = false,
+            message = 'No tienes permiso para añadir usuarios.'
+        }
+    end
+    if role == 'warden' and me.role ~= 'owner' then
+        return {
+            ok = false,
+            message = 'Solo el dueño puede nombrar Capos / Mod.'
+        }
+    end
+    if not alias then
+        return {
+            ok = false,
+            message = 'Alias no válido.'
+        }
+    end
+    local target = MySQL.single.await('SELECT id FROM dp_phone_darkchat_profiles WHERE alias = ? LIMIT 1', {alias})
+    if not target then
+        return {
+            ok = false,
+            message = 'No existe ningún usuario con ese alias.'
+        }
+    end
+    if dcMemberRow(chatId, target.id) then
+        return {
+            ok = false,
+            message = 'Ese usuario ya está en la sala.'
+        }
+    end
+    if chat.type == 'group' then
+        local members =
+            MySQL.scalar.await('SELECT COUNT(*) FROM dp_phone_darkchat_members WHERE chat_id = ?', {chatId}) or 0
+        if members >= DC_MAX_MEMBERS then
+            return {
+                ok = false,
+                message = 'La sala está llena.'
+            }
+        end
+    end
+    dcAddMemberRow(chatId, target.id, role, 'Invitado a la sala')
+    dcPushToChat(chatId, {
+        type = 'refresh',
+        chatId = chatId
+    }, profile.id)
+    return {
+        ok = true,
+        chat = dcLoadChat(profile, chatId, false)
+    }
+end)

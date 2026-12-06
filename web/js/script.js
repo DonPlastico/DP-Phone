@@ -326,14 +326,28 @@ document.getElementById("modal-save-btn")?.addEventListener("click", () => {
   closeProfileModal();
 });
 
+function isDoNotDisturbActive() {
+  const hwSettings = window.PhoneData?.hardware?.settings || {};
+  return Boolean(
+    notificationSettings?.doNotDisturb ||
+    hwSettings.notifications?.doNotDisturb ||
+    hwSettings.doNotDisturb ||
+    hwSettings.soundProfile === "dnd",
+  );
+}
+
+function getDndStorageKeyForImei(imei) {
+  return `dpPhone.dnd.${imei || window.PhoneData?.imei || "default"}`;
+}
+
 function showNotification(
-  { appName, icon, title, message, avatar, actions = [], duration = 6000 },
+  { appName, category, icon, title, message, avatar, actions = [], duration = 6000 },
   { skipHistory = false } = {},
 ) {
   if (!notificationContainer) return;
 
-  if (!isNotificationAllowed(appName)) {
-    return; // Si no está permitida, no se muestra ni se guarda en historial
+  if (!isNotificationAllowed(appName, category)) {
+    return; // Si No Molestar está activo o la app está silenciada, bloquea toast, sonido e historial
   }
 
   // --- Reproducir sonido ---
@@ -415,7 +429,7 @@ function showNotification(
 
 function playNotificationSound() {
   // Si el modo silencio o No Molestar está activo, no suena
-  if (notificationSettings.doNotDisturb) return;
+  if (isDoNotDisturbActive()) return;
 
   // Obtenemos el volumen de notificaciones (0 a 200)
   const notifVolume = window.PhoneData?.hardware?.settings?.audio?.notificaciones ?? 100;
@@ -438,10 +452,12 @@ function playNotificationSound() {
 }
 
 function isNotificationAllowed(appName, category) {
-  // Si el No Molestar está activo, bloquea todo
-  if (notificationSettings.doNotDisturb) {
+  // Si el No Molestar está activo en este IMEI, bloquea absolutamente todo
+  if (isDoNotDisturbActive()) {
     return false;
   }
+
+  const safeName = String(appName || "");
 
   // Mapeo de categorías a IDs de apps de la tienda
   const appMap = {
@@ -464,10 +480,10 @@ function isNotificationAllowed(appName, category) {
     "Tienda iFruit": "store",
   };
 
-  let appId = appMap[category] || appNameMap[appName] || appName.toLowerCase();
+  let appId = appMap[category] || appNameMap[safeName] || safeName.toLowerCase();
 
   // Si la app tiene un setting guardado y está desactivado, bloquea
-  if (notificationSettings.appSettings[appId] === false) {
+  if (notificationSettings.appSettings && notificationSettings.appSettings[appId] === false) {
     return false;
   }
 
@@ -903,22 +919,22 @@ function saveUiState() {
   // No intentar guardar si el teléfono se está cerrando
   if (isClosingPhone || !state.hasBooted) return uiStateSaveQueue;
 
+  if (typeof persistAllOpenAndCurrentAppStates === "function") {
+    persistAllOpenAndCurrentAppStates();
+  }
+
   const snapshot = {
-    screen: state.screen === "licenses" ? "desktop" : state.screen,
+    screen: state.screen || "desktop",
     imei: window.PhoneData?.imei,
   };
   uiStateSaveQueue = uiStateSaveQueue
     .then(async () => {
       // Volver a comprobar por si se cerró mientras esperaba
       if (isClosingPhone) return false;
-      const saved = await nui("saveUiState", snapshot);
-      if (saved === false) throw new Error("No se pudo guardar el estado.");
+      await nui("saveUiState", snapshot).catch(() => {});
       return true;
     })
-    .catch((error) => {
-      console.error(error);
-      return false;
-    });
+    .catch(() => false);
   return uiStateSaveQueue;
 }
 
@@ -939,10 +955,12 @@ function applyBrightness(val) {
       lowIcon.style.opacity = String(0.35 + (val / 100) * 0.65);
       highIcon.style.opacity = String(0.35 + (val / 100) * 0.65);
     }
-    document.querySelectorAll(".display-preset-chip[data-brightness-preset]").forEach((chip) => {
-      const presetVal = parseInt(chip.dataset.brightnessPreset, 10);
-      chip.classList.toggle("active", presetVal === Number(val));
-    });
+    document
+      .querySelectorAll(".display-preset-chip[data-brightness-preset]")
+      .forEach((chip) => {
+        const presetVal = parseInt(chip.dataset.brightnessPreset, 10);
+        chip.classList.toggle("active", presetVal === Number(val));
+      });
   }
   const headerSlider = document.querySelector(
     '.qs-slider-vertical input[aria-label="Brillo"]',
@@ -994,6 +1012,142 @@ function getCurrentSoundProfile() {
   return "sound";
 }
 
+function syncAllDndControls(isDND) {
+  const active = Boolean(
+    isDND || window.PhoneData?.hardware?.settings?.soundProfile === "dnd",
+  );
+
+  // Switch en Ajustes -> Notificaciones
+  const dndToggle = document.getElementById("toggle-do-not-disturb");
+  if (dndToggle) {
+    dndToggle.checked = active;
+    if (active) dndToggle.setAttribute("checked", "checked");
+    else dndToggle.removeAttribute("checked");
+  }
+
+  // Badge superior en Ajustes -> Notificaciones
+  const masterBadge = document.getElementById("notif-master-status");
+  if (masterBadge) {
+    masterBadge.textContent = active ? "NO MOLESTAR" : "ALERTAS ACTIVAS";
+  }
+
+  // Tile "No molestar" en el panel superior desplegable
+  const dndBtn = document.querySelector('.qs-tile[aria-label="No molestar"]');
+  if (dndBtn) {
+    dndBtn.setAttribute("aria-pressed", String(active));
+  }
+
+  // Botón "No molestar" en Ajustes -> Sonido y Vibración
+  const dndProfileBtn = document.querySelector('[data-sound-profile="dnd"]');
+  if (dndProfileBtn) {
+    if (active) {
+      document.querySelectorAll("[data-sound-profile]").forEach((b) => {
+        b.classList.toggle("active", b.dataset.soundProfile === "dnd");
+      });
+    } else if (dndProfileBtn.classList.contains("active")) {
+      const hwSettings = window.PhoneData?.hardware?.settings || {};
+      const fallbackProfile = hwSettings.silentMode
+        ? hwSettings.vibrate !== false
+          ? "vibrate"
+          : "silent"
+        : "sound";
+      document.querySelectorAll("[data-sound-profile]").forEach((b) => {
+        b.classList.toggle("active", b.dataset.soundProfile === fallbackProfile);
+      });
+    }
+  }
+
+  // Refrescar lista de apps en Ajustes -> Notificaciones si está montada
+  if (
+    typeof renderAppNotificationList === "function" &&
+    document.getElementById("app-notification-list")
+  ) {
+    renderAppNotificationList();
+  }
+}
+
+function setDoNotDisturb(enabled, { persist = true, syncAudio = true } = {}) {
+  const isDND = Boolean(enabled);
+  notificationSettings.doNotDisturb = isDND;
+
+  if (!window.PhoneData) window.PhoneData = { hardware: { settings: {} } };
+  if (!window.PhoneData.hardware) window.PhoneData.hardware = {};
+  if (!window.PhoneData.hardware.settings) window.PhoneData.hardware.settings = {};
+  const settings = window.PhoneData.hardware.settings;
+
+  if (!settings.notifications) {
+    settings.notifications = {
+      doNotDisturb: isDND,
+      lockPreview: notificationSettings.lockPreview !== false,
+      appSettings: notificationSettings.appSettings || {},
+    };
+  } else {
+    settings.notifications.doNotDisturb = isDND;
+  }
+  settings.doNotDisturb = isDND;
+
+  if (syncAudio) {
+    if (isDND) {
+      const curMulti = parseInt(
+        document.getElementById("range-multimedia")?.value ??
+          document.getElementById("header-multimedia")?.value ??
+          settings.audio?.multimedia ??
+          100,
+        10,
+      );
+      const curLlam = parseInt(
+        document.getElementById("range-llamadas")?.value ??
+          document.getElementById("header-llamadas")?.value ??
+          settings.audio?.llamadas ??
+          100,
+        10,
+      );
+      const curNotif = parseInt(
+        document.getElementById("range-notificaciones")?.value ??
+          document.getElementById("header-notificaciones")?.value ??
+          settings.audio?.notificaciones ??
+          100,
+        10,
+      );
+      if (curMulti > 0 || curLlam > 0 || curNotif > 0) {
+        savedPrevAudioLevels = {
+          multimedia: curMulti > 0 ? curMulti : savedPrevAudioLevels.multimedia || 100,
+          llamadas: curLlam > 0 ? curLlam : savedPrevAudioLevels.llamadas || 100,
+          notificaciones: curNotif > 0 ? curNotif : savedPrevAudioLevels.notificaciones || 100,
+        };
+      }
+      settings.silentMode = true;
+      settings.soundProfile = "dnd";
+      settings.audio = { multimedia: 0, llamadas: 0, notificaciones: 0 };
+      applyAudioSettings(0, 0, 0);
+    } else if (settings.soundProfile === "dnd") {
+      settings.silentMode = false;
+      settings.soundProfile = "sound";
+      const nextAudio = {
+        multimedia: savedPrevAudioLevels.multimedia || 100,
+        llamadas: savedPrevAudioLevels.llamadas || 100,
+        notificaciones: savedPrevAudioLevels.notificaciones || 100,
+      };
+      settings.audio = nextAudio;
+      applyAudioSettings(nextAudio.multimedia, nextAudio.llamadas, nextAudio.notificaciones);
+    }
+  }
+
+  const currentImei = window.PhoneData?.imei;
+  if (currentImei) {
+    try {
+      localStorage.setItem(getDndStorageKeyForImei(currentImei), isDND ? "1" : "0");
+    } catch {}
+  }
+
+  syncAllDndControls(isDND);
+  syncSoundProfileUI(getCurrentSoundProfile());
+
+  if (persist && currentImei) {
+    persistHardware();
+  }
+}
+
 function syncSoundProfileUI(profile) {
   const activeProfile = ["sound", "vibrate", "silent", "dnd"].includes(profile)
     ? profile
@@ -1033,20 +1187,8 @@ function syncSoundProfileUI(profile) {
     }
   }
 
-  // 4. Tile "No molestar" del panel superior desplegable
-  const dndBtn = document.querySelector('.qs-tile[aria-label="No molestar"]');
-  if (dndBtn) {
-    dndBtn.setAttribute("aria-pressed", String(isDND));
-  }
-
-  // 5. Switch "No Molestar" y estado en Ajustes -> Notificaciones
-  const dndToggle = document.getElementById("toggle-do-not-disturb");
-  if (dndToggle && dndToggle.checked !== isDND) {
-    dndToggle.checked = isDND;
-  }
-  if (typeof renderAppNotificationList === "function" && document.getElementById("app-notification-list")) {
-    renderAppNotificationList();
-  }
+  // 4. Sincronizar todos los controles de "No molestar"
+  syncAllDndControls(isDND);
 }
 
 function applySoundProfile(profile, { persist = true } = {}) {
@@ -1095,8 +1237,7 @@ function applySoundProfile(profile, { persist = true } = {}) {
   }
 
   if (target === "sound") {
-    notificationSettings.doNotDisturb = false;
-    settings.notifications.doNotDisturb = false;
+    setDoNotDisturb(false, { persist: false, syncAudio: false });
     settings.silentMode = false;
     settings.soundProfile = "sound";
 
@@ -1108,28 +1249,22 @@ function applySoundProfile(profile, { persist = true } = {}) {
     settings.audio = nextAudio;
     applyAudioSettings(nextAudio.multimedia, nextAudio.llamadas, nextAudio.notificaciones);
   } else if (target === "vibrate") {
-    notificationSettings.doNotDisturb = false;
-    settings.notifications.doNotDisturb = false;
+    setDoNotDisturb(false, { persist: false, syncAudio: false });
     settings.silentMode = true;
     settings.vibrate = true;
     settings.soundProfile = "vibrate";
     settings.audio = { multimedia: 0, llamadas: 0, notificaciones: 0 };
     applyAudioSettings(0, 0, 0);
   } else if (target === "silent") {
-    notificationSettings.doNotDisturb = false;
-    settings.notifications.doNotDisturb = false;
+    setDoNotDisturb(false, { persist: false, syncAudio: false });
     settings.silentMode = true;
     settings.vibrate = false;
     settings.soundProfile = "silent";
     settings.audio = { multimedia: 0, llamadas: 0, notificaciones: 0 };
     applyAudioSettings(0, 0, 0);
   } else if (target === "dnd") {
-    notificationSettings.doNotDisturb = true;
-    settings.notifications.doNotDisturb = true;
-    settings.silentMode = true;
+    setDoNotDisturb(true, { persist: false, syncAudio: true });
     settings.soundProfile = "dnd";
-    settings.audio = { multimedia: 0, llamadas: 0, notificaciones: 0 };
-    applyAudioSettings(0, 0, 0);
   }
 
   syncSoundProfileUI(target);
@@ -1245,7 +1380,11 @@ function showPhone() {
   }
   isClosingPhone = false;
 
+  const screenToRestore = state.screen;
   hideOverlayApps();
+  if (screenToRestore === "camera" || screenToRestore === "darkchat") {
+    state.screen = screenToRestore;
+  }
   state.appOpen = false;
 
   // Asegurarse de que el teléfono tenga la clase antes de mostrarlo
@@ -1371,9 +1510,32 @@ function showPhone() {
 }
 
 function restoreSavedScreen() {
-  const handler = APP_HANDLERS[state.screen];
-  if (handler && isAppAvailable(state.screen)) {
+  const targetScreen =
+    state.screen && state.screen !== "desktop" && APP_HANDLERS[state.screen]
+      ? state.screen
+      : "desktop";
+  state.screen = targetScreen;
+  const handler = APP_HANDLERS[targetScreen];
+  if (targetScreen !== "desktop" && handler) {
     handler();
+    if (targetScreen === "darkchat") {
+      const enforceDarkChat = () => {
+        const dcEl = document.getElementById("darkchat-app");
+        if (!dcEl) return;
+        desktopScreen.hidden = true;
+        desktopStatusbar.hidden = false;
+        homeButton.hidden = false;
+        dcEl.style.display = "";
+        dcEl.hidden = false;
+        state.screen = "darkchat";
+        state.appOpen = true;
+      };
+      enforceDarkChat();
+      setTimeout(enforceDarkChat, 60);
+    }
+    if (typeof restoreAppDeepState === "function") {
+      setTimeout(() => restoreAppDeepState(targetScreen), 40);
+    }
     return;
   }
 
@@ -1388,6 +1550,8 @@ function restoreSavedScreen() {
 
 function returnToDesktop() {
   if (!state.hasBooted) return;
+  if (typeof persistAllOpenAndCurrentAppStates === "function")
+    persistAllOpenAndCurrentAppStates();
   state.appOpen = false;
   state.screen = "desktop";
   saveUiState();
@@ -1415,6 +1579,16 @@ function hideOverlayApps() {
   document.getElementById("camera-app").hidden = true;
   const gApp = document.getElementById("gallery-app");
   if (gApp) gApp.hidden = true;
+  const dcApp = document.getElementById("darkchat-app");
+  if (dcApp) dcApp.hidden = true;
+  const mApp = document.getElementById("merge-app");
+  if (mApp) mApp.hidden = true;
+  const cApp = document.getElementById("calc-app");
+  if (cApp) cApp.hidden = true;
+  const fApp = document.getElementById("files-app");
+  if (fApp) fApp.hidden = true;
+  const bsqApp = document.getElementById("bawsaq-app");
+  if (bsqApp) bsqApp.hidden = true;
   document.getElementById("weather-app").hidden = true;
   desktopStatusbar.style.background = "";
   ["contacts-app", "messages-app", "dialer-app"].forEach((id) => {
@@ -1435,6 +1609,8 @@ const isLicensesOpen = () => state.screen === "licenses";
 function leaveOverlayApp() {
   if (!state.storeOpen && !state.settingsOpen && !state.weatherOpen && !isLicensesOpen())
     return;
+  if (typeof persistAllOpenAndCurrentAppStates === "function")
+    persistAllOpenAndCurrentAppStates();
   hideOverlayApps();
   state.screen = "desktop";
   saveUiState();
@@ -2222,8 +2398,18 @@ async function closePhone() {
   // Si ya está cerrado o en proceso de cierre, no hacemos nada
   if (phone.hidden || phone.classList.contains("phone-hidden-state") || isClosingPhone) return;
 
-  await saveUiState();
+  const screenBeforeClose = state.screen;
+  if (typeof persistAllOpenAndCurrentAppStates === "function")
+    persistAllOpenAndCurrentAppStates();
   hideOverlayApps();
+  if (screenBeforeClose === "darkchat") {
+    state.screen = "darkchat";
+    state.appOpen = true;
+  }
+  if (screenBeforeClose === "camera" || screenBeforeClose === "darkchat") {
+    state.screen = screenBeforeClose;
+  }
+  await saveUiState();
   phone.classList.remove("snake-open");
 
   isClosingPhone = true;
@@ -2317,8 +2503,11 @@ document.addEventListener("click", async (event) => {
       leaveOverlayApp();
       return;
     }
-    if (state.appOpen) {
+    const dcApp = document.getElementById("darkchat-app");
+    const mApp = document.getElementById("merge-app");
+    if (state.appOpen || (dcApp && !dcApp.hidden) || (mApp && !mApp.hidden)) {
       returnToDesktop();
+      return;
     }
     return;
   }
@@ -2688,15 +2877,26 @@ window.addEventListener("message", ({ data }) => {
     // ¿Este móvil ya arrancó en esta sesión? Si es así, NO se repite la pantalla de arranque.
     // Si en la DB no está configurado, vuelve a arrancar y a mostrar el asistente.
     const openedPhone = data.data?.phoneData;
+    const prevScreen = state.screen;
     state.hasBooted = Boolean(
       openedPhone?.imei &&
       bootedImeis.has(openedPhone.imei) &&
       openedPhone.hardware?.is_configured === true,
     );
 
-    state.screen = ["weather", "settings", "store", "licenses"].includes(data.data?.lastScreen)
-      ? data.data.lastScreen
-      : "desktop";
+    const incomingScreen = data.data?.lastScreen;
+    if (prevScreen === "camera" || incomingScreen === "camera") {
+      state.screen = "camera";
+    } else if (prevScreen === "darkchat" || incomingScreen === "darkchat") {
+      state.screen = "darkchat";
+    } else if (state.hasBooted && prevScreen && APP_HANDLERS[prevScreen]) {
+      state.screen = prevScreen;
+    } else if (incomingScreen && APP_HANDLERS[incomingScreen]) {
+      state.screen = incomingScreen;
+    } else {
+      state.screen = "desktop";
+      state.appOpen = false;
+    }
 
     if (data.data && data.data.phoneData) {
       window.PhoneData = data.data.phoneData;
@@ -2783,30 +2983,51 @@ window.addEventListener("message", ({ data }) => {
         }
       }
 
-      // 6. CARGAR NOTIFICACIONES (DND, Lock Preview, App Settings)
+      // 6. CARGAR NOTIFICACIONES (DND, Lock Preview, App Settings) POR IMEI
+      const deviceImei = window.PhoneData.imei;
+      let storedImeiDnd = null;
+      if (deviceImei) {
+        try {
+          const rawDnd = localStorage.getItem(getDndStorageKeyForImei(deviceImei));
+          if (rawDnd === "1") storedImeiDnd = true;
+          else if (rawDnd === "0") storedImeiDnd = false;
+        } catch {}
+      }
+
       if (!settings.notifications) {
         settings.notifications = {
-          doNotDisturb: false,
+          doNotDisturb:
+            storedImeiDnd !== null
+              ? storedImeiDnd
+              : Boolean(settings.doNotDisturb || settings.soundProfile === "dnd"),
           lockPreview: true,
           appSettings: {},
         };
       } else {
-        // Si existe notifications pero le falta appSettings, lo creamos
         if (!settings.notifications.appSettings) {
           settings.notifications.appSettings = {};
         }
+        if (typeof settings.notifications.doNotDisturb !== "boolean") {
+          settings.notifications.doNotDisturb =
+            storedImeiDnd !== null
+              ? storedImeiDnd
+              : Boolean(settings.doNotDisturb || settings.soundProfile === "dnd");
+        }
       }
+      settings.doNotDisturb = Boolean(settings.notifications.doNotDisturb);
       notificationSettings = settings.notifications;
 
-      // Sincronizar el toggle de DND visualmente si la pestaña está abierta
-      const dndToggle = document.getElementById("toggle-do-not-disturb");
-      if (dndToggle) dndToggle.checked = notificationSettings.doNotDisturb;
+      if (deviceImei) {
+        try {
+          localStorage.setItem(
+            getDndStorageKeyForImei(deviceImei),
+            notificationSettings.doNotDisturb ? "1" : "0",
+          );
+        } catch {}
+      }
 
-      // Sincronizar el icono del header y el perfil de audio unificado
-      const dndBtn = document.querySelector('.qs-tile[aria-label="No molestar"]');
-      if (dndBtn)
-        dndBtn.setAttribute("aria-pressed", String(notificationSettings.doNotDisturb));
-
+      // Sincronizar el toggle de DND, el tile superior y el perfil de audio para este IMEI
+      syncAllDndControls(notificationSettings.doNotDisturb);
       syncSoundProfileUI(getCurrentSoundProfile());
 
       // 7. CARGAR PRIVACIDAD
@@ -2830,8 +3051,18 @@ window.addEventListener("message", ({ data }) => {
       });
     }
 
+    // Cargar apps recientes por IMEI desde KVP/localStorage
+    loadRecentAppsForCurrentDevice();
     // Re-renderizamos el escritorio ya con window.PhoneData.imei asignado para aplicar el orden guardado
     renderDesktopApps();
+
+    if (state.screen === "darkchat" && state.hasBooted) {
+      const dcEl = document.getElementById("darkchat-app");
+      if (dcEl) {
+        dcEl.style.display = "";
+        dcEl.hidden = false;
+      }
+    }
 
     // Llamamos a showPhone que ahora solo leerá de la DB
     showPhone();
@@ -2849,7 +3080,9 @@ window.addEventListener("message", ({ data }) => {
       if (state.hasBooted) {
         bootScreen.hidden = true;
         phone.hidden = false;
-        if (!lockPhoneIfNeeded()) restoreSavedScreen();
+        if (!lockPhoneIfNeeded()) {
+          restoreSavedScreen();
+        }
       } else {
         showPhone();
       }
@@ -3389,6 +3622,21 @@ function initSetupWizard() {
     if (targetPanel.id === "setup-panel-lang") setupCurrentPhase = 0;
     if (targetPanel.id === "setup-panel-pin") setupCurrentPhase = 1;
     if (targetPanel.id === "setup-panel-cloud") setupCurrentPhase = 2;
+
+    const badge = document.getElementById("setup-step-badge");
+    const stepNames = [
+      "PASO 1/3 · IDIOMA",
+      "PASO 2/3 · PIN / CLAVE",
+      "PASO 3/3 · IFRUIT-CLOUD",
+    ];
+    if (badge) badge.textContent = stepNames[setupCurrentPhase] || "PASO 1/3 · IDIOMA";
+
+    setupScreen.querySelectorAll("[data-setup-step-indicator]").forEach((chip) => {
+      const idx = Number(chip.dataset.setupStepIndicator);
+      chip.classList.toggle("is-active", idx === setupCurrentPhase);
+      chip.classList.toggle("is-done", idx < setupCurrentPhase);
+    });
+
     moveSetupMobile(setupCurrentPhase);
   }
 
@@ -3776,6 +4024,464 @@ function finishSetup() {
   });
 })();
 
+// ================= PERSISTENCIA REAL POR IMEI (KVP + NUI) DE TODAS LAS APPS Y SCROLL =================
+const DEEP_APP_STATE_PREFIX = "dpPhone.deepState.";
+let activeLicDetailModalId = null;
+let activeLicGuideModalId = null;
+
+function getDeepStateStorageKey(imeiOverride = null) {
+  const imei = imeiOverride || window.PhoneData?.imei;
+  return `${DEEP_APP_STATE_PREFIX}${imei ? String(imei) : "default"}`;
+}
+
+function readAllDeepAppStates(imeiOverride = null) {
+  try {
+    const raw = localStorage.getItem(getDeepStateStorageKey(imeiOverride));
+    const obj = JSON.parse(raw || "{}");
+    return obj && typeof obj === "object" ? obj : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeDeepAppState(appId, partialState, imeiOverride = null) {
+  if (!appId) return;
+  const all = readAllDeepAppStates(imeiOverride);
+  all[appId] = {
+    ...(all[appId] || {}),
+    ...partialState,
+    updatedAt: Date.now(),
+  };
+  try {
+    localStorage.setItem(getDeepStateStorageKey(imeiOverride), JSON.stringify(all));
+  } catch {}
+
+  const targetImei = imeiOverride || window.PhoneData?.imei;
+  if (targetImei) {
+    nui("saveAppDeepState", {
+      imei: targetImei,
+      appId,
+      state: all[appId],
+      allStates: all,
+    }).catch(() => {});
+  }
+}
+
+function readDeepAppState(appId, imeiOverride = null) {
+  const all = readAllDeepAppStates(imeiOverride);
+  return all[appId] || null;
+}
+
+function collectScrollsForContainer(containerEl) {
+  if (!containerEl) return {};
+  const map = {};
+  if (containerEl.scrollTop > 0) map["__root__"] = containerEl.scrollTop;
+  containerEl.querySelectorAll("*").forEach((el) => {
+    if (el.scrollTop > 0) {
+      const key =
+        el.id ||
+        el.dataset.storePage ||
+        el.dataset.licPage ||
+        (typeof el.className === "string" && el.className.trim().split(/\s+/)[0]) ||
+        "";
+      if (key) {
+        map[key] = el.scrollTop;
+      }
+    }
+  });
+  return map;
+}
+
+function applyScrollsToContainer(containerEl, scrollsMap) {
+  if (!containerEl || !scrollsMap || typeof scrollsMap !== "object") return;
+  requestAnimationFrame(() => {
+    if (typeof scrollsMap["__root__"] === "number") {
+      containerEl.scrollTop = scrollsMap["__root__"];
+    }
+    containerEl.querySelectorAll("*").forEach((el) => {
+      const key =
+        el.id ||
+        el.dataset.storePage ||
+        el.dataset.licPage ||
+        (typeof el.className === "string" && el.className.trim().split(/\s+/)[0]) ||
+        "";
+      if (key && typeof scrollsMap[key] === "number") {
+        el.scrollTop = scrollsMap[key];
+      }
+    });
+  });
+}
+
+function persistAppSnapshot(appId) {
+  if (!appId || appId === "desktop") return;
+
+  if (appId === "darkchat") {
+    const dcEl = document.getElementById("darkchat-app");
+    writeDeepAppState("darkchat", {
+      scrolls: collectScrollsForContainer(dcEl),
+    });
+    return;
+  }
+
+  if (appId === "camera") {
+    const camEl = document.getElementById("camera-app");
+    writeDeepAppState("camera", {
+      scrolls: collectScrollsForContainer(camEl),
+    });
+    return;
+  }
+
+  if (appId === "store") {
+    const storeEl = document.getElementById("store-app");
+    const activeScrollEl =
+      store?.page === "catalog"
+        ? document.getElementById("store-scroll-body")
+        : document.getElementById("store-page-daily");
+    writeDeepAppState("store", {
+      page: store?.page || "daily",
+      category: store?.category || "all",
+      filter: store?.filter || "",
+      detailAppId:
+        typeof activeStoreDetailAppId !== "undefined" ? activeStoreDetailAppId : null,
+      scrollTop: activeScrollEl ? activeScrollEl.scrollTop : 0,
+      scrolls: collectScrollsForContainer(storeEl),
+    });
+    return;
+  }
+
+  if (appId === "settings") {
+    const settingsEl = document.getElementById("settings-app");
+    const activeTabBtn = settingsEl?.querySelector(".setting-item.active");
+    const stageEl = document.getElementById("settings-content-panel");
+    const navRailEl = settingsEl?.querySelector(".settings-nav-rail");
+    writeDeepAppState("settings", {
+      tab: activeTabBtn?.dataset.settingsTab || null,
+      search: document.getElementById("settings-search")?.value || "",
+      stageScrollTop: stageEl ? stageEl.scrollTop : 0,
+      navScrollTop: navRailEl ? navRailEl.scrollTop : 0,
+      scrolls: collectScrollsForContainer(settingsEl),
+    });
+    return;
+  }
+
+  if (appId === "weather") {
+    const weatherEl = document.getElementById("weather-app");
+    const contentEl = weatherEl?.querySelector(".wv2-content") || weatherEl;
+    writeDeepAppState("weather", {
+      zone: typeof activeWeatherZone !== "undefined" ? activeWeatherZone : "Los Santos",
+      scrollTop: contentEl ? contentEl.scrollTop : 0,
+      scrolls: collectScrollsForContainer(weatherEl),
+    });
+    return;
+  }
+
+  if (appId === "licenses") {
+    const licEl = document.getElementById("licenses-app");
+    const bodyEl = licEl?.querySelector(".lic-v3-body");
+    writeDeepAppState("licenses", {
+      page: typeof licActivePage !== "undefined" ? licActivePage : "wallet",
+      walletFilter: typeof licWalletFilter !== "undefined" ? licWalletFilter : "all",
+      detailModalId: typeof licInspectedOwnedId !== "undefined" ? licInspectedOwnedId : null,
+      guideModalId:
+        typeof licInspectedPendingId !== "undefined" ? licInspectedPendingId : null,
+      scrollTop: bodyEl ? bodyEl.scrollTop : 0,
+      scrolls: collectScrollsForContainer(licEl),
+    });
+    return;
+  }
+
+  if (appId === "notes") {
+    const notesEl = document.getElementById("notes-app");
+    const viewportEl = document.getElementById("notes-canvas-viewport");
+    writeDeepAppState("notes", {
+      colorFilter: typeof notesColorFilter !== "undefined" ? notesColorFilter : "all",
+      search: document.getElementById("notes-search-input")?.value || "",
+      scrollTop: viewportEl ? viewportEl.scrollTop : 0,
+      scrolls: collectScrollsForContainer(notesEl),
+    });
+    return;
+  }
+
+  if (appId === "gallery") {
+    const galleryEl = document.getElementById("gallery-app");
+    const scrollBodyEl = document.getElementById("gallery-scroll-body");
+    writeDeepAppState("gallery", {
+      filter: typeof galleryFilter !== "undefined" ? galleryFilter : "all",
+      layout: typeof galleryLayoutMode !== "undefined" ? galleryLayoutMode : "mosaic",
+      view: typeof galleryViewMode !== "undefined" ? galleryViewMode : "flat",
+      albumId: typeof galleryActiveAlbumId !== "undefined" ? galleryActiveAlbumId : null,
+      sort: typeof gallerySortOrder !== "undefined" ? gallerySortOrder : "newest",
+      search: document.getElementById("gallery-search")?.value || "",
+      scrollTop: scrollBodyEl ? scrollBodyEl.scrollTop : 0,
+      scrolls: collectScrollsForContainer(galleryEl),
+    });
+    return;
+  }
+
+  const containerId = APP_CONTAINER_IDS[appId];
+  const el = containerId ? document.getElementById(containerId) : null;
+  if (el) {
+    writeDeepAppState(appId, {
+      scrolls: collectScrollsForContainer(el),
+    });
+  }
+}
+
+function persistAllOpenAndCurrentAppStates() {
+  if (state.screen && state.screen !== "desktop") {
+    persistAppSnapshot(state.screen);
+  }
+  Object.keys(APP_CONTAINER_IDS).forEach((appId) => {
+    const el = document.getElementById(APP_CONTAINER_IDS[appId]);
+    if (el && !el.hidden) {
+      persistAppSnapshot(appId);
+    }
+  });
+}
+
+function restoreAppDeepState(appId) {
+  const saved = readDeepAppState(appId);
+  if (!saved) return;
+
+  if (appId === "store") {
+    if (saved.category) store.category = saved.category;
+    if (typeof saved.filter === "string") {
+      store.filter = saved.filter;
+      if (storeSearch) {
+        storeSearch.value = saved.filter;
+        storeSearch
+          .closest(".expandable-search")
+          ?.classList.toggle("has-value", saved.filter.length > 0);
+      }
+    }
+    setStorePage(saved.page === "catalog" ? "catalog" : "daily");
+
+    const activeScrollEl =
+      store.page === "catalog"
+        ? document.getElementById("store-scroll-body")
+        : document.getElementById("store-page-daily");
+    if (activeScrollEl && typeof saved.scrollTop === "number") {
+      requestAnimationFrame(() => {
+        activeScrollEl.scrollTop = saved.scrollTop;
+      });
+    }
+    applyScrollsToContainer(document.getElementById("store-app"), saved.scrolls);
+
+    if (saved.detailAppId && appById(saved.detailAppId)) {
+      openStoreAppDetail(saved.detailAppId);
+    }
+    return;
+  }
+
+  if (appId === "settings") {
+    const searchInp = document.getElementById("settings-search");
+    if (typeof saved.search === "string" && searchInp) {
+      searchInp.value = saved.search;
+      searchInp
+        .closest(".expandable-search")
+        ?.classList.toggle("has-value", saved.search.length > 0);
+    }
+    if (saved.tab && typeof SETTINGS_TABS !== "undefined" && SETTINGS_TABS[saved.tab]) {
+      setTimeout(() => {
+        setActiveSettingsTab(saved.tab);
+        const stageEl = document.getElementById("settings-content-panel");
+        const navRailEl = document.querySelector("#settings-app .settings-nav-rail");
+        if (stageEl && typeof saved.stageScrollTop === "number") {
+          requestAnimationFrame(() => {
+            stageEl.scrollTop = saved.stageScrollTop;
+          });
+        }
+        if (navRailEl && typeof saved.navScrollTop === "number") {
+          requestAnimationFrame(() => {
+            navRailEl.scrollTop = saved.navScrollTop;
+          });
+        }
+        applyScrollsToContainer(document.getElementById("settings-app"), saved.scrolls);
+      }, 20);
+    } else {
+      applyScrollsToContainer(document.getElementById("settings-app"), saved.scrolls);
+    }
+    return;
+  }
+
+  if (appId === "weather") {
+    if (saved.zone && typeof generateWeatherData === "function") {
+      generateWeatherData(saved.zone);
+      document
+        .getElementById("weather-app")
+        ?.querySelectorAll("[data-weather-zone]")
+        .forEach((b) => b.classList.toggle("active", b.dataset.weatherZone === saved.zone));
+      if (typeof renderWeatherApp === "function") renderWeatherApp();
+    }
+    const contentEl =
+      document.querySelector("#weather-app .wv2-content") ||
+      document.getElementById("weather-app");
+    if (contentEl && typeof saved.scrollTop === "number") {
+      requestAnimationFrame(() => {
+        contentEl.scrollTop = saved.scrollTop;
+      });
+    }
+    applyScrollsToContainer(document.getElementById("weather-app"), saved.scrolls);
+    return;
+  }
+
+  if (appId === "licenses") {
+    setTimeout(() => {
+      if (saved.walletFilter && typeof licWalletFilter !== "undefined") {
+        licWalletFilter = saved.walletFilter;
+        document
+          .getElementById("licenses-app")
+          ?.querySelectorAll("[data-lic-wallet-filter]")
+          .forEach((b) =>
+            b.classList.toggle("active", b.dataset.licWalletFilter === licWalletFilter),
+          );
+      }
+      if (typeof setLicensesPage === "function") {
+        setLicensesPage(saved.page === "pending" ? "pending" : "wallet");
+      }
+      if (saved.detailModalId && typeof openOwnedLicenseModal === "function") {
+        openOwnedLicenseModal(saved.detailModalId);
+      } else if (saved.guideModalId && typeof openPendingLicenseModal === "function") {
+        openPendingLicenseModal(saved.guideModalId);
+      }
+      const bodyEl = document.querySelector("#licenses-app .lic-v3-body");
+      if (bodyEl && typeof saved.scrollTop === "number") {
+        requestAnimationFrame(() => {
+          bodyEl.scrollTop = saved.scrollTop;
+        });
+      }
+      applyScrollsToContainer(document.getElementById("licenses-app"), saved.scrolls);
+    }, 35);
+    return;
+  }
+
+  if (appId === "notes") {
+    setTimeout(() => {
+      if (saved.colorFilter && typeof notesColorFilter !== "undefined") {
+        notesColorFilter = saved.colorFilter;
+        document
+          .querySelectorAll("[data-note-color-filter]")
+          .forEach((b) =>
+            b.classList.toggle("active", b.dataset.noteColorFilter === notesColorFilter),
+          );
+      }
+      const sInp = document.getElementById("notes-search-input");
+      if (typeof saved.search === "string" && sInp) {
+        sInp.value = saved.search;
+        sInp
+          .closest(".expandable-search")
+          ?.classList.toggle("has-value", saved.search.length > 0);
+      }
+      if (typeof renderNotes === "function") {
+        renderNotes(sInp?.value || "");
+      }
+      const viewportEl = document.getElementById("notes-canvas-viewport");
+      if (viewportEl && typeof saved.scrollTop === "number") {
+        requestAnimationFrame(() => {
+          viewportEl.scrollTop = saved.scrollTop;
+        });
+      }
+      applyScrollsToContainer(document.getElementById("notes-app"), saved.scrolls);
+    }, 30);
+    return;
+  }
+
+  if (appId === "gallery") {
+    setTimeout(() => {
+      if (saved.filter && typeof galleryFilter !== "undefined") {
+        galleryFilter = saved.filter;
+        document.querySelectorAll("[data-gallery-filter]").forEach((b) => {
+          const active = b.dataset.galleryFilter === galleryFilter;
+          b.classList.toggle("active", active);
+          b.setAttribute("aria-selected", String(active));
+        });
+      }
+      if (saved.layout && typeof galleryLayoutMode !== "undefined") {
+        galleryLayoutMode = saved.layout === "mosaic" ? "mosaic" : "uniform";
+        document
+          .getElementById("gallery-app")
+          ?.classList.toggle("layout-mosaic", galleryLayoutMode === "mosaic");
+        document.querySelectorAll("[data-gallery-layout]").forEach((b) => {
+          b.classList.toggle("active", b.dataset.galleryLayout === galleryLayoutMode);
+        });
+      }
+      if (saved.view && typeof galleryViewMode !== "undefined") {
+        galleryViewMode =
+          saved.view === "dates" ? "dates" : saved.view === "albums" ? "albums" : "flat";
+        document.querySelectorAll("[data-gallery-view]").forEach((b) => {
+          b.classList.toggle("active", b.dataset.galleryView === galleryViewMode);
+        });
+      }
+      if (saved.albumId !== undefined && typeof galleryActiveAlbumId !== "undefined") {
+        galleryActiveAlbumId = saved.albumId;
+      }
+      if (saved.sort && typeof gallerySortOrder !== "undefined") {
+        gallerySortOrder = saved.sort === "oldest" ? "oldest" : "newest";
+      }
+      const sInp = document.getElementById("gallery-search");
+      if (typeof saved.search === "string") {
+        if (typeof gallerySearchQuery !== "undefined") gallerySearchQuery = saved.search;
+        if (sInp) {
+          sInp.value = saved.search;
+          sInp
+            .closest(".expandable-search")
+            ?.classList.toggle("has-value", saved.search.length > 0);
+        }
+      }
+      if (typeof renderGallery === "function") renderGallery();
+      const scrollBodyEl = document.getElementById("gallery-scroll-body");
+      if (scrollBodyEl && typeof saved.scrollTop === "number") {
+        requestAnimationFrame(() => {
+          scrollBodyEl.scrollTop = saved.scrollTop;
+        });
+      }
+      applyScrollsToContainer(document.getElementById("gallery-app"), saved.scrolls);
+    }, 35);
+    return;
+  }
+
+  const containerId = APP_CONTAINER_IDS[appId];
+  const el = containerId ? document.getElementById(containerId) : null;
+  if (el && saved.scrolls) {
+    applyScrollsToContainer(el, saved.scrolls);
+  }
+}
+
+document.addEventListener(
+  "scroll",
+  (e) => {
+    if (!state.hasBooted || state.booting) return;
+    const target = e.target;
+    if (!(target instanceof Element)) return;
+    const appSection = target.closest("section[id$='-app']");
+    if (!appSection) return;
+    const appId = appSection.id.replace(/-app$/, "");
+    if (appId && APP_CONTAINER_IDS[appId]) {
+      persistAppSnapshot(appId);
+    }
+  },
+  true,
+);
+
+document.addEventListener("click", (e) => {
+  if (!state.hasBooted) return;
+  if (e.target.closest("#settings-list .setting-item, [data-quick-tab]")) {
+    setTimeout(() => persistAppSnapshot("settings"), 30);
+  } else if (e.target.closest("[data-weather-zone]")) {
+    setTimeout(() => persistAppSnapshot("weather"), 30);
+  } else if (e.target.closest("[data-lic-page], [data-lic-wallet-filter]")) {
+    setTimeout(() => persistAppSnapshot("licenses"), 30);
+  } else if (e.target.closest("[data-note-color-filter], #notes-btn-new, #notes-btn-save")) {
+    setTimeout(() => persistAppSnapshot("notes"), 40);
+  } else if (
+    e.target.closest(
+      "[data-gallery-filter], [data-gallery-layout], [data-gallery-view], #gallery-sort-toggle",
+    )
+  ) {
+    setTimeout(() => persistAppSnapshot("gallery"), 30);
+  }
+});
+
 // ================= MULTITAREA ESTILO MÓVIL (SNAPSHOT DOM REAL + TARJETAS ANCHAS SUPERPUESTAS) =================
 const RECENTS_STORAGE_PREFIX = "dpPhone.recents.";
 const recentsSwitcherEl = document.getElementById("recents-switcher");
@@ -3795,11 +4501,16 @@ const APP_CONTAINER_IDS = {
   licenses: "licenses-app",
   notes: "notes-app",
   gallery: "gallery-app",
+  darkchat: "darkchat-app",
   camera: "camera-app",
   snake: "snake-app",
   contacts: "contacts-app",
   messages: "messages-app",
   phone: "dialer-app",
+  merge: "merge-app",
+  calc: "calc-app",
+  files: "files-app",
+  stocks: "bawsaq-app",
 };
 
 function getCurrentDeviceKey() {
@@ -4019,6 +4730,7 @@ function restoreAppSubstate(appId, substate) {
 }
 
 function snapshotCurrentAppState() {
+  if (state.screen === "desktop" || !state.appOpen) return;
   const activeAppId = state.screen;
   if (!activeAppId || activeAppId === "desktop" || !appById(activeAppId)) return;
 
@@ -4311,8 +5023,6 @@ recentsSwitcherEl?.addEventListener("click", (e) => {
   }
 });
 
-
-
 // ================= SISTEMA DE MASCOTA VIRTUAL AVANZADO (ARCADE + 56 OBJETOS + CAMAS + SALUD) =================
 (function initVirtualPetSystem() {
   const PET_STORAGE_PREFIX = "dpPhone.virtualPetV2.";
@@ -4320,70 +5030,533 @@ recentsSwitcherEl?.addEventListener("click", (e) => {
   // 56 ARTÍCULOS EN TIENDA (14 Comidas + 10 Bebidas + 8 Salud/Revivir + 10 Camas + 14 Aspectos)
   const PET_SHOP_ITEMS = [
     // --- COMIDA (14) ---
-    { id: "food_apple", cat: "food", name: "Manzana Fresca (+1)", desc: "+1 ración de comida básica.", cost: 8, icon: "apple", addFood: 1 },
-    { id: "food_pack3", cat: "food", name: "Pack Manzana (+3)", desc: "+3 raciones de comida.", cost: 20, icon: "apple", addFood: 3 },
-    { id: "food_burger", cat: "food", name: "Burger Shot (+2)", desc: "+2 raciones calóricas.", cost: 16, icon: "tools-kitchen-2", addFood: 2 },
-    { id: "food_taco", cat: "food", name: "Taco Attack (+2)", desc: "+2 raciones picantes.", cost: 15, icon: "tools-kitchen-2", addFood: 2 },
-    { id: "food_pizza", cat: "food", name: "Pizza Familiar (+4)", desc: "+4 raciones para llenar barriga.", cost: 28, icon: "tools-kitchen-2", addFood: 4 },
-    { id: "food_sushi", cat: "food", name: "Bandeja Sushi (+3)", desc: "+3 raciones ligeras.", cost: 24, icon: "fish", addFood: 3 },
-    { id: "food_steak", cat: "food", name: "Chuletón Vinewood (+4)", desc: "+4 raciones premium.", cost: 34, icon: "tools-kitchen-2", addFood: 4 },
-    { id: "food_donut", cat: "food", name: "Caja Donuts (+3)", desc: "+3 raciones dulces.", cost: 22, icon: "sparkles", addFood: 3 },
-    { id: "food_salad", cat: "food", name: "Ensalada César (+2)", desc: "+2 raciones saludables.", cost: 14, icon: "apple", addFood: 2 },
-    { id: "food_hotdog", cat: "food", name: "Perrito Caliente (+2)", desc: "+2 raciones rápidas.", cost: 14, icon: "tools-kitchen-2", addFood: 2 },
-    { id: "food_ramen", cat: "food", name: "Cuenco Ramen (+3)", desc: "+3 raciones calientes.", cost: 25, icon: "tools-kitchen-2", addFood: 3 },
-    { id: "food_croissant", cat: "food", name: "Croissant Artesano (+1)", desc: "+1 ración de desayuno.", cost: 9, icon: "apple", addFood: 1 },
-    { id: "food_feast", cat: "food", name: "Banquete Real (+8)", desc: "+8 raciones de comida.", cost: 52, icon: "tools-kitchen-2", addFood: 8 },
-    { id: "food_mega", cat: "food", name: "Despensa XXL (+15)", desc: "+15 raciones de reserva.", cost: 90, icon: "shopping-bag", addFood: 15 },
+    {
+      id: "food_apple",
+      cat: "food",
+      name: "Manzana Fresca (+1)",
+      desc: "+1 ración de comida básica.",
+      cost: 8,
+      icon: "apple",
+      addFood: 1,
+    },
+    {
+      id: "food_pack3",
+      cat: "food",
+      name: "Pack Manzana (+3)",
+      desc: "+3 raciones de comida.",
+      cost: 20,
+      icon: "apple",
+      addFood: 3,
+    },
+    {
+      id: "food_burger",
+      cat: "food",
+      name: "Burger Shot (+2)",
+      desc: "+2 raciones calóricas.",
+      cost: 16,
+      icon: "tools-kitchen-2",
+      addFood: 2,
+    },
+    {
+      id: "food_taco",
+      cat: "food",
+      name: "Taco Attack (+2)",
+      desc: "+2 raciones picantes.",
+      cost: 15,
+      icon: "tools-kitchen-2",
+      addFood: 2,
+    },
+    {
+      id: "food_pizza",
+      cat: "food",
+      name: "Pizza Familiar (+4)",
+      desc: "+4 raciones para llenar barriga.",
+      cost: 28,
+      icon: "tools-kitchen-2",
+      addFood: 4,
+    },
+    {
+      id: "food_sushi",
+      cat: "food",
+      name: "Bandeja Sushi (+3)",
+      desc: "+3 raciones ligeras.",
+      cost: 24,
+      icon: "fish",
+      addFood: 3,
+    },
+    {
+      id: "food_steak",
+      cat: "food",
+      name: "Chuletón Vinewood (+4)",
+      desc: "+4 raciones premium.",
+      cost: 34,
+      icon: "tools-kitchen-2",
+      addFood: 4,
+    },
+    {
+      id: "food_donut",
+      cat: "food",
+      name: "Caja Donuts (+3)",
+      desc: "+3 raciones dulces.",
+      cost: 22,
+      icon: "sparkles",
+      addFood: 3,
+    },
+    {
+      id: "food_salad",
+      cat: "food",
+      name: "Ensalada César (+2)",
+      desc: "+2 raciones saludables.",
+      cost: 14,
+      icon: "apple",
+      addFood: 2,
+    },
+    {
+      id: "food_hotdog",
+      cat: "food",
+      name: "Perrito Caliente (+2)",
+      desc: "+2 raciones rápidas.",
+      cost: 14,
+      icon: "tools-kitchen-2",
+      addFood: 2,
+    },
+    {
+      id: "food_ramen",
+      cat: "food",
+      name: "Cuenco Ramen (+3)",
+      desc: "+3 raciones calientes.",
+      cost: 25,
+      icon: "tools-kitchen-2",
+      addFood: 3,
+    },
+    {
+      id: "food_croissant",
+      cat: "food",
+      name: "Croissant Artesano (+1)",
+      desc: "+1 ración de desayuno.",
+      cost: 9,
+      icon: "apple",
+      addFood: 1,
+    },
+    {
+      id: "food_feast",
+      cat: "food",
+      name: "Banquete Real (+8)",
+      desc: "+8 raciones de comida.",
+      cost: 52,
+      icon: "tools-kitchen-2",
+      addFood: 8,
+    },
+    {
+      id: "food_mega",
+      cat: "food",
+      name: "Despensa XXL (+15)",
+      desc: "+15 raciones de reserva.",
+      cost: 90,
+      icon: "shopping-bag",
+      addFood: 15,
+    },
 
     // --- BEBIDAS (10) ---
-    { id: "drink_water", cat: "drink", name: "Botella de Agua (+2)", desc: "+2 cargas de hidratación.", cost: 10, icon: "droplet", addWater: 2 },
-    { id: "drink_pack5", cat: "drink", name: "Pack Agua Pura (+5)", desc: "+5 cargas de hidratación.", cost: 22, icon: "droplet", addWater: 5 },
-    { id: "drink_ecola", cat: "drink", name: "Refresco eCola (+3)", desc: "+3 hidratación y +5% ánimo.", cost: 18, icon: "droplet", addWater: 3, funBoost: 5 },
-    { id: "drink_sprunk", cat: "drink", name: "Lata Sprunk (+3)", desc: "+3 hidratación y +5% ánimo.", cost: 18, icon: "droplet", addWater: 3, funBoost: 5 },
-    { id: "drink_juice", cat: "drink", name: "Zumo Natural (+3)", desc: "+3 hidratación y +5% vida.", cost: 20, icon: "apple", addWater: 3, healthBoost: 5 },
-    { id: "drink_iso", cat: "drink", name: "Bebida Isotónica (+4)", desc: "+4 hidratación deportiva.", cost: 24, icon: "droplet", addWater: 4 },
-    { id: "drink_milk", cat: "drink", name: "Batido Proteico (+3)", desc: "+3 hidratación nutritiva.", cost: 22, icon: "droplet", addWater: 3 },
-    { id: "drink_tea", cat: "drink", name: "Té Helado (+3)", desc: "+3 hidratación refrescante.", cost: 17, icon: "droplet", addWater: 3 },
-    { id: "drink_gallon", cat: "drink", name: "Garrafa 10L (+10)", desc: "+10 cargas de agua.", cost: 40, icon: "droplet", addWater: 10 },
-    { id: "drink_tank", cat: "drink", name: "Depósito Agua (+20)", desc: "+20 cargas de agua.", cost: 72, icon: "droplet", addWater: 20 },
+    {
+      id: "drink_water",
+      cat: "drink",
+      name: "Botella de Agua (+2)",
+      desc: "+2 cargas de hidratación.",
+      cost: 10,
+      icon: "droplet",
+      addWater: 2,
+    },
+    {
+      id: "drink_pack5",
+      cat: "drink",
+      name: "Pack Agua Pura (+5)",
+      desc: "+5 cargas de hidratación.",
+      cost: 22,
+      icon: "droplet",
+      addWater: 5,
+    },
+    {
+      id: "drink_ecola",
+      cat: "drink",
+      name: "Refresco eCola (+3)",
+      desc: "+3 hidratación y +5% ánimo.",
+      cost: 18,
+      icon: "droplet",
+      addWater: 3,
+      funBoost: 5,
+    },
+    {
+      id: "drink_sprunk",
+      cat: "drink",
+      name: "Lata Sprunk (+3)",
+      desc: "+3 hidratación y +5% ánimo.",
+      cost: 18,
+      icon: "droplet",
+      addWater: 3,
+      funBoost: 5,
+    },
+    {
+      id: "drink_juice",
+      cat: "drink",
+      name: "Zumo Natural (+3)",
+      desc: "+3 hidratación y +5% vida.",
+      cost: 20,
+      icon: "apple",
+      addWater: 3,
+      healthBoost: 5,
+    },
+    {
+      id: "drink_iso",
+      cat: "drink",
+      name: "Bebida Isotónica (+4)",
+      desc: "+4 hidratación deportiva.",
+      cost: 24,
+      icon: "droplet",
+      addWater: 4,
+    },
+    {
+      id: "drink_milk",
+      cat: "drink",
+      name: "Batido Proteico (+3)",
+      desc: "+3 hidratación nutritiva.",
+      cost: 22,
+      icon: "droplet",
+      addWater: 3,
+    },
+    {
+      id: "drink_tea",
+      cat: "drink",
+      name: "Té Helado (+3)",
+      desc: "+3 hidratación refrescante.",
+      cost: 17,
+      icon: "droplet",
+      addWater: 3,
+    },
+    {
+      id: "drink_gallon",
+      cat: "drink",
+      name: "Garrafa 10L (+10)",
+      desc: "+10 cargas de agua.",
+      cost: 40,
+      icon: "droplet",
+      addWater: 10,
+    },
+    {
+      id: "drink_tank",
+      cat: "drink",
+      name: "Depósito Agua (+20)",
+      desc: "+20 cargas de agua.",
+      cost: 72,
+      icon: "droplet",
+      addWater: 20,
+    },
 
     // --- SALUD, ENERGÍA Y REVIVIR (8) ---
-    { id: "med_bandage", cat: "med", name: "Venda Rápida (+1 Botiquín)", desc: "+1 carga de curación (+25% vida).", cost: 18, icon: "heart", addMed: 1 },
-    { id: "med_kit3", cat: "med", name: "Pack Botiquines (+3)", desc: "+3 cargas de curación.", cost: 45, icon: "medical-cross", addMed: 3 },
-    { id: "med_vitamins", cat: "med", name: "Complejo Vitamínico", desc: "Sube +25% vida y +15% comida/agua ahora.", cost: 30, icon: "sparkles", instantHeal: 25, instantFeed: 15 },
-    { id: "med_elixir", cat: "med", name: "Elixir Vital Total", desc: "Restaura Vida, Comida y Agua al 100%.", cost: 65, icon: "heart-filled", fullRestore: true },
-    { id: "med_espresso", cat: "med", name: "Café Doble Bean Machine", desc: "Recupera +25% energía al instante.", cost: 24, icon: "bolt", instantEnergy: 25 },
-    { id: "med_adrenaline", cat: "med", name: "Shot Adrenalina", desc: "Recupera +55% energía y +15% vida.", cost: 48, icon: "bolt", instantEnergy: 55, instantHeal: 15 },
-    { id: "med_defib", cat: "med", name: "Desfibrilador Portátil (+1)", desc: "Permite revivir a tu mascota si cae KO.", cost: 75, icon: "heartbeat", addRevive: 1 },
-    { id: "med_phoenix", cat: "med", name: "Kit Fénix (+2 Desfib.)", desc: "+2 cargas para revivir al 100% de vida.", cost: 135, icon: "flame", addRevive: 2 },
+    {
+      id: "med_bandage",
+      cat: "med",
+      name: "Venda Rápida (+1 Botiquín)",
+      desc: "+1 carga de curación (+25% vida).",
+      cost: 18,
+      icon: "heart",
+      addMed: 1,
+    },
+    {
+      id: "med_kit3",
+      cat: "med",
+      name: "Pack Botiquines (+3)",
+      desc: "+3 cargas de curación.",
+      cost: 45,
+      icon: "medical-cross",
+      addMed: 3,
+    },
+    {
+      id: "med_vitamins",
+      cat: "med",
+      name: "Complejo Vitamínico",
+      desc: "Sube +25% vida y +15% comida/agua ahora.",
+      cost: 30,
+      icon: "sparkles",
+      instantHeal: 25,
+      instantFeed: 15,
+    },
+    {
+      id: "med_elixir",
+      cat: "med",
+      name: "Elixir Vital Total",
+      desc: "Restaura Vida, Comida y Agua al 100%.",
+      cost: 65,
+      icon: "heart-filled",
+      fullRestore: true,
+    },
+    {
+      id: "med_espresso",
+      cat: "med",
+      name: "Café Doble Bean Machine",
+      desc: "Recupera +25% energía al instante.",
+      cost: 24,
+      icon: "bolt",
+      instantEnergy: 25,
+    },
+    {
+      id: "med_adrenaline",
+      cat: "med",
+      name: "Shot Adrenalina",
+      desc: "Recupera +55% energía y +15% vida.",
+      cost: 48,
+      icon: "bolt",
+      instantEnergy: 55,
+      instantHeal: 15,
+    },
+    {
+      id: "med_defib",
+      cat: "med",
+      name: "Desfibrilador Portátil (+1)",
+      desc: "Permite revivir a tu mascota si cae KO.",
+      cost: 75,
+      icon: "heartbeat",
+      addRevive: 1,
+    },
+    {
+      id: "med_phoenix",
+      cat: "med",
+      name: "Kit Fénix (+2 Desfib.)",
+      desc: "+2 cargas para revivir al 100% de vida.",
+      cost: 135,
+      icon: "flame",
+      addRevive: 2,
+    },
 
     // --- CAMAS DE DESCANSO: REDUCEN TIEMPO PARA REGENERAR ENERGÍA AL 100% (10) ---
-    { id: "bed_basic", cat: "bed", name: "Colchoneta Básica", desc: "Regeneración estándar al dormir (1.0x).", cost: 0, icon: "bed", bedId: "basic", speed: 1.0 },
-    { id: "bed_foam", cat: "bed", name: "Cojín Espuma", desc: "Regenera energía un 25% más rápido (1.25x).", cost: 35, icon: "bed", bedId: "foam", speed: 1.25 },
-    { id: "bed_wood", cat: "bed", name: "Cama de Madera", desc: "Regenera energía un 50% más rápido (1.5x).", cost: 65, icon: "bed", bedId: "wood", speed: 1.5 },
-    { id: "bed_plush", cat: "bed", name: "Cama Acolchada", desc: "Regenera energía un 80% más rápido (1.8x).", cost: 100, icon: "bed", bedId: "plush", speed: 1.8 },
-    { id: "bed_ortho", cat: "bed", name: "Colchón Ortopédico", desc: "Duplica la velocidad al dormir (2.1x).", cost: 145, icon: "bed", bedId: "ortho", speed: 2.1 },
-    { id: "bed_nordic", cat: "bed", name: "Cama Nórdica", desc: "Descanso profundo (2.4x velocidad).", cost: 195, icon: "bed", bedId: "nordic", speed: 2.4 },
-    { id: "bed_velvet", cat: "bed", name: "Diván Terciopelo", desc: "Descanso de lujo (2.8x velocidad).", cost: 260, icon: "bed", bedId: "velvet", speed: 2.8 },
-    { id: "bed_capsule", cat: "bed", name: "Cápsula Sueño", desc: "Recuperación acelerada (3.2x velocidad).", cost: 340, icon: "bed", bedId: "capsule", speed: 3.2 },
-    { id: "bed_royal", cat: "bed", name: "Trono de Sueño", desc: "Recuperación ultra rápida (3.6x velocidad).", cost: 430, icon: "bed", bedId: "royal", speed: 3.6 },
-    { id: "bed_quantum", cat: "bed", name: "Cama Criogénica", desc: "Regeneración máxima al dormir (4.0x).", cost: 550, icon: "bolt", bedId: "quantum", speed: 4.0 },
+    {
+      id: "bed_basic",
+      cat: "bed",
+      name: "Colchoneta Básica",
+      desc: "Regeneración estándar al dormir (1.0x).",
+      cost: 0,
+      icon: "bed",
+      bedId: "basic",
+      speed: 1.0,
+    },
+    {
+      id: "bed_foam",
+      cat: "bed",
+      name: "Cojín Espuma",
+      desc: "Regenera energía un 25% más rápido (1.25x).",
+      cost: 35,
+      icon: "bed",
+      bedId: "foam",
+      speed: 1.25,
+    },
+    {
+      id: "bed_wood",
+      cat: "bed",
+      name: "Cama de Madera",
+      desc: "Regenera energía un 50% más rápido (1.5x).",
+      cost: 65,
+      icon: "bed",
+      bedId: "wood",
+      speed: 1.5,
+    },
+    {
+      id: "bed_plush",
+      cat: "bed",
+      name: "Cama Acolchada",
+      desc: "Regenera energía un 80% más rápido (1.8x).",
+      cost: 100,
+      icon: "bed",
+      bedId: "plush",
+      speed: 1.8,
+    },
+    {
+      id: "bed_ortho",
+      cat: "bed",
+      name: "Colchón Ortopédico",
+      desc: "Duplica la velocidad al dormir (2.1x).",
+      cost: 145,
+      icon: "bed",
+      bedId: "ortho",
+      speed: 2.1,
+    },
+    {
+      id: "bed_nordic",
+      cat: "bed",
+      name: "Cama Nórdica",
+      desc: "Descanso profundo (2.4x velocidad).",
+      cost: 195,
+      icon: "bed",
+      bedId: "nordic",
+      speed: 2.4,
+    },
+    {
+      id: "bed_velvet",
+      cat: "bed",
+      name: "Diván Terciopelo",
+      desc: "Descanso de lujo (2.8x velocidad).",
+      cost: 260,
+      icon: "bed",
+      bedId: "velvet",
+      speed: 2.8,
+    },
+    {
+      id: "bed_capsule",
+      cat: "bed",
+      name: "Cápsula Sueño",
+      desc: "Recuperación acelerada (3.2x velocidad).",
+      cost: 340,
+      icon: "bed",
+      bedId: "capsule",
+      speed: 3.2,
+    },
+    {
+      id: "bed_royal",
+      cat: "bed",
+      name: "Trono de Sueño",
+      desc: "Recuperación ultra rápida (3.6x velocidad).",
+      cost: 430,
+      icon: "bed",
+      bedId: "royal",
+      speed: 3.6,
+    },
+    {
+      id: "bed_quantum",
+      cat: "bed",
+      name: "Cama Criogénica",
+      desc: "Regeneración máxima al dormir (4.0x).",
+      cost: 550,
+      icon: "bolt",
+      bedId: "quantum",
+      speed: 4.0,
+    },
 
     // --- ASPECTOS Y ACCESORIOS (14) ---
-    { id: "skin_classic", cat: "skin", name: "Clásico iFruit", desc: "Aspecto original monocromo.", cost: 0, icon: "sparkles", skinId: "classic" },
-    { id: "skin_cat", cat: "skin", name: "Orejas Felinas", desc: "Orejas puntiagudas con bigotes.", cost: 30, icon: "sparkles", skinId: "cat" },
-    { id: "skin_bunny", cat: "skin", name: "Conejo Urbano", desc: "Orejas largas estilo arcade.", cost: 40, icon: "sparkles", skinId: "bunny" },
-    { id: "skin_visor", cat: "skin", name: "Gafas Cyber", desc: "Visor táctico oscuro.", cost: 55, icon: "eye", skinId: "visor" },
-    { id: "skin_shades", cat: "skin", name: "Gafas de Sol", desc: "Estilo Vinewood clásico.", cost: 65, icon: "sun", skinId: "shades" },
-    { id: "skin_cap", cat: "skin", name: "Gorra Callejera", desc: "Visera plana de Los Santos.", cost: 75, icon: "sparkles", skinId: "cap" },
-    { id: "skin_headphones", cat: "skin", name: "Cascos Studio", desc: "Auriculares de productor.", cost: 90, icon: "music", skinId: "headphones" },
-    { id: "skin_ninja", cat: "skin", name: "Cinta Ninja", desc: "Cinta frontal de sigilo.", cost: 110, icon: "flame", skinId: "ninja" },
-    { id: "skin_pirate", cat: "skin", name: "Parche Pirata", desc: "Parche ocular corsario.", cost: 125, icon: "skull", skinId: "pirate" },
-    { id: "skin_halo", cat: "skin", name: "Aureola Astral", desc: "Anillo luminoso flotante.", cost: 150, icon: "sparkles", skinId: "halo" },
-    { id: "skin_horns", cat: "skin", name: "Cuernos Diablillo", desc: "Cuernos pixelados traviesos.", cost: 165, icon: "flame", skinId: "horns" },
-    { id: "skin_robot", cat: "skin", name: "Antena Bot", desc: "Carcasa metálica con antena.", cost: 190, icon: "cpu", skinId: "robot" },
-    { id: "skin_king", cat: "skin", name: "Corona Real", desc: "Corona de campeón supremo.", cost: 240, icon: "trophy", skinId: "crown" },
-    { id: "skin_samurai", cat: "skin", name: "Casco Shogun", desc: "Yelmo ceremonial monocromo.", cost: 300, icon: "shield", skinId: "samurai" },
+    {
+      id: "skin_classic",
+      cat: "skin",
+      name: "Clásico iFruit",
+      desc: "Aspecto original monocromo.",
+      cost: 0,
+      icon: "sparkles",
+      skinId: "classic",
+    },
+    {
+      id: "skin_cat",
+      cat: "skin",
+      name: "Orejas Felinas",
+      desc: "Orejas puntiagudas con bigotes.",
+      cost: 30,
+      icon: "sparkles",
+      skinId: "cat",
+    },
+    {
+      id: "skin_bunny",
+      cat: "skin",
+      name: "Conejo Urbano",
+      desc: "Orejas largas estilo arcade.",
+      cost: 40,
+      icon: "sparkles",
+      skinId: "bunny",
+    },
+    {
+      id: "skin_visor",
+      cat: "skin",
+      name: "Gafas Cyber",
+      desc: "Visor táctico oscuro.",
+      cost: 55,
+      icon: "eye",
+      skinId: "visor",
+    },
+    {
+      id: "skin_shades",
+      cat: "skin",
+      name: "Gafas de Sol",
+      desc: "Estilo Vinewood clásico.",
+      cost: 65,
+      icon: "sun",
+      skinId: "shades",
+    },
+    {
+      id: "skin_cap",
+      cat: "skin",
+      name: "Gorra Callejera",
+      desc: "Visera plana de Los Santos.",
+      cost: 75,
+      icon: "sparkles",
+      skinId: "cap",
+    },
+    {
+      id: "skin_headphones",
+      cat: "skin",
+      name: "Cascos Studio",
+      desc: "Auriculares de productor.",
+      cost: 90,
+      icon: "music",
+      skinId: "headphones",
+    },
+    {
+      id: "skin_ninja",
+      cat: "skin",
+      name: "Cinta Ninja",
+      desc: "Cinta frontal de sigilo.",
+      cost: 110,
+      icon: "flame",
+      skinId: "ninja",
+    },
+    {
+      id: "skin_pirate",
+      cat: "skin",
+      name: "Parche Pirata",
+      desc: "Parche ocular corsario.",
+      cost: 125,
+      icon: "skull",
+      skinId: "pirate",
+    },
+    {
+      id: "skin_halo",
+      cat: "skin",
+      name: "Aureola Astral",
+      desc: "Anillo luminoso flotante.",
+      cost: 150,
+      icon: "sparkles",
+      skinId: "halo",
+    },
+    {
+      id: "skin_horns",
+      cat: "skin",
+      name: "Cuernos Diablillo",
+      desc: "Cuernos pixelados traviesos.",
+      cost: 165,
+      icon: "flame",
+      skinId: "horns",
+    },
+    {
+      id: "skin_robot",
+      cat: "skin",
+      name: "Antena Bot",
+      desc: "Carcasa metálica con antena.",
+      cost: 190,
+      icon: "cpu",
+      skinId: "robot",
+    },
+    {
+      id: "skin_king",
+      cat: "skin",
+      name: "Corona Real",
+      desc: "Corona de campeón supremo.",
+      cost: 240,
+      icon: "trophy",
+      skinId: "crown",
+    },
+    {
+      id: "skin_samurai",
+      cat: "skin",
+      name: "Casco Shogun",
+      desc: "Yelmo ceremonial monocromo.",
+      cost: 300,
+      icon: "shield",
+      skinId: "samurai",
+    },
   ];
 
   const defaultPetState = () => ({
@@ -4506,7 +5679,10 @@ recentsSwitcherEl?.addEventListener("click", (e) => {
       petState.health = 0;
       petState.dead = true;
       petState.sleeping = false;
-      stopArcadeGame("¡Tu mascota ha caído KO!", "Cómprale un Desfibrilador en la tienda o adóptala de nuevo.");
+      stopArcadeGame(
+        "¡Tu mascota ha caído KO!",
+        "Cómprale un Desfibrilador en la tienda o adóptala de nuevo.",
+      );
       showNotification({
         appName: "Mascota",
         icon: "skull",
@@ -4709,7 +5885,8 @@ recentsSwitcherEl?.addEventListener("click", (e) => {
     }
 
     const spriteEl = document.getElementById("nc-pet-sprite");
-    if (spriteEl) spriteEl.innerHTML = buildPetSvg(petState.skin, petState.sleeping, petState.dead);
+    if (spriteEl)
+      spriteEl.innerHTML = buildPetSvg(petState.skin, petState.sleeping, petState.dead);
     const zzzEl = document.getElementById("nc-pet-zzz");
     if (zzzEl) zzzEl.hidden = !petState.sleeping || petState.dead;
     const deadTag = document.getElementById("nc-pet-dead-tag");
@@ -4798,7 +5975,8 @@ recentsSwitcherEl?.addEventListener("click", (e) => {
     }
 
     const avatarFrame = document.getElementById("pet-set-avatar-frame");
-    if (avatarFrame) avatarFrame.innerHTML = buildPetSvg(petState.skin, petState.sleeping, petState.dead);
+    if (avatarFrame)
+      avatarFrame.innerHTML = buildPetSvg(petState.skin, petState.sleeping, petState.dead);
 
     const setTxt = (id, v) => {
       const el = document.getElementById(id);
@@ -4852,7 +6030,8 @@ recentsSwitcherEl?.addEventListener("click", (e) => {
     if (lvlEl) lvlEl.textContent = `FASE ${phase}`;
     if (goalEl) goalEl.textContent = `${mg.caughtInLevel}/${goal} 🪙`;
     if (livesEl) {
-      livesEl.textContent = "♥".repeat(Math.max(0, mg.lives)) + "♡".repeat(Math.max(0, 3 - mg.lives));
+      livesEl.textContent =
+        "♥".repeat(Math.max(0, mg.lives)) + "♡".repeat(Math.max(0, 3 - mg.lives));
     }
   }
 
@@ -5460,7 +6639,10 @@ recentsSwitcherEl?.addEventListener("click", (e) => {
       return;
     }
 
-    if (e.target.closest("#nc-pet-call-back-btn") || e.target.closest("#pet-btn-toggle-away")) {
+    if (
+      e.target.closest("#nc-pet-call-back-btn") ||
+      e.target.closest("#pet-btn-toggle-away")
+    ) {
       e.stopPropagation();
       petState.away = !petState.away;
       if (!petState.away) petState.sleeping = false;

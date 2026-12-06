@@ -124,6 +124,27 @@ const DAILY_PACK_COLLECTIONS = [
   },
 ];
 
+// Personalidad monocroma (solo blanco, gris y negro, contorno uniforme en todos los lados)
+const CATEGORY_VIBE_META = {
+  Comunicación: { vibeClass: "vibe-comms", badge: "MENSAJES & VOZ" },
+  Multimedia: { vibeClass: "vibe-media", badge: "STUDIO AV" },
+  Entretenimiento: { vibeClass: "vibe-events", badge: "AGENDA LS" },
+  Juegos: { vibeClass: "vibe-arcade", badge: "ARCADE" },
+  Productividad: { vibeClass: "vibe-prod", badge: "WORKSPACE" },
+  Utilidades: { vibeClass: "vibe-util", badge: "HERRAMIENTA" },
+  Finanzas: { vibeClass: "vibe-finance", badge: "MERCADOS" },
+  Vehículos: { vibeClass: "vibe-garage", badge: "MOTOR & TALLER" },
+  Transporte: { vibeClass: "vibe-transit", badge: "RUTAS" },
+  Ciudad: { vibeClass: "vibe-civic", badge: "TRÁMITES" },
+  Salud: { vibeClass: "vibe-health", badge: "SALUD" },
+  Social: { vibeClass: "vibe-social", badge: "COMUNIDAD" },
+  Trabajo: { vibeClass: "vibe-work", badge: "SERVICIO" },
+};
+
+function getAppVibe(app) {
+  return CATEGORY_VIBE_META[app?.cat] || { vibeClass: "vibe-util", badge: "APLICACIÓN" };
+}
+
 function getRealDaySeed(dateObj = new Date()) {
   const y = dateObj.getFullYear();
   const m = String(dateObj.getMonth() + 1).padStart(2, "0");
@@ -173,23 +194,27 @@ function setStorePage(pageName) {
   } else {
     buildStoreList();
   }
+  if (typeof persistAppSnapshot === "function") persistAppSnapshot("store");
 }
 
-function storeActionHtml(id) {
+function storeActionHtml(id, { insideModal = false } = {}) {
   const app = appById(id);
   if (!app) return "";
   const name = esc(app.name);
   const status = storeState(id);
   if (status === "idle") {
-    return `<button class="store-pill install-cta" type="button" data-store-action="download" data-app-id="${id}" aria-label="Descargar ${name}">${iconifySvg("download")}Descargar</button>`;
+    return `<button class="store-pill install-cta store-corner-action" type="button" data-store-action="download" data-app-id="${id}" aria-label="Descargar ${name}" title="Descargar">${iconifySvg("download")}<span>Descargar</span></button>`;
   }
   if (status === "downloading") {
     const job = store.activeDownloads[id];
     const p = job.progress;
     const paused = job.paused;
-    return `<div class="store-progress${paused ? " paused" : ""}" role="progressbar" aria-label="Descargando ${name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><span style="width:${p}%"></span></div><button class="store-btn small" type="button" data-store-action="toggle-pause" data-app-id="${id}" aria-label="${paused ? "Reanudar" : "Pausar"} ${name}" title="${paused ? "Reanudar" : "Pausar"}">${iconifySvg(paused ? "player-play" : "player-pause")}</button>`;
+    return `<div class="store-download-dock${insideModal ? " is-modal" : ""}"><div class="store-progress${paused ? " paused" : ""}" role="progressbar" aria-label="Descargando ${name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><span style="width:${p}%"></span></div><button class="store-btn small" type="button" data-store-action="toggle-pause" data-app-id="${id}" aria-label="${paused ? "Reanudar" : "Pausar"} ${name}" title="${paused ? "Reanudar" : "Pausar"}">${iconifySvg(paused ? "player-play" : "player-pause")}</button></div>`;
   }
-  return `<button class="store-pill open" type="button" data-store-action="open" data-app-id="${id}" aria-label="Abrir ${name}">Abrir</button><button class="store-pill danger" type="button" data-store-action="uninstall" data-app-id="${id}" aria-label="Desinstalar ${name}">Desinstalar</button>`;
+  if (insideModal) {
+    return `<button class="store-pill open" type="button" data-store-action="open" data-app-id="${id}" aria-label="Abrir ${name}">${iconifySvg("external-link")}<span>Abrir</span></button><button class="store-pill danger store-modal-uninstall-lg" type="button" data-store-action="uninstall" data-app-id="${id}" aria-label="Desinstalar ${name}">${iconifySvg("trash")}<span>Desinstalar aplicación</span></button>`;
+  }
+  return `<button class="store-pill open store-corner-action" type="button" data-store-action="open" data-app-id="${id}" aria-label="Abrir ${name}" title="Abrir">${iconifySvg("external-link")}<span>Abrir</span></button>`;
 }
 
 function renderDailyPage() {
@@ -227,11 +252,12 @@ function renderDailyPage() {
 
   let spotlightHtml = "";
   if (heroApp) {
+    const v = getAppVibe(heroApp);
     spotlightHtml += `
-        <article class="store-hero-card" data-store-card-id="${esc(heroApp.id)}">
+        <article class="store-hero-card ${v.vibeClass}" data-store-card-id="${esc(heroApp.id)}">
           <div class="store-hero-watermark" aria-hidden="true">${iconifySvg(heroApp.icon)}</div>
           <div class="store-hero-top">
-            <span class="store-eyebrow">APP DEL DÍA</span>
+            <span class="store-eyebrow">APP DEL DÍA · ${esc(v.badge)}</span>
             <span class="store-tag-chip">${esc(heroApp.cat || "App")}</span>
           </div>
           <div class="store-hero-main">
@@ -250,13 +276,14 @@ function renderDailyPage() {
 
   const sideLabels = ["RECOMENDADA DE HOY", "DESCUBRIMIENTO 24H"];
   const sideCardsHtml = sideApps
-    .map(
-      (app, i) => `
-          <article class="store-side-card" data-store-card-id="${esc(app.id)}">
+    .map((app, i) => {
+      const v = getAppVibe(app);
+      return `
+          <article class="store-side-card ${v.vibeClass}" data-store-card-id="${esc(app.id)}">
             <span class="store-row-bg-glow" aria-hidden="true"></span>
             <span class="store-side-watermark" aria-hidden="true">${iconifySvg(app.icon)}</span>
             <div class="store-side-head">
-              <span class="store-eyebrow">${esc(sideLabels[i] || "RECOMENDADA")}</span>
+              <span class="store-eyebrow">${esc(sideLabels[i] || "RECOMENDADA")} · ${esc(v.badge)}</span>
               <span class="store-tag-chip">${esc(app.cat || "App")}</span>
             </div>
             <div class="store-side-body">
@@ -270,8 +297,8 @@ function renderDailyPage() {
               <span class="store-size-text">${esc(String(app.size || 45))} MB</span>
               <div class="store-action">${storeActionHtml(app.id)}</div>
             </div>
-          </article>`,
-    )
+          </article>`;
+    })
     .join("");
 
   spotlightGrid.innerHTML =
@@ -298,9 +325,10 @@ function renderDailyPage() {
         .join("");
 
       const rowsHtml = items
-        .map(
-          (it) => `
-              <div class="store-pack-item-row" data-store-card-id="${esc(it.id)}">
+        .map((it) => {
+          const v = getAppVibe(it);
+          return `
+              <div class="store-pack-item-row ${v.vibeClass}" data-store-card-id="${esc(it.id)}">
                 <span class="store-row-bg-glow" aria-hidden="true"></span>
                 <span class="store-pack-watermark" aria-hidden="true">${iconifySvg(it.icon)}</span>
                 <div class="store-pack-item-left">
@@ -311,8 +339,8 @@ function renderDailyPage() {
                   </div>
                 </div>
                 <div class="store-action">${storeActionHtml(it.id)}</div>
-              </div>`,
-        )
+              </div>`;
+        })
         .join("");
 
       return `
@@ -343,19 +371,20 @@ function renderStoreCategories() {
 
 function storeRowHtml(app) {
   const sizeMb = app.size || 45;
-  return `<div class="store-row" role="listitem" data-app="${app.id}" data-store-card-id="${app.id}">
+  const v = getAppVibe(app);
+  return `<div class="store-row ${v.vibeClass}" role="listitem" data-app="${app.id}" data-store-card-id="${app.id}">
       <span class="store-row-bg-glow" aria-hidden="true"></span>
       <span class="store-row-watermark" aria-hidden="true">${iconifySvg(app.icon)}</span>
       <span class="app-icon" style="--a1:${app.c[0]};--a2:${app.c[1]}" aria-hidden="true">${iconifySvg(app.icon)}</span>
       <div class="store-info" title="${esc(app.desc || "")}">
         <strong>${esc(app.name)}</strong>
         <div class="store-row-sub">
-          <span class="store-tag-chip">${esc(app.cat || "App")}</span>
+          <span class="store-tag-chip">${esc(v.badge)}</span>
           <span class="store-size-text">${esc(String(sizeMb))} MB</span>
         </div>
         <span class="store-desc-line">${esc(app.desc || "")}</span>
       </div>
-      <div class="store-action"></div>
+      <div class="store-action">${storeActionHtml(app.id)}</div>
     </div>`;
 }
 
@@ -370,7 +399,7 @@ function updateStoreRow(id) {
     if (detailCta && app) {
       detailCta.innerHTML = app.default
         ? `<span class="store-tag-chip">INCLUIDA DE SERIE</span>`
-        : actionHtml;
+        : storeActionHtml(app.id, { insideModal: true });
     }
   }
 }
@@ -428,19 +457,28 @@ function buildAppStoreMetadata(app) {
 
   const slides = [
     {
-      tag: "VISTA GENERAL",
+      tag: "VISTA GENERAL · 01",
       title: `${app.name} en iFruit OS`,
       caption: app.desc || "Interfaz optimizada para modo móvil y Tri-Fold.",
+      bg: "images/backgrounds/bg_0.webp",
     },
     {
-      tag: "FLUJO RÁPIDO",
-      title: `Gestión en ${app.cat || "tu día a día"}`,
+      tag: "VISTA GENERAL · 02",
+      title: `Flujo en ${app.cat || "tu día a día"}`,
       caption: "Acceso directo desde el escritorio y sincronización instantánea.",
+      bg: "images/backgrounds/bg_1.webp",
     },
     {
-      tag: "RENDIMIENTO",
+      tag: "VISTA GENERAL · 03",
       title: `${app.size || 45} MB · Baja latencia`,
       caption: "Diseñado con estética monocroma y bajo consumo de recursos.",
+      bg: "images/backgrounds/bg_2.webp",
+    },
+    {
+      tag: "VISTA GENERAL · 04",
+      title: "Modo Tri-Fold y Notificaciones",
+      caption: "Alertas en tiempo real y adaptación automática al espacio.",
+      bg: "images/backgrounds/bg_3.webp",
     },
   ];
 
@@ -485,7 +523,7 @@ function renderStoreAppDetail(id) {
   if (ctaRow) {
     ctaRow.innerHTML = app.default
       ? `<span class="store-tag-chip">INCLUIDA DE SERIE</span>`
-      : storeActionHtml(app.id);
+      : storeActionHtml(app.id, { insideModal: true });
   }
 
   if (kpisEl) {
@@ -520,14 +558,75 @@ function renderStoreAppDetail(id) {
   if (carouselEl) {
     carouselEl.innerHTML = meta.slides
       .map(
-        (sl) => `
+        (sl, idx) => `
             <article class="store-detail-slide">
-              <span class="store-detail-slide-tag">${esc(sl.tag)}</span>
-              <strong class="store-detail-slide-title">${esc(sl.title)}</strong>
-              <p class="store-detail-slide-caption">${esc(sl.caption)}</p>
+              <div class="store-detail-slide-media">
+                <img src="${esc(sl.bg)}" alt="${esc(sl.title)}" loading="lazy" draggable="false" />
+                <div class="store-detail-slide-media-badge">
+                  <span>${esc(sl.tag)}</span>
+                </div>
+                <span class="store-detail-slide-num">${String(idx + 1).padStart(2, "0")}/${String(meta.slides.length).padStart(2, "0")}</span>
+              </div>
+              <div class="store-detail-slide-copy">
+                <strong class="store-detail-slide-title">${esc(sl.title)}</strong>
+                <p class="store-detail-slide-caption">${esc(sl.caption)}</p>
+              </div>
             </article>`,
       )
       .join("");
+
+    if (!carouselEl.dataset.dragBound) {
+      carouselEl.dataset.dragBound = "1";
+      let isDown = false;
+      let startX = 0;
+      let startScrollLeft = 0;
+      let moved = false;
+
+      carouselEl.addEventListener("pointerdown", (ev) => {
+        if (ev.button !== 0) return;
+        isDown = true;
+        moved = false;
+        startX = ev.clientX;
+        startScrollLeft = carouselEl.scrollLeft;
+        carouselEl.classList.add("is-grabbing");
+      });
+
+      carouselEl.addEventListener("pointermove", (ev) => {
+        if (!isDown) return;
+        const dx = ev.clientX - startX;
+        if (Math.abs(dx) > 3) moved = true;
+        carouselEl.scrollLeft = startScrollLeft - dx * 1.15;
+      });
+
+      const stopDrag = () => {
+        if (!isDown) return;
+        isDown = false;
+        carouselEl.classList.remove("is-grabbing");
+        if (moved) {
+          setTimeout(() => {
+            moved = false;
+          }, 40);
+        }
+      };
+
+      carouselEl.addEventListener("pointerup", stopDrag);
+      carouselEl.addEventListener("pointercancel", stopDrag);
+      carouselEl.addEventListener("pointerleave", stopDrag);
+
+      carouselEl.addEventListener(
+        "wheel",
+        (ev) => {
+          if (carouselEl.scrollWidth > carouselEl.clientWidth) {
+            const delta = Math.abs(ev.deltaY) > Math.abs(ev.deltaX) ? ev.deltaY : ev.deltaX;
+            if (delta !== 0) {
+              ev.preventDefault();
+              carouselEl.scrollLeft += delta;
+            }
+          }
+        },
+        { passive: false },
+      );
+    }
   }
 
   if (ratingsEl) {
@@ -721,16 +820,48 @@ function openStore() {
   storeScreen.hidden = false;
   homeButton.hidden = false;
   saveUiState();
-  storeSearch.value = "";
-  store.filter = "";
-  store.category = "all";
   if (window.iconifySvg) {
     storeScreen.querySelectorAll("[data-iconify]").forEach((el) => {
       el.innerHTML = window.iconifySvg(el.dataset.iconify, "iconify-svg");
     });
   }
-  renderStoreCategories();
-  setStorePage("daily");
+  const savedStore = typeof readDeepAppState === "function" ? readDeepAppState("store") : null;
+  if (savedStore) {
+    store.category = savedStore.category || "all";
+    store.filter = typeof savedStore.filter === "string" ? savedStore.filter : "";
+    if (storeSearch) {
+      storeSearch.value = store.filter;
+      storeSearch
+        .closest(".expandable-search")
+        ?.classList.toggle("has-value", store.filter.length > 0);
+    }
+    renderStoreCategories();
+    setStorePage(savedStore.page === "catalog" ? "catalog" : "daily");
+    const activeScrollEl =
+      store.page === "catalog"
+        ? document.getElementById("store-scroll-body")
+        : document.getElementById("store-page-daily");
+    if (activeScrollEl && typeof savedStore.scrollTop === "number") {
+      requestAnimationFrame(() => {
+        activeScrollEl.scrollTop = savedStore.scrollTop;
+      });
+    }
+    if (typeof applyScrollsToContainer === "function") {
+      applyScrollsToContainer(storeScreen, savedStore.scrolls);
+    }
+    if (savedStore.detailAppId && appById(savedStore.detailAppId)) {
+      openStoreAppDetail(savedStore.detailAppId);
+    }
+  } else {
+    if (storeSearch) storeSearch.value = "";
+    store.filter = "";
+    store.category = "all";
+    renderStoreCategories();
+    setStorePage("daily");
+  }
+  if (typeof persistAppSnapshot === "function") {
+    setTimeout(() => persistAppSnapshot("store"), 25);
+  }
 }
 
 function openAppFromStore(id) {
@@ -777,6 +908,7 @@ storeScreen.addEventListener("click", (event) => {
   if (catBtn) {
     store.category = catBtn.dataset.storeCat || "all";
     buildStoreList();
+    if (typeof persistAppSnapshot === "function") persistAppSnapshot("store");
     return;
   }
 
@@ -790,6 +922,7 @@ storeScreen.addEventListener("click", (event) => {
 
   const button = event.target.closest("[data-store-action]");
   if (button) {
+    event.stopPropagation();
     const id = button.dataset.appId;
     if (button.dataset.storeAction === "download") {
       button.classList.add("leaving");

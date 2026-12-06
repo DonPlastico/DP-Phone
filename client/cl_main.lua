@@ -1264,6 +1264,31 @@ for _, name in ipairs(COMMS_CALLBACKS) do
     end)
 end
 
+-- DarkChat: la interfaz pide todo al servidor (base de datos); aquí solo se hace de puente
+local DARKCHAT_CALLBACKS = {'dcBootstrap', 'dcGetBroadcasts', 'dcGetChat', 'dcMarkRead', 'dcUpdateProfile',
+                            'dcCreateChat', 'dcCreateDirect', 'dcJoinByCode', 'dcJoinBroadcast', 'dcLeaveChat',
+                            'dcLeaveAll', 'dcSendMessage', 'dcClearChat', 'dcClearAll', 'dcUpdateChat', 'dcRegenCode',
+                            'dcSetRole', 'dcSetPerm', 'dcKick', 'dcAddMember'}
+
+for _, name in ipairs(DARKCHAT_CALLBACKS) do
+    RegisterNUICallback(name, function(data, cb)
+        cb(lib.callback.await('dp-phone:server:' .. name, false, type(data) == 'table' and data or {}) or {
+            ok = false,
+            message = 'Sin respuesta del servidor.'
+        })
+    end)
+end
+
+-- Mensajes y cambios en directo de otros jugadores (los manda el servidor)
+RegisterNetEvent('dp-phone:client:darkchatEvent', function(payload)
+    if type(payload) == 'table' then
+        SendNUIMessage({
+            action = 'darkchatEvent',
+            data = payload
+        })
+    end
+end)
+
 -- Enviar mensaje (si se comparte la ubicación, las coordenadas las pone Lua, no la interfaz)
 RegisterNUICallback('sendMessage', function(data, cb)
     if type(data) ~= 'table' then

@@ -106,6 +106,7 @@ async function openCameraApp() {
   hideOverlayApps();
   desktopScreen.hidden = true;
   homeButton.hidden = false;
+  if (typeof saveUiState === "function") saveUiState();
 
   cameraApp.hidden = false;
   cameraView.hidden = false;

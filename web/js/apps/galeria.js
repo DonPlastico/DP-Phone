@@ -860,6 +860,7 @@ async function openGalleryApp() {
   hideOverlayApps();
   desktopScreen.hidden = true;
   homeButton.hidden = false;
+  if (typeof saveUiState === "function") saveUiState();
 
   closeGalleryViewer();
   if (galleryApp) {
@@ -1030,11 +1031,6 @@ function renderGallery() {
             : "TODO";
     const layoutName = galleryLayoutMode === "mosaic" ? "MOSAICO" : "CUADRÍCULA";
     modeChip.textContent = `${filterName} · ${layoutName}`;
-  }
-
-  const sortLabel = document.getElementById("gallery-sort-label");
-  if (sortLabel) {
-    sortLabel.textContent = gallerySortOrder === "oldest" ? "Antiguos" : "Recientes";
   }
 
   if (galleryTotalCountEl) {
@@ -1405,6 +1401,7 @@ setTimeout(() => {
       document.querySelectorAll("[data-gallery-layout]").forEach((b) => {
         b.classList.toggle("active", b === btn);
       });
+      renderGallery();
     });
   });
 

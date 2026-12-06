@@ -1298,6 +1298,17 @@ function setActiveSettingsTab(tabId) {
     }
 
     if (tabId === "notifications") {
+      const isDndActive = Boolean(
+        notificationSettings?.doNotDisturb ||
+          window.PhoneData?.hardware?.settings?.notifications?.doNotDisturb ||
+          window.PhoneData?.hardware?.settings?.doNotDisturb ||
+          window.PhoneData?.hardware?.settings?.soundProfile === "dnd",
+      );
+      notificationSettings.doNotDisturb = isDndActive;
+      const dndEl = document.getElementById("toggle-do-not-disturb");
+      if (dndEl) dndEl.checked = isDndActive;
+      const statusBadge = document.getElementById("notif-master-status");
+      if (statusBadge) statusBadge.textContent = isDndActive ? "NO MOLESTAR" : "ALERTAS ACTIVAS";
       renderAppNotificationList();
     }
 
@@ -1492,28 +1503,19 @@ settingsContentPanel.addEventListener("click", (event) => {
 
   if (event.target.id === "toggle-do-not-disturb") {
     const isDND = event.target.checked;
-    notificationSettings.doNotDisturb = isDND;
-
-    // Guardar en DB
-    if (window.PhoneData && window.PhoneData.imei) {
-      if (!window.PhoneData.hardware.settings) window.PhoneData.hardware.settings = {};
-      if (!window.PhoneData.hardware.settings.notifications)
-        window.PhoneData.hardware.settings.notifications = {};
-      window.PhoneData.hardware.settings.notifications.doNotDisturb = isDND;
-
-      persistHardware();
+    if (typeof setDoNotDisturb === "function") {
+      setDoNotDisturb(isDND, { persist: true, syncAudio: false });
+    } else {
+      notificationSettings.doNotDisturb = isDND;
+      if (window.PhoneData?.imei) {
+        if (!window.PhoneData.hardware.settings) window.PhoneData.hardware.settings = {};
+        if (!window.PhoneData.hardware.settings.notifications)
+          window.PhoneData.hardware.settings.notifications = {};
+        window.PhoneData.hardware.settings.notifications.doNotDisturb = isDND;
+        persistHardware();
+      }
+      renderAppNotificationList();
     }
-
-    // Volver a renderizar la lista para reflejar el estado (deshabilitar toggles si DND está activo)
-    renderAppNotificationList();
-
-    // Actualizar el botón del header y los botones de Perfil de Audio
-    const dndBtn = document.querySelector('.qs-tile[aria-label="No molestar"]');
-    if (dndBtn) dndBtn.setAttribute("aria-pressed", String(isDND));
-    if (typeof syncSoundProfileUI === "function" && typeof getCurrentSoundProfile === "function") {
-      syncSoundProfileUI(getCurrentSoundProfile());
-    }
-
     return;
   }
 
@@ -1558,18 +1560,23 @@ settingsContentPanel.addEventListener("click", (event) => {
       persistHardware();
     }
 
-    // Actualizar contador
+    // Actualizar contador sobre el total real de aplicaciones (no solo claves en appSettings)
     const counter = document.getElementById("app-notif-counter");
     if (counter) {
-      const total = document.querySelectorAll(".app-notif-toggle").length;
-      // Contamos los que están en appSettings como true
+      const allAppsList = typeof allApps === "function"
+        ? allApps().filter((app) => app.id !== "settings" && app.id !== "store")
+        : [];
+      const total = allAppsList.length || document.querySelectorAll(".app-notif-toggle").length;
       let active = 0;
-      for (const id in notificationSettings.appSettings) {
-        if (notificationSettings.appSettings[id] !== false) active++;
+      if (allAppsList.length > 0) {
+        allAppsList.forEach((app) => {
+          if (notificationSettings.appSettings[app.id] !== false) active++;
+        });
+      } else {
+        document.querySelectorAll(".app-notif-toggle").forEach((inp) => {
+          if (inp.checked) active++;
+        });
       }
-      // Si no hay keys en appSettings, significa que todas están activas por defecto
-      if (Object.keys(notificationSettings.appSettings).length === 0) active = total;
-
       counter.textContent = `${active}/${total}`;
     }
 
@@ -2054,16 +2061,17 @@ settingsContentPanel.addEventListener("click", (event) => {
       persistHardware();
     }
 
-    // Cargar configuración de notificaciones (CON GUARDAS)
+    // Mantener sincronizada la configuración de notificaciones del IMEI activo
     const hwSettings = window.PhoneData?.hardware?.settings;
-    if (hwSettings && hwSettings.notifications) {
+    if (hwSettings) {
+      if (!hwSettings.notifications) {
+        hwSettings.notifications = {
+          doNotDisturb: Boolean(notificationSettings?.doNotDisturb),
+          lockPreview: notificationSettings?.lockPreview !== false,
+          appSettings: notificationSettings?.appSettings || {},
+        };
+      }
       notificationSettings = hwSettings.notifications;
-    } else {
-      notificationSettings = {
-        doNotDisturb: false,
-        lockPreview: true,
-        appSettings: {},
-      };
     }
 
     renderWallpaperGrid();

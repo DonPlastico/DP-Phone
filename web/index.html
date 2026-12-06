@@ -279,7 +279,11 @@
                       </span>
                       <span class="qs-tile-label">Silencio</span>
                     </button>
-                    <button class="qs-tile nc-v2-tile" type="button" aria-pressed="false" aria-label="No molestar">
+                    <button
+                      class="qs-tile nc-v2-tile"
+                      type="button"
+                      aria-pressed="false"
+                      aria-label="No molestar">
                       <span class="qs-tile-icon">
                         <svg
                           class="nc-svg"
@@ -1734,12 +1738,16 @@
                 <div class="store-detail-hero">
                   <div id="store-detail-icon-wrap"></div>
                   <div class="store-detail-hero-info">
-                    <div class="store-detail-title-row">
-                      <h3 id="store-detail-title">Aplicación</h3>
-                      <span class="store-tag-chip" id="store-detail-cat">Categoría</span>
+                    <div class="store-detail-top-bar">
+                      <div class="store-detail-title-group">
+                        <div class="store-detail-title-row">
+                          <h3 id="store-detail-title">Aplicación</h3>
+                          <span class="store-tag-chip" id="store-detail-cat">Categoría</span>
+                        </div>
+                        <p class="store-detail-tagline" id="store-detail-tagline"></p>
+                      </div>
+                      <div class="store-detail-cta-row" id="store-detail-cta-row"></div>
                     </div>
-                    <p class="store-detail-tagline" id="store-detail-tagline"></p>
-                    <div class="store-detail-cta-row" id="store-detail-cta-row"></div>
                   </div>
                 </div>
 
@@ -2493,6 +2501,13 @@
           <div id="notes-editor-view" hidden></div>
         </section>
 
+        <!-- APP DARKCHAT (CHAT CIFRADO Y DIFUSIÓN SIN RASTRO) -->
+        <section
+          id="darkchat-app"
+          class="darkchat-app"
+          aria-label="Dark Chat"
+          hidden></section>
+
         <!-- APPS DE COMUNICACIÓN -->
         <section id="contacts-app" class="comms-app" hidden></section>
         <section id="messages-app" class="comms-app" hidden></section>
@@ -2636,7 +2651,7 @@
           </div>
         </section>
 
-        <!-- APP GALERÍA REDISEÑADA (TRI-FOLD STUDIO · MOSAICO EDITORIAL + BUSCADOR + ORDEN + FILMS/FOTOS) -->
+        <!-- APP GALERÍA (TRI-FOLD STUDIO · MOSAICO EDITORIAL + BUSCADOR + ORDEN + FILMS/FOTOS) -->
         <section id="gallery-app" class="gallery-app" aria-label="Galería" hidden>
           <header class="gallery-header">
             <div class="gallery-title-group">
@@ -2756,16 +2771,6 @@
                   <span class="ui-icon" data-iconify="folder"></span>
                 </button>
               </div>
-
-              <!-- Orden cronológico -->
-              <button
-                type="button"
-                class="gallery-sort-btn"
-                id="gallery-sort-toggle"
-                title="Cambiar orden cronológico">
-                <span class="ui-icon" data-iconify="refresh"></span>
-                <span id="gallery-sort-label">Recientes</span>
-              </button>
             </div>
           </header>
 
@@ -3057,6 +3062,313 @@
           </div>
         </section>
 
+        <section id="merge-app" class="app-screen merge-app" hidden>
+          <header class="merge-header">
+            <div class="merge-brand">
+              <span class="merge-brand-icon" id="merge-header-icon"></span>
+              <div>
+                <h2>Fusión</h2>
+                <small>Combina potencias iguales</small>
+              </div>
+            </div>
+            <div class="merge-scores">
+              <div class="merge-score-box">
+                <span>PUNTOS</span>
+                <strong id="merge-score">0</strong>
+              </div>
+              <div class="merge-score-box">
+                <span>RÉCORD</span>
+                <strong id="merge-best">0</strong>
+              </div>
+            </div>
+          </header>
+
+          <div class="merge-toolbar">
+            <span class="merge-status-pill" id="merge-status">Meta: 2048</span>
+            <div class="merge-actions">
+              <button
+                type="button"
+                class="merge-btn ghost"
+                id="merge-undo-btn"
+                title="Deshacer último movimiento">
+                Deshacer
+              </button>
+              <button type="button" class="merge-btn primary" id="merge-restart-btn">
+                Nueva partida
+              </button>
+            </div>
+          </div>
+
+          <div class="merge-stage">
+            <div class="merge-board-wrap">
+              <div
+                class="merge-grid"
+                id="merge-grid"
+                role="grid"
+                aria-label="Tablero de Fusión 4 por 4"></div>
+
+              <div class="merge-overlay" id="merge-overlay" hidden>
+                <div class="merge-overlay-card">
+                  <strong id="merge-overlay-title">¡2048 alcanzado!</strong>
+                  <p id="merge-overlay-desc">
+                    Puedes seguir fusionando para superar tu marca.
+                  </p>
+                  <div class="merge-overlay-btns">
+                    <button
+                      type="button"
+                      class="merge-btn ghost"
+                      id="merge-continue-btn"
+                      hidden>
+                      Seguir jugando
+                    </button>
+                    <button type="button" class="merge-btn primary" id="merge-overlay-restart">
+                      Jugar de nuevo
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- APP ARCHIVOS (GESTOR DE DOCUMENTOS, PDFs, CONTRATOS E IMPRESIÓN) -->
+        <section id="files-app" class="files-app files-v2" aria-label="Archivos" hidden>
+          <header class="files-topbar">
+            <div class="files-brand">
+              <div class="files-brand-badge" data-iconify="folder" aria-hidden="true"></div>
+              <div class="files-brand-copy">
+                <span class="files-eyebrow">IFRUIT OS · GESTOR DOCUMENTAL</span>
+                <div class="files-title-line">
+                  <h2>Archivos</h2>
+                  <span class="files-chip" id="files-total-chip">0 archivos</span>
+                </div>
+              </div>
+            </div>
+
+            <nav class="files-tabs" role="tablist" aria-label="Secciones de Archivos">
+              <button
+                type="button"
+                class="files-tab active"
+                role="tab"
+                aria-selected="true"
+                data-files-page="explorer">
+                <span class="ui-icon" data-iconify="folder"></span>
+                <span>Explorador</span>
+              </button>
+              <button
+                type="button"
+                class="files-tab"
+                role="tab"
+                aria-selected="false"
+                data-files-page="drafts">
+                <span class="ui-icon" data-iconify="edit"></span>
+                <span>Borradores</span>
+                <span class="files-tab-badge" id="files-drafts-badge">0</span>
+              </button>
+              <button
+                type="button"
+                class="files-tab"
+                role="tab"
+                aria-selected="false"
+                data-files-page="printer">
+                <span class="ui-icon" data-iconify="printer"></span>
+                <span>Impresora</span>
+                <span class="files-tab-badge" id="files-queue-badge">0</span>
+              </button>
+            </nav>
+
+            <div class="files-topbar-right">
+              <div class="expandable-search files-search-box" id="files-search-container">
+                <span class="ui-icon search-icon" data-iconify="search"></span>
+                <input
+                  id="files-search-input"
+                  type="text"
+                  placeholder="Buscar por título, código o texto…"
+                  autocomplete="off" />
+                <button
+                  type="button"
+                  class="clear-search-btn"
+                  tabindex="-1"
+                  title="Borrar"
+                  aria-label="Borrar búsqueda">
+                  <span class="ui-icon" data-iconify="x"></span>
+                </button>
+              </div>
+
+              <button type="button" class="files-new-btn" id="files-btn-new-doc">
+                <span class="ui-icon" data-iconify="file-plus"></span>
+                <span>Nuevo</span>
+              </button>
+            </div>
+          </header>
+
+          <div class="files-body">
+            <!-- PÁGINA 1: EXPLORADOR (BARRA LATERAL ÚNICA A LA IZQUIERDA + REJILLA A ANCHO/ALTO COMPLETO) -->
+            <div class="files-page" id="files-page-explorer">
+              <div class="files-kpis-row" id="files-kpis-row"></div>
+
+              <div class="files-workspace-grid">
+                <aside class="files-sidebar-col">
+                  <div class="files-sidebar-block">
+                    <div class="files-sec-head">
+                      <span class="files-eyebrow">VISTA Y TIPOS</span>
+                    </div>
+                    <div class="files-nav-list" id="files-type-nav"></div>
+                  </div>
+
+                  <div class="files-sidebar-block">
+                    <div class="files-sec-head">
+                      <span class="files-eyebrow">CARPETAS</span>
+                      <button type="button" class="files-mini-btn" id="files-btn-new-folder">
+                        <span class="ui-icon" data-iconify="folder-plus"></span>
+                        <span>Carpeta</span>
+                      </button>
+                    </div>
+                    <div class="files-folders-list" id="files-folders-list"></div>
+                  </div>
+                </aside>
+
+                <main class="files-docs-col">
+                  <div class="files-sec-head">
+                    <div>
+                      <span class="files-eyebrow" id="files-current-scope-eyebrow"
+                        >EXPLORACIÓN</span
+                      >
+                      <h3 id="files-current-folder-label">Todos los archivos</h3>
+                    </div>
+                    <span class="files-count-label" id="files-filtered-count"
+                      >0 elementos</span
+                    >
+                  </div>
+                  <div class="files-docs-grid" id="files-docs-grid"></div>
+                </main>
+              </div>
+            </div>
+
+            <!-- PÁGINA 2: BORRADORES DEDICADOS -->
+            <div class="files-page" id="files-page-drafts" hidden>
+              <div class="files-sec-head">
+                <div>
+                  <span class="files-eyebrow">DOCUMENTOS Y CONTRATOS EN PREPARACIÓN</span>
+                  <h3>Borradores</h3>
+                </div>
+                <span class="files-pill" id="files-drafts-count-pill">0 borradores</span>
+              </div>
+              <div class="files-docs-grid" id="files-drafts-grid"></div>
+            </div>
+
+            <!-- PÁGINA 3: IMPRESORA CERCANA (GTA V PROP) E HISTORIAL -->
+            <div class="files-page" id="files-page-printer" hidden>
+              <div class="files-printer-banner" id="files-printer-status-card">
+                <div class="files-printer-banner-left">
+                  <span class="files-printer-icon" data-iconify="printer"></span>
+                  <div>
+                    <span class="files-eyebrow">ENLACE FÍSICO GTA V · PROP IMPRESORA</span>
+                    <h3 id="files-printer-status-title">Comprobando impresora cercana…</h3>
+                    <p id="files-printer-status-desc">
+                      Acércate a un prop de impresora en el mundo para enviar documentos a
+                      papel (pendiente de entregar ítem físico en inventario).
+                    </p>
+                  </div>
+                </div>
+                <div class="files-printer-banner-actions">
+                  <button
+                    type="button"
+                    class="files-btn-secondary"
+                    id="files-btn-check-printer">
+                    <span class="ui-icon" data-iconify="refresh"></span>
+                    <span>Buscar impresora</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="files-printer-grid">
+                <div class="files-printer-col">
+                  <div class="files-sec-head">
+                    <span class="files-eyebrow">LISTOS PARA ENVIAR A IMPRESORA</span>
+                    <span class="files-count-label">1 clic para imprimir</span>
+                  </div>
+                  <div class="files-print-queue-list" id="files-print-queue-list"></div>
+                </div>
+
+                <div class="files-printer-col">
+                  <div class="files-sec-head">
+                    <span class="files-eyebrow">REGISTRO DE IMPRESIONES</span>
+                    <span class="files-count-label" id="files-printed-history-count"
+                      >0 impresos</span
+                    >
+                  </div>
+                  <div
+                    class="files-printed-history-list"
+                    id="files-printed-history-list"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- MODAL AMPLIO DE VISOR / EDITOR / NUEVA CARPETA -->
+          <div class="files-modal-backdrop" id="files-doc-modal" hidden>
+            <div
+              class="files-modal-card"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="files-modal-title">
+              <header class="files-modal-header">
+                <div>
+                  <span class="files-eyebrow" id="files-modal-eyebrow">DOCUMENTO</span>
+                  <h3 id="files-modal-title">Detalle del archivo</h3>
+                </div>
+                <button
+                  type="button"
+                  class="files-modal-close"
+                  id="files-modal-close"
+                  aria-label="Cerrar">
+                  <span class="ui-icon" data-iconify="x"></span>
+                </button>
+              </header>
+
+              <div class="files-modal-body" id="files-modal-body"></div>
+
+              <footer class="files-modal-footer" id="files-modal-footer"></footer>
+            </div>
+          </div>
+
+          <!-- MODAL DE CONFIRMACIÓN DE BORRADO -->
+          <div class="files-modal-backdrop" id="files-confirm-modal" hidden>
+            <div
+              class="files-modal-card files-confirm-card"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="files-confirm-title">
+              <header class="files-modal-header">
+                <div>
+                  <span class="files-eyebrow">CONFIRMACIÓN REQUERIDA</span>
+                  <h3 id="files-confirm-title">Eliminar archivo</h3>
+                </div>
+                <button
+                  type="button"
+                  class="files-modal-close"
+                  id="files-confirm-close"
+                  aria-label="Cerrar">
+                  <span class="ui-icon" data-iconify="x"></span>
+                </button>
+              </header>
+
+              <div class="files-modal-body" id="files-confirm-body"></div>
+
+              <footer class="files-modal-footer">
+                <button type="button" class="files-btn-secondary" id="files-confirm-cancel">
+                  Cancelar
+                </button>
+                <button type="button" class="files-btn-danger" id="files-confirm-accept">
+                  <span class="ui-icon" data-iconify="trash"></span>
+                  <span>Sí, eliminar</span>
+                </button>
+              </footer>
+            </div>
+          </div>
+        </section>
+
         <!-- PANTALLA DE ARRANQUE -->
         <section
           id="boot-screen"
@@ -3080,9 +3392,33 @@
           </div>
         </section>
 
-        <!-- PANTALLA DE CONFIGURACIÓN INICIAL (SETUP) -->
-        <section id="setup-screen" class="setup-screen" hidden>
+        <!-- PANTALLA DE CONFIGURACIÓN INICIAL (SETUP LIMPIO · IFRUIT OS) -->
+        <section id="setup-screen" class="setup-screen setup-clean" hidden>
+          <div class="setup-clean-topbar">
+            <div class="setup-clean-brand">
+              <span
+                class="setup-clean-brand-icon"
+                data-iconify="device-tablet"
+                aria-hidden="true"></span>
+              <div>
+                <span class="setup-clean-kicker">IFRUIT OS · ASISTENTE INICIAL</span>
+                <h2 id="setup-main-heading">Configuración Inicial</h2>
+              </div>
+            </div>
+
+            <div class="setup-clean-steps" aria-label="Pasos de configuración">
+              <span class="setup-clean-step is-active" data-setup-step-indicator="0"
+                >1. Idioma</span
+              >
+              <span class="setup-clean-step" data-setup-step-indicator="1">2. Seguridad</span>
+              <span class="setup-clean-step" data-setup-step-indicator="2"
+                >3. iFruit-Cloud</span
+              >
+            </div>
+          </div>
+
           <div class="setup-container">
+            <!-- COLUMNA 1: IDIOMA -->
             <div class="setup-panel active" id="setup-panel-lang">
               <div class="setup-header">
                 <span class="setup-logo" data-iconify="language"></span>
@@ -3093,30 +3429,58 @@
                 </p>
               </div>
               <div class="setup-lang-list">
-                <button class="setup-lang-btn active" data-lang="es">
-                  <span>Español</span>
+                <button type="button" class="setup-lang-btn active" data-lang="es">
+                  <span class="setup-lang-btn-col">
+                    <strong>Español</strong>
+                    <small>Idioma activo del sistema</small>
+                  </span>
                   <span class="ui-icon" data-iconify="chevron-right"></span>
                 </button>
-                <button class="setup-lang-btn disabled" disabled>
-                  <span>English</span>
+                <button type="button" class="setup-lang-btn disabled" disabled>
+                  <span class="setup-lang-btn-col">
+                    <strong>English</strong>
+                    <small>Próximamente</small>
+                  </span>
                 </button>
-                <button class="setup-lang-btn disabled" disabled>
-                  <span>Français</span>
+                <button type="button" class="setup-lang-btn disabled" disabled>
+                  <span class="setup-lang-btn-col">
+                    <strong>Français</strong>
+                    <small>Próximamente</small>
+                  </span>
                 </button>
-                <button class="setup-lang-btn disabled" disabled>
-                  <span>Deutsch</span>
+                <button type="button" class="setup-lang-btn disabled" disabled>
+                  <span class="setup-lang-btn-col">
+                    <strong>Deutsch</strong>
+                    <small>Próximamente</small>
+                  </span>
                 </button>
               </div>
             </div>
 
+            <!-- COLUMNA 2: PIN / CONTRASEÑA -->
             <div class="setup-panel locked" id="setup-panel-pin">
               <div class="setup-header">
                 <span class="setup-logo" data-iconify="lock"></span>
-                <h2>Configurar el PIN</h2>
+                <h2>Configura un PIN</h2>
                 <p>
                   Un código PIN se usa para proteger tu dispositivo y es necesario para
                   desbloquearlo.
                 </p>
+              </div>
+
+              <div class="setup-pin-types">
+                <button type="button" class="setup-pin-type-btn active" data-type="4">
+                  <span class="type-label">PIN de</span>
+                  <span class="ui-icon" data-iconify="square-number-4"></span>
+                </button>
+                <button type="button" class="setup-pin-type-btn" data-type="8">
+                  <span class="type-label">PIN de</span>
+                  <span class="ui-icon" data-iconify="square-number-8"></span>
+                </button>
+                <button type="button" class="setup-pin-type-btn" data-type="pass">
+                  <span class="type-label">Contraseña</span>
+                  <span class="ui-icon" data-iconify="key"></span>
+                </button>
               </div>
 
               <div class="setup-pin-display">
@@ -3146,47 +3510,33 @@
               </div>
 
               <div class="numpad setup-numpad" id="setup-numpad">
-                <button data-pin="1">1</button>
-                <button data-pin="2">2</button>
-                <button data-pin="3">3</button>
-                <button data-pin="4">4</button>
-                <button data-pin="5">5</button>
-                <button data-pin="6">6</button>
-                <button data-pin="7">7</button>
-                <button data-pin="8">8</button>
-                <button data-pin="9">9</button>
-                <button class="numpad-action" data-action="clear">✕</button>
-                <button data-pin="0">0</button>
-                <button class="numpad-action" data-action="delete">
+                <button type="button" data-pin="1">1</button>
+                <button type="button" data-pin="2">2</button>
+                <button type="button" data-pin="3">3</button>
+                <button type="button" data-pin="4">4</button>
+                <button type="button" data-pin="5">5</button>
+                <button type="button" data-pin="6">6</button>
+                <button type="button" data-pin="7">7</button>
+                <button type="button" data-pin="8">8</button>
+                <button type="button" data-pin="9">9</button>
+                <button type="button" class="numpad-action" data-action="clear">✕</button>
+                <button type="button" data-pin="0">0</button>
+                <button type="button" class="numpad-action" data-action="delete">
                   <span class="ui-icon" data-iconify="backspace"></span>
                 </button>
               </div>
 
-              <div class="setup-pin-types">
-                <button class="setup-pin-type-btn active" data-type="4">
-                  <span class="type-label">PIN de</span>
-                  <span class="ui-icon" data-iconify="square-number-4"></span>
-                </button>
-                <button class="setup-pin-type-btn" data-type="8">
-                  <span class="type-label">PIN de</span>
-                  <span class="ui-icon" data-iconify="square-number-8"></span>
-                </button>
-                <button class="setup-pin-type-btn" data-type="pass">
-                  <span class="type-label">Contraseña</span>
-                  <span class="ui-icon" data-iconify="key"></span>
-                </button>
-              </div>
-
               <div class="setup-pin-footer">
-                <button class="setup-back-btn" data-target="lang">
+                <button type="button" class="setup-back-btn" data-target="lang">
                   <span class="ui-icon" data-iconify="chevron-left"></span> Volver atrás
                 </button>
-                <button class="setup-skip-btn" id="setup-pin-skip">
+                <button type="button" class="setup-skip-btn" id="setup-pin-skip">
                   Omitir PIN <span class="ui-icon" data-iconify="chevron-right"></span>
                 </button>
               </div>
             </div>
 
+            <!-- COLUMNA 3: IFRUIT-CLOUD -->
             <div class="setup-panel locked" id="setup-panel-cloud">
               <div class="setup-header">
                 <span class="setup-logo cloud-logo" data-iconify="cloud"></span>
@@ -3195,7 +3545,7 @@
               </div>
 
               <form class="setup-cloud-form" autocomplete="off" onsubmit="return false;">
-                <h3>Registrar Cuenta</h3>
+                <h3>Crear Cuenta</h3>
 
                 <div class="cloud-input-group">
                   <input
@@ -3222,7 +3572,7 @@
                 </div>
 
                 <button type="button" class="cloud-action-btn" id="cloud-login-btn">
-                  Acceder
+                  Registrarse
                 </button>
 
                 <button type="button" class="setup-cloud-login-btn" id="cloud-goto-login">
@@ -3230,20 +3580,20 @@
                 </button>
               </form>
 
-              <div
-                class="setup-pin-footer"
-                style="
-                  margin-top: 10px;
-                  border-top: 1px dashed rgba(255, 255, 255, 0.1);
-                  padding-top: 16px;
-                  width: 100%;
-                ">
-                <button class="setup-back-btn" data-target="pin">Volver atrás</button>
-                <button class="setup-skip-btn" id="setup-cloud-skip">Omitir y guardar</button>
+              <div class="setup-pin-footer">
+                <button type="button" class="setup-back-btn" data-target="pin">
+                  <span class="ui-icon" data-iconify="chevron-left"></span> Volver atrás
+                </button>
+                <button type="button" class="setup-skip-btn" id="setup-cloud-skip">
+                  Omitir y continuar <span class="ui-icon" data-iconify="chevron-right"></span>
+                </button>
               </div>
             </div>
           </div>
         </section>
+
+        <!-- APP BAWSAQ (MAQUETA VISUAL · INVERTIR Y CRIPTOS) -->
+        <section id="bawsaq-app" class="bawsaq-app" aria-label="Bawsaq" hidden></section>
 
         <!-- Mini Modal para el enlace -->
         <div
@@ -3377,13 +3727,11 @@
     <script src="js/apps/fusion.js"></script>
     <script src="js/apps/trivial.js"></script>
     <script src="js/apps/archivos.js"></script>
-    <script src="js/apps/documentos.js"></script>
     <script src="js/apps/notas.js"></script>
     <script src="js/apps/tiempo.js"></script>
     <script src="js/apps/calculadora.js"></script>
     <script src="js/apps/banco.js"></script>
     <script src="js/apps/bawsaq.js"></script>
-    <script src="js/apps/cripto.js"></script>
     <script src="js/apps/garaje.js"></script>
     <script src="js/apps/asistencia.js"></script>
     <script src="js/apps/taxi.js"></script>
