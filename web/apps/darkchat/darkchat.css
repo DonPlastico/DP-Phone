@@ -1,0 +1,1441 @@
+/* ================= APP DarkChat ================= */
+#darkchat-app.darkchat-app {
+    position: absolute;
+    inset: var(--desktop-status-height) 0 0 0;
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    color: var(--palette-monochrome-text);
+    background:
+        radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.06) 0%, transparent 55%),
+        linear-gradient(180deg, #131317 0%, #09090c 100%);
+}
+
+#darkchat-app .gn-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 16px;
+    background: rgba(24, 24, 29, 0.95);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    flex-shrink: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+#darkchat-app .gn-topbar::-webkit-scrollbar {
+    display: none;
+}
+
+#darkchat-app .gn-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+#darkchat-app .gn-brand-badge {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+}
+
+#darkchat-app .gn-brand-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+#darkchat-app .gn-eyebrow {
+    font-size: calc(8px * var(--text-scale));
+    font-weight: 800;
+    letter-spacing: 0.13em;
+    color: rgba(255, 255, 255, 0.46);
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+#darkchat-app .gn-title-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#darkchat-app .gn-title-line h2 {
+    margin: 0;
+    font-size: calc(16px * var(--text-scale));
+    font-weight: 800;
+    color: #ffffff;
+    white-space: nowrap;
+}
+
+#darkchat-app .gn-alias-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 21px;
+    padding: 0 8px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.09);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+    font-size: calc(9.5px * var(--text-scale));
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+#darkchat-app .gn-alias-chip .ui-icon {
+    width: 12px;
+    height: 12px;
+}
+
+#darkchat-app .gn-main-tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.44);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    flex-shrink: 0;
+}
+
+#darkchat-app .gn-main-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 27px;
+    padding: 0 11px;
+    border-radius: 3px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.66);
+    font-size: calc(10px * var(--text-scale));
+    font-weight: 700;
+    text-transform: uppercase;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+#darkchat-app .gn-main-tab .ui-icon {
+    width: 13px;
+    height: 13px;
+}
+
+#darkchat-app .gn-main-tab.active {
+    background: #ffffff;
+    color: #09090b;
+    border-color: #ffffff;
+}
+
+#darkchat-app .gn-topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+#darkchat-app .gn-top-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 29px;
+    padding: 0 10px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: #ffffff;
+    font-size: calc(10px * var(--text-scale));
+    font-weight: 700;
+    text-transform: uppercase;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+#darkchat-app .gn-top-btn:hover {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+#darkchat-app .gn-top-btn.primary {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #09090b;
+}
+
+#darkchat-app .gn-top-btn.confirm-mono {
+    background: #141418;
+    border-color: rgba(255, 255, 255, 0.38);
+    color: #f4f4f5;
+}
+
+#darkchat-app .gn-top-btn.confirm-mono:hover {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #09090b;
+}
+
+#darkchat-app .gn-top-btn .ui-icon {
+    width: 13px;
+    height: 13px;
+}
+
+#darkchat-app .gn-workspace-chats {
+    display: grid !important;
+    grid-template-columns: 296px minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1fr) !important;
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+}
+
+#darkchat-app .gn-col-chats {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px;
+    padding: 12px;
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    background: rgba(18, 18, 22, 0.9);
+    border-right: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+#darkchat-app .gn-col-stage {
+    display: flex !important;
+    flex-direction: column !important;
+    min-width: 0 !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    background: rgba(11, 11, 14, 0.75);
+}
+
+#darkchat-app .gn-pane-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+#darkchat-app .gn-head-mini-btns {
+    display: inline-flex;
+    gap: 5px;
+}
+
+#darkchat-app .gn-pane-eyebrow {
+    display: block;
+    font-size: calc(8px * var(--text-scale));
+    font-weight: 800;
+    letter-spacing: 0.13em;
+    color: rgba(255, 255, 255, 0.44);
+    text-transform: uppercase;
+}
+
+#darkchat-app .gn-pane-head h3,
+#darkchat-app .gn-panel-top-row h4 {
+    margin: 1px 0 0 0;
+    font-size: calc(13.5px * var(--text-scale));
+    font-weight: 800;
+    color: #ffffff;
+}
+
+#darkchat-app .gn-icon-action {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    cursor: pointer;
+}
+
+#darkchat-app .gn-icon-action:hover {
+    background: #ffffff;
+    color: #09090b;
+}
+
+#darkchat-app .gn-icon-action .ui-icon {
+    width: 14px;
+    height: 14px;
+}
+
+#darkchat-app .gn-search-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 31px;
+    padding: 0 10px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.44);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: rgba(255, 255, 255, 0.55);
+    flex-shrink: 0;
+}
+
+#darkchat-app .gn-search-box .ui-icon {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+}
+
+#darkchat-app .gn-search-box input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: #ffffff;
+    font-size: calc(11px * var(--text-scale));
+}
+
+#darkchat-app .gn-search-box input::placeholder,
+#darkchat-app .gn-field input::placeholder,
+#darkchat-app .gn-field textarea::placeholder,
+#darkchat-app .gn-composer input::placeholder {
+    color: rgba(255, 255, 255, 0.36);
+}
+
+#darkchat-app .gn-type-filters,
+#darkchat-app .gn-explore-filters {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+}
+
+#darkchat-app .gn-filter-chip {
+    flex: 1;
+    min-width: 54px;
+    height: 23px;
+    padding: 0 6px;
+    border-radius: 3px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.03);
+    color: rgba(255, 255, 255, 0.65);
+    font-size: calc(8.5px * var(--text-scale));
+    font-weight: 700;
+    text-transform: uppercase;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+#darkchat-app .gn-filter-chip.active {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #09090b;
+}
+
+#darkchat-app .gn-chat-list {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+#darkchat-app .gn-chat-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    padding: 8px 9px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+#darkchat-app .gn-chat-item:hover {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.18);
+}
+
+#darkchat-app .gn-chat-item.active {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.36);
+}
+
+#darkchat-app .gn-avatar {
+    display: grid;
+    place-items: center;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    font-weight: 800;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+#darkchat-app .gn-avatar.sm {
+    width: 32px;
+    height: 32px;
+    font-size: calc(10.5px * var(--text-scale));
+}
+
+#darkchat-app .gn-avatar.md {
+    width: 38px;
+    height: 38px;
+    font-size: calc(12.5px * var(--text-scale));
+}
+
+#darkchat-app .gn-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+#darkchat-app .gn-chat-item-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+#darkchat-app .gn-chat-item-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+#darkchat-app .gn-chat-item-top strong {
+    font-size: calc(12px * var(--text-scale));
+    font-weight: 700;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#darkchat-app .gn-chat-item-top span {
+    font-size: calc(9px * var(--text-scale));
+    color: rgba(255, 255, 255, 0.45);
+}
+
+#darkchat-app .gn-chat-item-sub {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+#darkchat-app .gn-chat-item-sub small {
+    font-size: calc(10px * var(--text-scale));
+    color: rgba(255, 255, 255, 0.52);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#darkchat-app .gn-mini-tag {
+    padding: 1px 5px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    font-size: calc(7.5px * var(--text-scale));
+    font-weight: 800;
+    color: rgba(255, 255, 255, 0.72);
+    flex-shrink: 0;
+}
+
+#darkchat-app .gn-stage-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 14px;
+    background: rgba(22, 22, 27, 0.92);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    flex-shrink: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+#darkchat-app .gn-stage-header::-webkit-scrollbar {
+    display: none;
+}
+
+#darkchat-app .gn-stage-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+#darkchat-app .gn-stage-title-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+
+#darkchat-app .gn-stage-name-line {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+#darkchat-app .gn-stage-name-line h3 {
+    margin: 0;
+    font-size: calc(14.5px * var(--text-scale));
+    font-weight: 800;
+    color: #ffffff;
+    white-space: nowrap;
+}
+
+#darkchat-app .gn-stage-title-copy p {
+    margin: 0;
+    font-size: calc(10.5px * var(--text-scale));
+    color: rgba(255, 255, 255, 0.54);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 340px;
+}
+
+#darkchat-app .gn-access-pill {
+    padding: 2px 6px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    font-size: calc(8px * var(--text-scale));
+    font-weight: 800;
+    color: rgba(255, 255, 255, 0.82);
+    white-space: nowrap;
+}
+
+#darkchat-app .gn-owner-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 6px;
+    border-radius: 2px;
+    background: #ffffff;
+    color: #09090b;
+    font-size: calc(8px * var(--text-scale));
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+#darkchat-app .gn-owner-pill .ui-icon {
+    width: 10px;
+    height: 10px;
+}
+
+#darkchat-app .gn-stage-header-tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.42);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    flex-shrink: 0;
+}
+
+#darkchat-app .gn-subtab {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 3px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.65);
+    font-size: calc(9.5px * var(--text-scale));
+    font-weight: 700;
+    text-transform: uppercase;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+#darkchat-app .gn-subtab .ui-icon {
+    width: 13px;
+    height: 13px;
+}
+
+#darkchat-app .gn-subtab.active {
+    background: #ffffff;
+    color: #09090b;
+}
+
+#darkchat-app .gn-tool-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+    font-size: calc(9.5px * var(--text-scale));
+    font-weight: 700;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+
+#darkchat-app .gn-tool-btn.muted-action {
+    background: rgba(0, 0, 0, 0.45);
+    border-color: rgba(255, 255, 255, 0.24);
+    color: #d4d4d8;
+}
+
+#darkchat-app .gn-tool-btn.muted-action:hover {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #09090b;
+}
+
+#darkchat-app .gn-tool-btn .ui-icon {
+    width: 13px;
+    height: 13px;
+}
+
+#darkchat-app .gn-group-danger-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+#darkchat-app .gn-messages-feed {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    padding: 13px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+#darkchat-app .gn-msg-row {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    max-width: 78%;
+}
+
+#darkchat-app .gn-msg-row.is-mine {
+    align-self: flex-end;
+    align-items: flex-end;
+}
+
+#darkchat-app .gn-msg-row.is-theirs {
+    align-self: flex-start;
+    align-items: flex-start;
+}
+
+#darkchat-app .gn-msg-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: calc(9px * var(--text-scale));
+    color: rgba(255, 255, 255, 0.5);
+}
+
+#darkchat-app .gn-msg-meta strong {
+    color: rgba(255, 255, 255, 0.86);
+}
+
+#darkchat-app .gn-msg-bubble {
+    padding: 8px 11px;
+    border-radius: 4px;
+    font-size: calc(12px * var(--text-scale));
+    line-height: 1.4;
+    word-break: break-word;
+}
+
+#darkchat-app .gn-msg-row.is-theirs .gn-msg-bubble {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #f4f4f5;
+}
+
+#darkchat-app .gn-msg-row.is-mine .gn-msg-bubble {
+    background: #ffffff;
+    border: 1px solid #ffffff;
+    color: #09090b;
+    font-weight: 600;
+}
+
+#darkchat-app .gn-composer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 14px;
+    background: rgba(22, 22, 27, 0.95);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    flex-shrink: 0;
+}
+
+#darkchat-app .gn-composer input {
+    flex: 1;
+    height: 33px;
+    padding: 0 11px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    background: rgba(0, 0, 0, 0.44);
+    color: #ffffff;
+    font-size: calc(12px * var(--text-scale));
+    outline: none;
+}
+
+#darkchat-app .gn-send-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 33px;
+    padding: 0 13px;
+    border-radius: 4px;
+    border: 1px solid #ffffff;
+    background: #ffffff;
+    color: #09090b;
+    font-size: calc(10.5px * var(--text-scale));
+    font-weight: 800;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+
+#darkchat-app .gn-send-btn .ui-icon {
+    width: 13px;
+    height: 13px;
+}
+
+#darkchat-app .gn-readonly-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 14px;
+    background: rgba(255, 255, 255, 0.04);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    color: rgba(255, 255, 255, 0.6);
+    font-size: calc(11px * var(--text-scale));
+    flex-shrink: 0;
+}
+
+#darkchat-app .gn-readonly-bar .ui-icon {
+    width: 14px;
+    height: 14px;
+}
+
+#darkchat-app .gn-explore-page {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    padding: 14px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+}
+
+#darkchat-app .gn-explore-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 15px;
+    border-radius: 5px;
+    background: linear-gradient(135deg, rgba(38, 38, 45, 0.9) 0%, rgba(15, 15, 19, 0.98) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    flex-wrap: wrap;
+}
+
+#darkchat-app .gn-explore-banner-copy h3 {
+    margin: 2px 0 3px 0;
+    font-size: calc(15.5px * var(--text-scale));
+    font-weight: 800;
+    color: #ffffff;
+}
+
+#darkchat-app .gn-explore-banner-copy p {
+    margin: 0;
+    font-size: calc(11px * var(--text-scale));
+    color: rgba(255, 255, 255, 0.56);
+}
+
+#darkchat-app .gn-explore-banner-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#darkchat-app .gn-meta-chip {
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: rgba(255, 255, 255, 0.78);
+    font-size: calc(9px * var(--text-scale));
+    font-weight: 700;
+}
+
+#darkchat-app .gn-explore-controls-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+#darkchat-app .gn-explore-search-wide {
+    flex: 1;
+    min-width: 210px;
+}
+
+#darkchat-app .gn-explore-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+@media (max-width: 840px) {
+    #darkchat-app .gn-explore-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+#darkchat-app .gn-broadcast-card {
+    padding: 11px;
+    border-radius: 5px;
+    background: linear-gradient(180deg, rgba(28, 28, 34, 0.88) 0%, rgba(14, 14, 18, 0.97) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 7px;
+}
+
+#darkchat-app .gn-broadcast-top {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+#darkchat-app .gn-broadcast-titles {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+#darkchat-app .gn-broadcast-titles strong {
+    font-size: calc(12.5px * var(--text-scale));
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#darkchat-app .gn-broadcast-titles span {
+    font-size: calc(9px * var(--text-scale));
+    color: rgba(255, 255, 255, 0.5);
+}
+
+#darkchat-app .gn-broadcast-desc {
+    margin: 0;
+    font-size: calc(10.5px * var(--text-scale));
+    color: rgba(255, 255, 255, 0.64);
+    line-height: 1.32;
+}
+
+#darkchat-app .gn-broadcast-preview {
+    padding: 5px 8px;
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.38);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    font-size: calc(9.5px * var(--text-scale));
+    color: rgba(255, 255, 255, 0.78);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#darkchat-app .gn-broadcast-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-top: 2px;
+}
+
+#darkchat-app .gn-ghost-mini {
+    height: 25px;
+    padding: 0 8px;
+    border-radius: 3px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.04);
+    color: rgba(255, 255, 255, 0.85);
+    font-size: calc(9px * var(--text-scale));
+    font-weight: 700;
+    cursor: pointer;
+}
+
+#darkchat-app .gn-join-btn {
+    height: 25px;
+    padding: 0 10px;
+    border-radius: 3px;
+    border: 1px solid #ffffff;
+    background: #ffffff;
+    color: #09090b;
+    font-size: calc(9px * var(--text-scale));
+    font-weight: 800;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+
+#darkchat-app .gn-join-btn.muted-leave {
+    background: rgba(0, 0, 0, 0.45);
+    border-color: rgba(255, 255, 255, 0.24);
+    color: #d4d4d8;
+}
+
+#darkchat-app .gn-join-btn.muted-leave:hover {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #09090b;
+}
+
+#darkchat-app .gn-panel-scroll {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    padding: 13px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+}
+
+#darkchat-app .gn-panel-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+#darkchat-app .gn-members-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+#darkchat-app .gn-member-card {
+    padding: 10px 12px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+#darkchat-app .gn-member-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+#darkchat-app .gn-member-identity {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#darkchat-app .gn-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.25);
+}
+
+#darkchat-app .gn-dot.online {
+    background: #e4e4e7;
+}
+
+#darkchat-app .gn-member-identity strong {
+    display: block;
+    font-size: calc(12px * var(--text-scale));
+    color: #ffffff;
+}
+
+#darkchat-app .gn-member-identity span {
+    display: block;
+    font-size: calc(9.5px * var(--text-scale));
+    color: rgba(255, 255, 255, 0.5);
+}
+
+#darkchat-app .gn-member-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* Custom select monocromo con texto negro garantizado en hover y seleccionado */
+#darkchat-app .gn-custom-select {
+    position: relative;
+    width: 100%;
+}
+
+#darkchat-app .gn-custom-select.is-compact {
+    width: 142px;
+}
+
+#darkchat-app .gn-custom-select .custom-sound-trigger {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    background: #121216;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 3px;
+    color: #f4f4f5 !important;
+    font-size: calc(11px * var(--text-scale));
+    font-weight: 700;
+    cursor: pointer;
+}
+
+#darkchat-app .gn-custom-select .custom-sound-trigger .gn-select-value,
+#darkchat-app .gn-custom-select .custom-sound-trigger .custom-sound-chevron {
+    color: #f4f4f5 !important;
+}
+
+#darkchat-app .gn-custom-select .custom-sound-trigger:hover:not(:disabled),
+#darkchat-app .gn-custom-select .custom-sound-trigger:focus-visible:not(:disabled),
+#darkchat-app .gn-custom-select .custom-sound-trigger.is-open:not(:disabled) {
+    background: #ffffff !important;
+    border-color: #ffffff !important;
+    color: #09090b !important;
+}
+
+#darkchat-app .gn-custom-select .custom-sound-trigger:hover:not(:disabled) .gn-select-value,
+#darkchat-app .gn-custom-select .custom-sound-trigger:hover:not(:disabled) .custom-sound-chevron,
+#darkchat-app .gn-custom-select .custom-sound-trigger:focus-visible:not(:disabled) .gn-select-value,
+#darkchat-app .gn-custom-select .custom-sound-trigger:focus-visible:not(:disabled) .custom-sound-chevron,
+#darkchat-app .gn-custom-select .custom-sound-trigger.is-open:not(:disabled) .gn-select-value,
+#darkchat-app .gn-custom-select .custom-sound-trigger.is-open:not(:disabled) .custom-sound-chevron {
+    color: #09090b !important;
+}
+
+#darkchat-app .gn-custom-select .custom-sound-menu {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: auto;
+    top: calc(100% + 4px);
+    background: #141418;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 4px;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.92);
+    z-index: 70;
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+#darkchat-app .gn-custom-select .custom-sound-option {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 3px;
+    background: #141418;
+    border: none;
+    color: #e4e4e7 !important;
+    font-size: calc(11px * var(--text-scale));
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+
+#darkchat-app .gn-custom-select .custom-sound-option span,
+#darkchat-app .gn-custom-select .custom-sound-option strong {
+    color: inherit !important;
+}
+
+#darkchat-app .gn-custom-select .custom-sound-option:hover,
+#darkchat-app .gn-custom-select .custom-sound-option:focus-visible,
+#darkchat-app .gn-custom-select .custom-sound-option.active {
+    background: #ffffff !important;
+    color: #09090b !important;
+    font-weight: 800 !important;
+}
+
+#darkchat-app .gn-custom-select .custom-sound-option:hover span,
+#darkchat-app .gn-custom-select .custom-sound-option:hover strong,
+#darkchat-app .gn-custom-select .custom-sound-option:focus-visible span,
+#darkchat-app .gn-custom-select .custom-sound-option:focus-visible strong,
+#darkchat-app .gn-custom-select .custom-sound-option.active span,
+#darkchat-app .gn-custom-select .custom-sound-option.active strong {
+    color: #09090b !important;
+}
+
+#darkchat-app .gn-kick-btn {
+    display: grid;
+    place-items: center;
+    width: 27px;
+    height: 27px;
+    padding: 0;
+    border-radius: 3px;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    background: rgba(0, 0, 0, 0.45);
+    color: #d4d4d8;
+    cursor: pointer;
+}
+
+#darkchat-app .gn-kick-btn:hover {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #09090b;
+}
+
+#darkchat-app .gn-kick-btn .ui-icon {
+    width: 13px;
+    height: 13px;
+}
+
+#darkchat-app .gn-perms-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+}
+
+#darkchat-app .gn-perm-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 7px;
+    border-radius: 3px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(0, 0, 0, 0.32);
+    color: rgba(255, 255, 255, 0.65);
+    font-size: calc(9px * var(--text-scale));
+    cursor: pointer;
+}
+
+#darkchat-app .gn-perm-toggle.on {
+    border-color: rgba(255, 255, 255, 0.34);
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+}
+
+#darkchat-app .gn-settings-card {
+    padding: 12px 14px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+#darkchat-app .gn-field-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+#darkchat-app .gn-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+#darkchat-app .gn-field span {
+    font-size: calc(9.5px * var(--text-scale));
+    font-weight: 700;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.65);
+}
+
+#darkchat-app .gn-field input,
+#darkchat-app .gn-field textarea {
+    border-radius: 3px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    background: rgba(0, 0, 0, 0.45);
+    color: #ffffff;
+    font-size: calc(11.5px * var(--text-scale));
+    outline: none;
+    padding: 7px 9px;
+}
+
+#darkchat-app .gn-color-swatches {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+}
+
+#darkchat-app .gn-color-swatch {
+    width: 22px;
+    height: 22px;
+    border-radius: 3px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    padding: 0;
+}
+
+#darkchat-app .gn-color-swatch.active {
+    border-color: #ffffff;
+    box-shadow: 0 0 0 1.5px #ffffff;
+}
+
+#darkchat-app .gn-code-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    flex-wrap: wrap;
+}
+
+#darkchat-app .gn-code-box strong {
+    font-size: calc(12px * var(--text-scale));
+    color: #ffffff;
+}
+
+#darkchat-app .gn-code-btns {
+    display: flex;
+    gap: 6px;
+}
+
+#darkchat-app .gn-settings-foot {
+    display: flex;
+    justify-content: flex-end;
+}
+
+#darkchat-app .gn-hint-muted {
+    margin: 0;
+    font-size: calc(10.5px * var(--text-scale));
+    color: rgba(255, 255, 255, 0.5);
+}
+
+#darkchat-app .gn-empty-small,
+#darkchat-app .gn-empty-stage {
+    padding: 18px;
+    text-align: center;
+    color: rgba(255, 255, 255, 0.52);
+    font-size: calc(11.5px * var(--text-scale));
+}
+
+#darkchat-app .gn-empty-stage {
+    margin: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+#darkchat-app .gn-empty-stage .ui-icon {
+    width: 36px;
+    height: 36px;
+    opacity: 0.45;
+}
+
+#darkchat-app .gn-empty-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 6px;
+}
+
+#darkchat-app .gn-profile-stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+#darkchat-app .gn-stat-box {
+    padding: 7px 9px;
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.36);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+#darkchat-app .gn-stat-box span {
+    font-size: calc(8px * var(--text-scale));
+    font-weight: 800;
+    color: rgba(255, 255, 255, 0.48);
+}
+
+#darkchat-app .gn-stat-box strong {
+    font-size: calc(14px * var(--text-scale));
+    font-weight: 800;
+    color: #ffffff;
+}
+
+#darkchat-app .gn-inline-input-row {
+    display: flex;
+    gap: 6px;
+}
+
+#darkchat-app .gn-inline-input-row input {
+    flex: 1;
+}
+
+#darkchat-app .gn-profile-danger-section {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+#darkchat-app .gn-global-danger-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+#darkchat-app .gn-muted-sm-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 30px;
+    padding: 0 8px;
+    border-radius: 3px;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    background: rgba(0, 0, 0, 0.45);
+    color: #d4d4d8;
+    font-size: calc(9.5px * var(--text-scale));
+    font-weight: 700;
+    cursor: pointer;
+}
+
+#darkchat-app .gn-muted-sm-btn:hover {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #09090b;
+}
+
+#darkchat-app .gn-muted-sm-btn .ui-icon {
+    width: 12px;
+    height: 12px;
+}
+
+#darkchat-app .gn-anon-note {
+    font-size: calc(10px * var(--text-scale));
+    color: rgba(255, 255, 255, 0.46);
+}
+
+#darkchat-app .gn-modal-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+    background: rgba(0, 0, 0, 0.78);
+    backdrop-filter: blur(6px);
+}
+
+#darkchat-app .gn-modal-card {
+    width: min(470px, 100%);
+    max-height: 100%;
+    overflow-y: auto;
+    border-radius: 5px;
+    background: #17171c;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    display: flex;
+    flex-direction: column;
+}
+
+#darkchat-app .gn-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+#darkchat-app .gn-modal-head h3 {
+    margin: 0;
+    font-size: calc(14px * var(--text-scale));
+    font-weight: 800;
+    color: #ffffff;
+}
+
+#darkchat-app .gn-modal-close {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 3px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.05);
+    color: #ffffff;
+    cursor: pointer;
+}
+
+#darkchat-app .gn-modal-body {
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+#darkchat-app .gn-modal-desc {
+    margin: 0;
+    font-size: calc(11px * var(--text-scale));
+    color: rgba(255, 255, 255, 0.62);
+    line-height: 1.35;
+}
+
+#darkchat-app .gn-modal-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 9px 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+#darkchat-app .gn-btn-cancel {
+    height: 29px;
+    padding: 0 11px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    background: rgba(255, 255, 255, 0.05);
+    color: #ffffff;
+    font-size: calc(10px * var(--text-scale));
+    font-weight: 700;
+    cursor: pointer;
+}
+

@@ -6,6 +6,42 @@
     <meta name="color-scheme" content="normal" />
     <title>DP-Phone</title>
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="apps/comms/comms.css" />
+    <link rel="stylesheet" href="apps/ajustes/ajustes.css" />
+    <link rel="stylesheet" href="apps/mascota/mascota.css" />
+    <link rel="stylesheet" href="apps/tienda/tienda.css" />
+    <link rel="stylesheet" href="apps/mensajes/mensajes.css" />
+    <link rel="stylesheet" href="apps/llamar/llamar.css" />
+    <link rel="stylesheet" href="apps/correo/correo.css" />
+    <link rel="stylesheet" href="apps/social/social.css" />
+    <link rel="stylesheet" href="apps/darkchat/darkchat.css" />
+    <link rel="stylesheet" href="apps/camara/camara.css" />
+    <link rel="stylesheet" href="apps/galeria/galeria.css" />
+    <link rel="stylesheet" href="apps/rockola/rockola.css" />
+    <link rel="stylesheet" href="apps/eventos/eventos.css" />
+    <link rel="stylesheet" href="apps/fusion/fusion.css" />
+    <link rel="stylesheet" href="apps/trivial/trivial.css" />
+    <link rel="stylesheet" href="apps/archivos/archivos.css" />
+    <link rel="stylesheet" href="apps/notas/notas.css" />
+    <link rel="stylesheet" href="apps/tiempo/tiempo.css" />
+    <link rel="stylesheet" href="apps/vibora/vibora.css" />
+    <link rel="stylesheet" href="apps/calculadora/calculadora.css" />
+    <link rel="stylesheet" href="apps/banco/banco.css" />
+    <link rel="stylesheet" href="apps/bawsaq/bawsaq.css" />
+    <link rel="stylesheet" href="apps/garaje/garaje.css" />
+    <link rel="stylesheet" href="apps/asistencia/asistencia.css" />
+    <link rel="stylesheet" href="apps/taxi/taxi.css" />
+    <link rel="stylesheet" href="apps/ayuntamiento/ayuntamiento.css" />
+    <link rel="stylesheet" href="apps/dynasty8/dynasty8.css" />
+    <link rel="stylesheet" href="apps/a-domicilio/a-domicilio.css" />
+    <link rel="stylesheet" href="apps/mi-salud/mi-salud.css" />
+    <link rel="stylesheet" href="apps/cupido/cupido.css" />
+    <link rel="stylesheet" href="apps/mdt/mdt.css" />
+    <link rel="stylesheet" href="apps/ems/ems.css" />
+    <link rel="stylesheet" href="apps/taller/taller.css" />
+    <link rel="stylesheet" href="apps/tribunal/tribunal.css" />
+    <link rel="stylesheet" href="apps/weazel-news/weazel-news.css" />
+    <link rel="stylesheet" href="apps/licencias/licencias.css" />
   </head>
   <body>
     <div id="phone" hidden>
@@ -3595,6 +3631,24 @@
         <!-- APP BAWSAQ (MAQUETA VISUAL · INVERTIR Y CRIPTOS) -->
         <section id="bawsaq-app" class="bawsaq-app" aria-label="Bawsaq" hidden></section>
 
+        <!-- APP ASISTENCIA (MAQUETA VISUAL · EMERGENCIAS Y SERVICIOS) -->
+        <section
+          id="asistencia-app"
+          class="asistencia-app"
+          aria-label="Asistencia"
+          hidden></section>
+
+        <!-- APP AYUNTAMIENTO (MAQUETA VISUAL · TRÁMITES, CITAS Y TRIBUNAL) -->
+        <section
+          id="ayuntamiento-app"
+          class="ayuntamiento-app"
+          aria-label="Ayuntamiento"
+          hidden></section>
+
+        <!-- APPS DE COMUNICACIÓN CON FOOTER COMPARTIDO (LLAMADAS / CONTACTOS · MENSAJES) -->
+        <section id="messages-app" class="comms-app comms-hub-app" hidden></section>
+        <section id="dialer-app" class="comms-app comms-hub-app" hidden></section>
+
         <!-- Mini Modal para el enlace -->
         <div
           id="notes-link-modal"
@@ -3705,47 +3759,43 @@
         aria-hidden="true"></div>
     </div>
 
-    <script src="js/iconify.js"></script>
-    <!-- Núcleo: debe cargarse antes que las apps -->
-    <script src="js/script.js"></script>
-    <!-- Código compartido de Mensajes / Llamar / Contactos -->
-    <script src="js/apps/comms.js"></script>
-    <!-- Apps: el orden de estas líneas es el orden del escritorio y de la tienda -->
-    <script src="js/apps/ajustes.js"></script>
-    <script src="js/apps/tienda.js"></script>
-    <script src="js/apps/mensajes.js"></script>
-    <script src="js/apps/llamar.js"></script>
-    <script src="js/apps/contactos.js"></script>
-    <script src="js/apps/correo.js"></script>
-    <script src="js/apps/social.js"></script>
-    <script src="js/apps/darkchat.js"></script>
-    <script src="js/apps/camara.js"></script>
-    <script src="js/apps/galeria.js"></script>
-    <script src="js/apps/rockola.js"></script>
-    <script src="js/apps/eventos.js"></script>
-    <script src="js/apps/vibora.js"></script>
-    <script src="js/apps/fusion.js"></script>
-    <script src="js/apps/trivial.js"></script>
-    <script src="js/apps/archivos.js"></script>
-    <script src="js/apps/notas.js"></script>
-    <script src="js/apps/tiempo.js"></script>
-    <script src="js/apps/calculadora.js"></script>
-    <script src="js/apps/banco.js"></script>
-    <script src="js/apps/bawsaq.js"></script>
-    <script src="js/apps/garaje.js"></script>
-    <script src="js/apps/asistencia.js"></script>
-    <script src="js/apps/taxi.js"></script>
-    <script src="js/apps/ayuntamiento.js"></script>
-    <script src="js/apps/dynasty8.js"></script>
-    <script src="js/apps/a-domicilio.js"></script>
-    <script src="js/apps/mi-salud.js"></script>
-    <script src="js/apps/cupido.js"></script>
-    <script src="js/apps/mdt.js"></script>
-    <script src="js/apps/ems.js"></script>
-    <script src="js/apps/taller.js"></script>
-    <script src="js/apps/tribunal.js"></script>
-    <script src="js/apps/bufete.js"></script>
-    <script src="js/apps/weazel-news.js"></script>
-    <script src="js/apps/licencias.js"></script>
+    <script src="iconify.js"></script>
+    <script src="script.js"></script>
+    <script src="apps/comms/comms.js"></script>
+    <script src="apps/ajustes/ajustes.js"></script>
+    <script src="apps/mascota/mascota.js"></script>
+    <script src="apps/tienda/tienda.js"></script>
+    <script src="apps/mensajes/mensajes.js"></script>
+    <script src="apps/llamar/llamar.js"></script>
+    <script src="apps/correo/correo.js"></script>
+    <script src="apps/social/social.js"></script>
+    <script src="apps/darkchat/darkchat.js"></script>
+    <script src="apps/camara/camara.js"></script>
+    <script src="apps/galeria/galeria.js"></script>
+    <script src="apps/rockola/rockola.js"></script>
+    <script src="apps/eventos/eventos.js"></script>
+    <script src="apps/vibora/vibora.js"></script>
+    <script src="apps/fusion/fusion.js"></script>
+    <script src="apps/trivial/trivial.js"></script>
+    <script src="apps/archivos/archivos.js"></script>
+    <script src="apps/notas/notas.js"></script>
+    <script src="apps/tiempo/tiempo.js"></script>
+    <script src="apps/calculadora/calculadora.js"></script>
+    <script src="apps/banco/banco.js"></script>
+    <script src="apps/bawsaq/bawsaq.js"></script>
+    <script src="apps/garaje/garaje.js"></script>
+    <script src="apps/asistencia/asistencia.js"></script>
+    <script src="apps/taxi/taxi.js"></script>
+    <script src="apps/ayuntamiento/ayuntamiento.js"></script>
+    <script src="apps/dynasty8/dynasty8.js"></script>
+    <script src="apps/a-domicilio/a-domicilio.js"></script>
+    <script src="apps/mi-salud/mi-salud.js"></script>
+    <script src="apps/cupido/cupido.js"></script>
+    <script src="apps/mdt/mdt.js"></script>
+    <script src="apps/ems/ems.js"></script>
+    <script src="apps/taller/taller.js"></script>
+    <script src="apps/tribunal/tribunal.js"></script>
+    <script src="apps/weazel-news/weazel-news.js"></script>
+    <script src="apps/licencias/licencias.js"></script>
   </body>
 </html>

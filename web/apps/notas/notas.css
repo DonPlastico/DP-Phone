@@ -1,0 +1,988 @@
+/* ================= APP NOTAS STICKY NOTES STUDIO (SINERGIA AJUSTES / TIENDA / GALERÍA) ================= */
+.notes-app {
+    position: absolute;
+    inset: var(--desktop-status-height) 0 0 0;
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    color: var(--palette-monochrome-text);
+    background:
+        radial-gradient(ellipse at 20% 0%, rgba(255, 255, 255, 0.065) 0%, transparent 50%),
+        radial-gradient(ellipse at 85% 20%, rgba(255, 255, 255, 0.035) 0%, transparent 45%),
+        linear-gradient(180deg, #141418 0%, #0b0b0e 100%) !important;
+}
+
+.notes-studio-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 20px;
+    background: rgba(24, 24, 29, 0.92);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    flex-shrink: 0;
+    flex-wrap: wrap;
+}
+
+.notes-studio-brand {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+}
+
+.notes-brand-badge {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 4px 12px rgba(0, 0, 0, 0.45);
+    color: #ffffff;
+}
+
+.notes-brand-badge svg {
+    width: 18px;
+    height: 18px;
+}
+
+.notes-brand-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.notes-eyebrow {
+    font-size: calc(8.5px * var(--text-scale));
+    font-weight: 800;
+    letter-spacing: 0.15em;
+    color: rgba(255, 255, 255, 0.46);
+    text-transform: uppercase;
+}
+
+.notes-title-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.notes-title-line h2 {
+    margin: 0;
+    font-size: calc(17px * var(--text-scale));
+    font-weight: 800;
+    letter-spacing: -0.015em;
+    color: #ffffff;
+}
+
+.notes-count-chip,
+.notes-mode-chip {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 8px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: rgba(255, 255, 255, 0.85);
+    font-size: calc(9.5px * var(--text-scale));
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+}
+
+.notes-studio-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.notes-search-box {
+    width: 165px !important;
+    height: 30px !important;
+    border-radius: 4px !important;
+    background: rgba(0, 0, 0, 0.4) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+
+.notes-search-box:focus-within {
+    width: 215px !important;
+    border-color: rgba(255, 255, 255, 0.38) !important;
+    background: rgba(255, 255, 255, 0.05) !important;
+}
+
+.notes-color-filter-strip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 6px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.4);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+}
+
+.notes-filter-swatch {
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border-radius: 3px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    color: #101012;
+    font-size: 7.5px;
+    font-weight: 900;
+    letter-spacing: 0.03em;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+}
+
+.notes-filter-swatch[data-note-color-filter="all"] {
+    background: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+    width: auto;
+    padding: 0 6px;
+}
+
+.notes-filter-swatch:hover {
+    transform: translateY(-1px);
+}
+
+.notes-filter-swatch.active {
+    border-color: #ffffff;
+    box-shadow: 0 0 0 1.5px #ffffff;
+}
+
+.notes-tool-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: rgba(255, 255, 255, 0.88);
+    font-size: calc(10px * var(--text-scale));
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.notes-tool-chip:hover {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.3);
+    color: #ffffff;
+}
+
+.notes-tool-chip .ui-icon {
+    width: 13px;
+    height: 13px;
+}
+
+.notes-new-sticky-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 4px;
+    background: linear-gradient(180deg, #ffffff 0%, #d4d4d8 100%);
+    border: 1px solid #ffffff;
+    color: #101012;
+    font-size: calc(10.5px * var(--text-scale));
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    transition: transform 0.12s ease, filter 0.14s ease;
+}
+
+.notes-new-sticky-btn:hover {
+    filter: brightness(1.04);
+    transform: translateY(-1px);
+}
+
+.notes-new-sticky-btn .ui-icon {
+    width: 14px;
+    height: 14px;
+    color: #101012;
+}
+
+.notes-canvas-viewport {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    background-color: #0d0d10;
+    background-image:
+        radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.09) 1px, transparent 0);
+    background-size: 22px 22px;
+}
+
+.notes-sticky-board {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-width: 100%;
+    min-height: 100%;
+}
+
+.sticky-note-card {
+    position: absolute;
+    width: 236px;
+    min-width: 185px;
+    min-height: 155px;
+    height: 192px;
+    border-radius: 5px;
+    border: 1px solid rgba(16, 16, 20, 0.24);
+    box-shadow:
+        0 10px 24px rgba(0, 0, 0, 0.62),
+        inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    color: #121216;
+    user-select: none;
+    transition: box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+.sticky-note-card:hover {
+    border-color: rgba(255, 255, 255, 0.75);
+    box-shadow:
+        0 14px 30px rgba(0, 0, 0, 0.78),
+        inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.sticky-note-card.is-dragging {
+    cursor: grabbing !important;
+    box-shadow:
+        0 20px 38px rgba(0, 0, 0, 0.88),
+        0 0 0 1.5px #ffffff;
+    transition: none;
+}
+
+.sticky-note-card.is-pinned {
+    box-shadow:
+        0 12px 26px rgba(0, 0, 0, 0.72),
+        0 0 0 1.5px rgba(255, 255, 255, 0.55);
+}
+
+.sticky-note-card.is-expanded {
+    width: min(460px, 86%) !important;
+    height: min(360px, 78%) !important;
+    z-index: 950 !important;
+}
+
+.sticky-note-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 6px 8px;
+    background: rgba(0, 0, 0, 0.08);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+    cursor: grab;
+    flex-shrink: 0;
+}
+
+.sticky-note-topbar:active {
+    cursor: grabbing;
+}
+
+.sticky-note-grip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+}
+
+.sticky-note-grip-dots {
+    font-size: 10px;
+    line-height: 1;
+    letter-spacing: -1px;
+    color: rgba(16, 16, 20, 0.45);
+    font-weight: 900;
+}
+
+.sticky-note-pin-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 5px;
+    border-radius: 2px;
+    background: rgba(16, 16, 20, 0.14);
+    color: #121216;
+    font-size: calc(8.5px * var(--text-scale));
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.sticky-note-pin-badge .ui-icon {
+    width: 10px;
+    height: 10px;
+}
+
+.sticky-note-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+.sticky-note-btn {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border-radius: 3px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: rgba(16, 16, 20, 0.72);
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.sticky-note-btn:hover {
+    background: rgba(16, 16, 20, 0.14);
+    color: #101012;
+}
+
+.sticky-note-btn.active {
+    background: #141418;
+    color: #ffffff;
+}
+
+.sticky-note-btn.danger:hover {
+    background: rgba(185, 28, 28, 0.85);
+    color: #ffffff;
+}
+
+.sticky-note-btn .ui-icon {
+    width: 12px;
+    height: 12px;
+}
+
+.sticky-note-color-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 4px 8px;
+    background: rgba(255, 255, 255, 0.24);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+    flex-shrink: 0;
+}
+
+.sticky-mini-swatches {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.sticky-mini-swatch {
+    width: 12px;
+    height: 12px;
+    padding: 0;
+    border-radius: 2px;
+    border: 1px solid rgba(0, 0, 0, 0.32);
+    cursor: pointer;
+}
+
+.sticky-mini-swatch.active {
+    border-color: #101012;
+    box-shadow: 0 0 0 1.5px #101012;
+}
+
+.sticky-note-body {
+    flex: 1;
+    min-height: 0;
+    padding: 8px 10px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overflow: hidden;
+    cursor: pointer;
+}
+
+.sticky-note-title {
+    margin: 0;
+    font-size: calc(13.5px * var(--text-scale));
+    font-weight: 800;
+    color: #111115;
+    line-height: 1.25;
+    word-break: break-word;
+}
+
+.sticky-note-excerpt {
+    margin: 0;
+    font-size: calc(11.5px * var(--text-scale));
+    color: rgba(18, 18, 22, 0.82);
+    line-height: 1.38;
+    word-break: break-word;
+    overflow-y: auto;
+    flex: 1;
+}
+
+.sticky-note-excerpt h2,
+.sticky-note-excerpt h3 {
+    margin: 2px 0;
+    font-size: 1.08em;
+    color: #111115;
+}
+
+.sticky-note-excerpt ul,
+.sticky-note-excerpt ol {
+    margin: 2px 0;
+    padding-left: 16px;
+}
+
+.sticky-note-excerpt blockquote {
+    margin: 3px 0;
+    padding-left: 7px;
+    border-left: 2px solid rgba(0, 0, 0, 0.35);
+    font-style: italic;
+}
+
+.sticky-note-excerpt a {
+    color: #1d4ed8;
+    text-decoration: underline;
+}
+
+.sticky-note-resize-handle {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 16px;
+    height: 16px;
+    cursor: nwse-resize;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(135deg, transparent 50%, rgba(16, 16, 20, 0.28) 50%);
+}
+
+.sticky-note-resize-handle::after {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-right: 1.5px solid rgba(16, 16, 20, 0.65);
+    border-bottom: 1.5px solid rgba(16, 16, 20, 0.65);
+    margin-top: 3px;
+    margin-left: 3px;
+}
+
+.notes-empty-board {
+    position: absolute;
+    inset: 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    text-align: center;
+    color: var(--muted);
+    border-radius: 5px;
+    border: 1px dashed rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.02);
+    padding: 24px;
+}
+
+.notes-empty-badge {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+}
+
+.notes-empty-badge .ui-icon {
+    width: 24px;
+    height: 24px;
+}
+
+.notes-empty-board strong {
+    font-size: calc(15px * var(--text-scale));
+    color: #ffffff;
+}
+
+.notes-empty-board p {
+    margin: 0;
+    max-width: 340px;
+    font-size: calc(12px * var(--text-scale));
+    color: rgba(255, 255, 255, 0.55);
+}
+
+.notes-modal-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px 22px;
+    background: rgba(0, 0, 0, 0.76);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+.notes-modal-card {
+    width: min(620px, 100%);
+    max-height: 100%;
+    display: flex;
+    flex-direction: column;
+    border-radius: 5px;
+    background: linear-gradient(180deg, #1c1c22 0%, #0f0f13 100%);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+    transition: width 0.16s ease, height 0.16s ease;
+}
+
+.notes-modal-card.is-expanded {
+    width: 100%;
+    height: 100%;
+}
+
+.notes-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px;
+    background: rgba(26, 26, 32, 0.95);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.11);
+    flex-shrink: 0;
+}
+
+.notes-modal-title-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.notes-modal-title-wrap h3 {
+    margin: 0;
+    font-size: calc(15px * var(--text-scale));
+    font-weight: 700;
+    color: #ffffff;
+}
+
+.notes-modal-header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.notes-modal-icon-btn {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 28px;
+    padding: 0;
+    border-radius: 3px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.04);
+    color: #f2f2f5;
+    cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.notes-modal-icon-btn:hover {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.25);
+}
+
+.notes-modal-icon-btn.active {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #101012;
+}
+
+.notes-modal-icon-btn.danger:hover {
+    background: rgba(255, 90, 82, 0.22);
+    border-color: rgba(255, 90, 82, 0.5);
+    color: #ff6b63;
+}
+
+.notes-modal-icon-btn .ui-icon {
+    width: 15px;
+    height: 15px;
+}
+
+.notes-modal-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 14px 16px;
+    background: #f2f2f5;
+    color: #111115;
+    overflow-y: auto;
+    transition: background-color 0.16s ease;
+}
+
+.notes-modal-title-input {
+    width: 100%;
+    border: none;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.14);
+    background: transparent;
+    color: #111115;
+    font-size: calc(19px * var(--text-scale));
+    font-weight: 800;
+    padding: 2px 0 8px;
+    margin-bottom: 10px;
+    outline: none;
+}
+
+.notes-modal-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px;
+    background: rgba(24, 24, 29, 0.95);
+    border-top: 1px solid rgba(255, 255, 255, 0.11);
+    flex-shrink: 0;
+    flex-wrap: wrap;
+}
+
+.notes-modal-footer .notes-color-palette {
+    padding: 0;
+    background: transparent;
+    border-top: none;
+    gap: 6px;
+}
+
+.notes-modal-footer .notes-color-palette button {
+    width: 24px;
+    height: 24px;
+    border-radius: 3px;
+}
+
+.notes-modal-save-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.notes-btn-cancel {
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.05);
+    color: #f2f2f5;
+    font-size: calc(11px * var(--text-scale));
+    font-weight: 700;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+
+.notes-btn-cancel:hover {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.notes-app .notes-save-btn {
+    height: 30px;
+    padding: 0 14px;
+    border-radius: 4px !important;
+    background: linear-gradient(180deg, #ffffff 0%, #d4d4d8 100%) !important;
+    border: 1px solid #ffffff !important;
+    color: #101012 !important;
+    font-size: calc(11px * var(--text-scale)) !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+}
+
+/* ================= FIX ICONOS, BARRA SUPERIOR Y BOTONES DE NOTAS v3 ================= */
+.notes-app .ui-icon,
+.notes-app .ui-icon svg,
+.notes-app .ui-icon .iconify-svg {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    line-height: 1 !important;
+    flex-shrink: 0 !important;
+}
+
+.notes-studio-header .ui-icon,
+.notes-studio-header .ui-icon svg {
+    width: 14px !important;
+    height: 14px !important;
+}
+
+.notes-brand-badge .ui-icon,
+.notes-brand-badge .ui-icon svg {
+    width: 18px !important;
+    height: 18px !important;
+}
+
+/* Botones de la tarjeta sticky (pin, expand, delete): siempre alineados y limpios */
+.sticky-note-btn {
+    width: 24px !important;
+    height: 24px !important;
+    border-radius: 3px !important;
+    border: 1px solid rgba(16, 16, 20, 0.16) !important;
+    background: rgba(255, 255, 255, 0.35) !important;
+    color: #111115 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 !important;
+}
+
+.sticky-note-btn:hover {
+    background: #141418 !important;
+    border-color: #141418 !important;
+    color: #ffffff !important;
+}
+
+.sticky-note-btn.active {
+    background: #141418 !important;
+    border-color: #141418 !important;
+    color: #ffffff !important;
+}
+
+.sticky-note-btn.danger:hover {
+    background: #991b1b !important;
+    border-color: #991b1b !important;
+    color: #ffffff !important;
+}
+
+.sticky-note-btn .ui-icon,
+.sticky-note-btn .ui-icon svg {
+    width: 13px !important;
+    height: 13px !important;
+    stroke: currentColor !important;
+    color: inherit !important;
+}
+
+.sticky-note-pin-badge .ui-icon,
+.sticky-note-pin-badge .ui-icon svg {
+    width: 11px !important;
+    height: 11px !important;
+    stroke: currentColor !important;
+}
+
+/* Barra superior del modal de edición */
+.notes-modal-header {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding: 10px 16px !important;
+    gap: 15px !important;
+}
+
+.notes-modal-header-actions {
+    display: inline-flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 6px !important;
+    flex-shrink: 0 !important;
+}
+
+.notes-modal-icon-btn {
+    width: 30px !important;
+    height: 28px !important;
+    border-radius: 3px !important;
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+    background: rgba(255, 255, 255, 0.06) !important;
+    color: #f2f2f5 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 !important;
+}
+
+.notes-modal-icon-btn:hover {
+    background: rgba(255, 255, 255, 0.16) !important;
+    border-color: rgba(255, 255, 255, 0.35) !important;
+}
+
+.notes-modal-icon-btn.active {
+    background: #ffffff !important;
+    border-color: #ffffff !important;
+    color: #101012 !important;
+}
+
+.notes-modal-icon-btn.danger:hover {
+    background: rgba(220, 38, 38, 0.28) !important;
+    border-color: #ef4444 !important;
+    color: #fca5a5 !important;
+}
+
+.notes-modal-icon-btn .ui-icon,
+.notes-modal-icon-btn .ui-icon svg {
+    width: 14px !important;
+    height: 14px !important;
+    stroke: currentColor !important;
+    color: inherit !important;
+}
+
+/* Toolbar de formato en una sola fila ordenada */
+.notes-editor-toolbar {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 4px !important;
+    padding: 7px 14px !important;
+    background: #17171c !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+    overflow-x: auto !important;
+    flex-shrink: 0 !important;
+}
+
+.notes-editor-toolbar button {
+    width: 28px !important;
+    min-width: 28px !important;
+    height: 26px !important;
+    border-radius: 3px !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    background: rgba(255, 255, 255, 0.05) !important;
+    color: #f2f2f5 !important;
+    font-size: calc(11.5px * var(--text-scale)) !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 !important;
+    flex-shrink: 0 !important;
+}
+
+.notes-editor-toolbar button:hover {
+    background: rgba(255, 255, 255, 0.16) !important;
+    border-color: rgba(255, 255, 255, 0.3) !important;
+    color: #ffffff !important;
+}
+
+.notes-editor-toolbar button.active {
+    background: #ffffff !important;
+    border-color: #ffffff !important;
+    color: #101012 !important;
+}
+
+.notes-editor-toolbar button .ui-icon,
+.notes-editor-toolbar button .ui-icon svg {
+    width: 13px !important;
+    height: 13px !important;
+    stroke: currentColor !important;
+    color: inherit !important;
+}
+
+.notes-toolbar-sep {
+    width: 1px;
+    height: 16px;
+    margin: 0 3px;
+    background: rgba(255, 255, 255, 0.14);
+    flex-shrink: 0;
+}
+
+/* ================= REDISEÑO LIMPIO DE NOTAS Y EDITOR SIN CAJAS/RECTÁNGULOS v4 ================= */
+.notes-modal-body {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    padding: 16px 20px 18px !important;
+    cursor: text !important;
+    position: relative !important;
+}
+
+.notes-modal-title-input {
+    width: 100% !important;
+    border: none !important;
+    outline: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    color: #111115 !important;
+    font-size: calc(20px * var(--text-scale)) !important;
+    font-weight: 800 !important;
+    padding: 0 0 10px !important;
+    margin: 0 0 10px 0 !important;
+    border-bottom: 1px solid rgba(17, 17, 21, 0.14) !important;
+    flex-shrink: 0 !important;
+}
+
+.notes-modal-title-input:focus {
+    border-bottom-color: rgba(17, 17, 21, 0.42) !important;
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.notes-rich-editor,
+#note-input-content,
+#note-input-content:focus,
+#note-input-content:focus-visible,
+[contenteditable="true"].notes-rich-editor {
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 180px !important;
+    border: none !important;
+    outline: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    color: #141418 !important;
+    font-size: calc(13.5px * var(--text-scale)) !important;
+    line-height: 1.55 !important;
+    padding: 2px 0 8px !important;
+    margin: 0 !important;
+    overflow-y: auto !important;
+    white-space: pre-wrap !important;
+    word-break: break-word !important;
+    -webkit-user-select: text !important;
+    user-select: text !important;
+    cursor: text !important;
+}
+
+/* Tarjetas sticky en el lienzo: estilo nota adhesiva más cuidado */
+.sticky-note-card {
+    border-radius: 6px !important;
+    border: 1px solid rgba(17, 17, 21, 0.18) !important;
+    box-shadow:
+        0 10px 24px rgba(0, 0, 0, 0.58),
+        inset 0 1px 0 rgba(255, 255, 255, 0.65) !important;
+}
+
+.sticky-note-topbar {
+    padding: 6px 8px !important;
+    background: rgba(17, 17, 21, 0.06) !important;
+    border-bottom: 1px solid rgba(17, 17, 21, 0.09) !important;
+}
+
+.sticky-note-color-bar {
+    padding: 5px 8px !important;
+    background: rgba(255, 255, 255, 0.28) !important;
+    border-bottom: 1px solid rgba(17, 17, 21, 0.07) !important;
+}
+
+.sticky-note-body {
+    padding: 9px 11px 14px !important;
+    gap: 5px !important;
+    cursor: text !important;
+}
+
+.sticky-note-title {
+    padding-bottom: 4px !important;
+    border-bottom: 1px solid rgba(17, 17, 21, 0.1) !important;
+    margin-bottom: 2px !important;
+}
+

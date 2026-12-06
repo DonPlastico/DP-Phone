@@ -1,0 +1,1076 @@
+/* Ajuste para que el icono de la serpiente se vea como los demás */
+.app-icon img.external-icon {
+    filter: brightness(0) invert(1) drop-shadow(0px 0px 0.5px white) drop-shadow(0px 0px 0.5px white);
+    opacity: 0.85;
+    pointer-events: none;
+}
+
+/* ==========================================
+   APP VÍBORA (SNAKE) - ESTILO MONOCROMÁTICO
+   ========================================== */
+.snake-app {
+    position: absolute;
+    inset: var(--desktop-status-height) 0 0 0;
+    z-index: 4;
+    /* Fondo oscuro neutro (casi negro con un toque de gris) */
+    background: linear-gradient(135deg, #111111 0%, #0a0a0a 100%);
+    display: flex;
+    flex-direction: column;
+    color: #fff;
+    overflow: hidden;
+}
+
+.snake-logo-screen {
+    position: relative;
+    display: flex;
+    flex-direction: row;
+    height: 100%;
+    width: 100%;
+    background-color: #101010;
+    background-image: linear-gradient(rgba(255, 255, 255, 0.01) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.01) 1px, transparent 1px);
+    background-size: 30px 30px;
+    background-position: center center;
+    animation: grid-pan 20s linear infinite;
+    overflow: hidden;
+}
+
+#phone.snake-open #desktop-statusbar,
+#phone:has(#snake-app:not([hidden])) #desktop-statusbar {
+    background: #101010 !important;
+    opacity: 1 !important;
+}
+
+/* Animaciones del mapa */
+@keyframes grid-pan {
+    0% {
+        background-position: 0 0;
+    }
+
+    100% {
+        background-position: 30px 30px;
+    }
+}
+
+.snake-logo-screen::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.05) 0%, transparent 60%);
+    animation: pulse-glow 4s ease-in-out infinite;
+    pointer-events: none;
+}
+
+@keyframes pulse-glow {
+
+    0%,
+    100% {
+        opacity: 0.3;
+        transform: scale(1);
+    }
+
+    50% {
+        opacity: 0.8;
+        transform: scale(1.1);
+    }
+}
+
+.snake-logo-icon {
+    width: 80px;
+    height: 80px;
+    color: #fff;
+    /* Icono en blanco */
+    margin-bottom: 20px;
+    animation: float 3s ease-in-out infinite;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.snake-logo-icon img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    /* Filtro para dejar la imagen en blanco/gris */
+    filter: grayscale(1) brightness(2);
+}
+
+@keyframes float {
+
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+
+    50% {
+        transform: translateY(-10px);
+    }
+}
+
+/* COLUMNA IZQUIERDA (Ocupa todo el espacio disponible) */
+.snake-home-left {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    text-align: center;
+    z-index: 1;
+    /* Transición suave al abrir/cerrar el panel */
+    transition: padding-right 0.3s ease;
+}
+
+.snake-main-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    max-width: 220px;
+    margin-top: 20px;
+}
+
+
+.snake-title {
+    font-size: calc(32px * var(--text-scale));
+    font-weight: 800;
+    margin: 0 0 10px 0;
+    letter-spacing: 2px;
+    color: #fff;
+    text-shadow: 0 2px 10px rgba(255, 255, 255, 0.1);
+    /* Sombra blanca sutil */
+}
+
+.snake-desc {
+    font-size: calc(14px * var(--text-scale));
+    color: #a0a0a0;
+    max-width: 80%;
+    margin: 0 0 40px 0;
+    line-height: 1.4;
+}
+
+/* Botón principal (Jugar) - Blanquecino/Gris muy claro */
+.snake-btn-play {
+    background: #e6e6e6;
+    color: #101010;
+    border: none;
+    border-radius: 999px;
+    padding: 14px 40px;
+    font-size: calc(15px * var(--text-scale));
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.snake-btn-play:hover {
+    background: #ffffff;
+    transform: scale(1.02);
+}
+
+.snake-btn-play:active {
+    transform: scale(0.98);
+}
+
+/* Botón secundario (Opciones) - Transparente con borde */
+.snake-btn-options {
+    background: transparent;
+    color: #e0e0e0;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 999px;
+    padding: 12px 40px;
+    font-size: calc(14px * var(--text-scale));
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.snake-btn-options:hover {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.4);
+    color: #ffffff;
+}
+
+.snake-game-screen {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 10px;
+}
+
+.snake-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 10px;
+    padding: 0 5px;
+}
+
+.snake-header strong {
+    color: #fff;
+    /* Texto de puntuación en blanco */
+    font-size: calc(16px * var(--text-scale));
+}
+
+.snake-btn-exit {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #e0e0e0;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: calc(12px * var(--text-scale));
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.snake-btn-exit:hover {
+    background: rgba(255, 255, 255, 0.15);
+    border-color: rgba(255, 255, 255, 0.3);
+    color: #ffffff;
+}
+
+.snake-btn-exit .ui-icon {
+    width: 14px;
+    height: 14px;
+}
+
+.snake-canvas-wrapper {
+    position: relative;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.5);
+    /* Fondo más oscuro */
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 10px;
+}
+
+#snake-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.snake-gameover {
+    position: absolute;
+    inset: 0;
+    background: rgba(10, 10, 10, 0.9);
+    backdrop-filter: blur(4px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+    padding: 20px;
+    text-align: center;
+}
+
+.snake-gameover h2 {
+    color: #ff5a52;
+    font-size: calc(24px * var(--text-scale));
+    letter-spacing: 2px;
+    margin-bottom: 10px;
+}
+
+.snake-gameover p {
+    font-size: calc(16px * var(--text-scale));
+    color: #fff;
+    margin-bottom: 30px;
+}
+
+.snake-gameover span {
+    color: #fff;
+    font-weight: 700;
+    font-size: calc(20px * var(--text-scale));
+}
+
+/* PANEL DERECHO (Ranking) - OCULTO POR DEFECTO */
+.snake-home-right {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 35%;
+    min-width: 300px;
+    height: 100%;
+    background: rgba(10, 10, 10, 0.95);
+    backdrop-filter: blur(15px);
+    border-left: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    flex-direction: column;
+    padding: 20px;
+    z-index: 5;
+
+    /* Estado por defecto: Oculto a la derecha */
+    transform: translateX(100%);
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.snake-home-right.active {
+    transform: translateX(0);
+}
+
+.snake-ranking-sidebar {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.snake-ranking-sidebar-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 20px;
+    padding-bottom: 15px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    color: #fff;
+}
+
+.snake-ranking-sidebar-header h2 {
+    margin: 0;
+    font-size: calc(18px * var(--text-scale));
+    font-weight: 700;
+}
+
+/* ==========================================
+   REDISEÑO DE OPCIONES DE VÍBORA (v2)
+   ========================================== */
+.snake-options-screen {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 20px;
+    background: #101010;
+    /* Fondo negro de la app */
+}
+
+.snake-options-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 20px;
+    flex-shrink: 0;
+}
+
+.snake-btn-back {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #fff;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: calc(13px * var(--text-scale));
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.snake-btn-back:hover {
+    background: rgba(255, 255, 255, 0.15);
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+.snake-options-header h2 {
+    font-size: calc(20px * var(--text-scale));
+    margin: 0;
+    color: #fff;
+    font-weight: 700;
+}
+
+.snake-options-scroll {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-right: 5px;
+    padding-bottom: 20px;
+}
+
+.snake-options-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 30px;
+    align-items: start;
+    margin-bottom: 30px;
+}
+
+.snake-options-col {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.snake-option-group {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.snake-option-group label {
+    font-size: calc(14px * var(--text-scale));
+    color: #e0e0e0;
+    font-weight: 600;
+}
+
+.snake-option-header {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    width: 100%;
+    margin-bottom: 10px;
+}
+
+.snake-option-header label {
+    margin: 0;
+}
+
+/* BOTONES DE RADIO (Fácil, Normal, Difícil...) */
+.snake-radio-group {
+    display: flex;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.03);
+    padding: 4px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.snake-radio-btn {
+    flex: 1;
+    padding: 10px;
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    color: #a0a0a0;
+    font-size: calc(13px * var(--text-scale));
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.snake-radio-btn:hover {
+    color: #fff;
+}
+
+.snake-radio-btn.active {
+    background: #d0d0d0;
+    /* Gris claro (blanco roto) en vez de verde */
+    color: #101010;
+    font-weight: 700;
+}
+
+/* Fila para los selectores de color */
+.snake-colors-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    width: 100%;
+    margin-top: 10px;
+}
+
+.snake-colors-row .snake-option-group {
+    flex: 1;
+}
+
+.snake-color-group {
+    display: flex;
+    gap: 10px;
+}
+
+.snake-color-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: transform 0.2s;
+}
+
+.snake-color-btn:hover {
+    transform: scale(1.1);
+}
+
+.snake-color-btn.active {
+    border-color: #fff;
+    box-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+}
+
+/* Separador visual entre Bola y serpiente */
+.snake-color-separator {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    color: rgba(255, 255, 255, 0.2);
+    font-weight: 300;
+    padding: 0 10px;
+    margin-top: 15px;
+}
+
+/* Desbloqueables */
+.snake-unlock-section {
+    width: 100%;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    padding-top: 20px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    margin-top: 20px;
+}
+
+.snake-unlock-header {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.snake-unlock-header label {
+    font-size: calc(14px * var(--text-scale));
+    color: #e0e0e0;
+    font-weight: 600;
+    margin: 0;
+}
+
+/* ==========================================
+   TOOLTIP DE VÍBORA — DEFINICIÓN ÚNICA
+   ========================================== */
+
+.snake-tooltip-trigger {
+    position: relative;
+    cursor: pointer;
+    color: #a0a0a0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.2s ease;
+}
+
+.snake-tooltip-trigger:hover {
+    color: #fff;
+}
+
+.snake-tooltip {
+    display: none;
+    position: absolute;
+    left: 0;
+    top: 100%;
+    margin-top: 8px;
+    transform: none;
+    width: 280px;
+    background: rgba(20, 20, 22, 0.98);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    /* Borde gris neutro */
+    padding: 16px;
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+    z-index: 100;
+    text-align: left;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    pointer-events: none;
+}
+
+.snake-tooltip-trigger:hover .snake-tooltip {
+    display: block;
+    opacity: 1;
+}
+
+.snake-unlock-header .snake-tooltip {
+    width: 320px;
+}
+
+.snake-options-col:nth-child(2) .snake-tooltip {
+    left: auto;
+    right: 0;
+}
+
+/* Textos internos del tooltip */
+.snake-tooltip strong {
+    color: #fff;
+    /* Quitamos el verde, lo dejamos blanco brillante */
+}
+
+.snake-tooltip-title {
+    color: #fff;
+    /* Título en blanco */
+    font-size: calc(14px * var(--text-scale));
+    font-weight: 700;
+    margin: 0 0 8px 0;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.snake-tooltip-text {
+    color: #e0e0e0;
+    font-size: calc(12px * var(--text-scale));
+    line-height: 1.4;
+}
+
+.snake-tooltip-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px !important;
+    margin-bottom: 12px;
+}
+
+/* CONTENEDOR DE LAS MEDALLAS (Cuadros TOP 1/2) */
+.snake-tooltip-badge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    background: transparent !important;
+    border: none;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    margin-top: -2px;
+}
+
+.snake-tooltip-badge .ui-icon {
+    width: 100% !important;
+    height: 100% !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 !important;
+}
+
+.snake-tooltip-badge .ui-icon svg,
+.snake-tooltip-badge svg {
+    width: 40px !important;
+    height: 40px !important;
+    stroke-width: 1.5;
+    display: block;
+    background: transparent !important;
+    transform: scale(1.4);
+    transform-origin: center;
+    color: #fff;
+    /* Color blanco para las medallas */
+}
+
+/* TEXTOS DEL TOOLTIP */
+.snake-tooltip-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: calc(12px * var(--text-scale));
+    line-height: 1.3;
+    padding-bottom: 0;
+    color: #a0a0a0;
+    /* Color gris para el texto de la lista */
+}
+
+.snake-tooltip-item span strong {
+    color: #fff;
+    /* "3 recompensas" en blanco */
+}
+
+.snake-tooltip-footer {
+    font-size: calc(10px * var(--text-scale));
+    color: #666;
+    /* Gris oscuro para el pie */
+    border-top: 1px dashed rgba(255, 255, 255, 0.1);
+    padding-top: 8px;
+    margin-top: 4px;
+    text-align: center;
+    font-style: italic;
+}
+
+/* Ajuste para las medallas del Ranking Global */
+.snake-rank-medal {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    margin-right: 8px;
+    color: #fff;
+    /* Medallas del ranking en blanco */
+}
+
+.snake-rank-medal .ui-icon {
+    width: 32px !important;
+    height: 32px !important;
+    stroke-width: 1.5;
+}
+
+.snake-unlock-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    flex: 1;
+    overflow-y: auto;
+    padding-right: 8px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+.snake-unlock-grid::-webkit-scrollbar {
+    width: 6px;
+}
+
+.snake-unlock-grid::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.snake-unlock-grid::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 4px;
+}
+
+.snake-unlock-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 16px 8px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px dashed rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    color: #a0a0a0;
+    font-size: calc(11px * var(--text-scale));
+    text-align: center;
+}
+
+.snake-unlock-item.locked {
+    opacity: 0.6;
+}
+
+.snake-unlock-item .ui-icon {
+    width: 20px;
+    height: 20px;
+}
+
+/* ==========================================
+   RANKING Y MODALES DE VÍBORA
+   ========================================== */
+
+/* Pantalla de Ranking */
+.snake-ranking-screen {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 20px;
+    background: #101010;
+    /* Fondo negro */
+}
+
+.snake-ranking-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.snake-ranking-header h2 {
+    font-size: calc(20px * var(--text-scale));
+    margin: 0;
+    color: #fff;
+    font-weight: 700;
+}
+
+.snake-ranking-content {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-right: 5px;
+}
+
+.snake-ranking-content::-webkit-scrollbar {
+    width: 4px;
+}
+
+.snake-ranking-content::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 4px;
+}
+
+.snake-rank-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    padding: 12px 16px;
+    transition: background 0.2s;
+}
+
+.snake-rank-item:hover {
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.snake-rank-item.is-top-1 {
+    border-color: rgba(255, 215, 0, 0.5);
+    background: rgba(255, 215, 0, 0.05);
+}
+
+.snake-rank-item.is-top-2 {
+    border-color: rgba(192, 192, 192, 0.5);
+    background: rgba(192, 192, 192, 0.05);
+}
+
+.snake-rank-item.is-top-3 {
+    border-color: rgba(205, 127, 50, 0.5);
+    background: rgba(205, 127, 50, 0.05);
+}
+
+.snake-rank-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+/* Los textos de posiciones (en caso de no haber medalla) */
+.snake-rank-position {
+    width: 24px;
+    font-size: calc(14px * var(--text-scale));
+    font-weight: 700;
+    color: #666666;
+    /* Gris oscuro */
+    text-align: center;
+}
+
+.snake-rank-name {
+    font-size: calc(14px * var(--text-scale));
+    font-weight: 600;
+    color: #fff;
+}
+
+.snake-rank-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+}
+
+/* El puntaje en blanco puro */
+.snake-rank-score {
+    font-size: calc(16px * var(--text-scale));
+    font-weight: 700;
+    color: #ffffff;
+}
+
+/* Ajuste de colores para las medallas SVG del ranking */
+.snake-rank-item.is-top-1 .snake-rank-medal .ui-icon {
+    color: #ffffff;
+    /* TOP 1: Blanco puro */
+}
+
+.snake-rank-item.is-top-2 .snake-rank-medal .ui-icon {
+    color: #d0d0d0;
+    /* TOP 2: Blanco roto / Gris claro */
+}
+
+.snake-rank-item.is-top-3 .snake-rank-medal .ui-icon {
+    color: #a0a0a0;
+    /* TOP 3: Gris medio */
+}
+
+/* Opcional: Si quieres que los bordes de los items también cambien sutilmente */
+.snake-rank-item.is-top-1 {
+    border-color: rgba(255, 255, 255, 0.3);
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.snake-rank-item.is-top-2 {
+    border-color: rgba(208, 208, 208, 0.2);
+    background: rgba(208, 208, 208, 0.03);
+}
+
+.snake-rank-item.is-top-3 {
+    border-color: rgba(160, 160, 160, 0.15);
+    background: rgba(160, 160, 160, 0.02);
+}
+
+.snake-rank-time {
+    font-size: calc(10px * var(--text-scale));
+    color: var(--muted);
+}
+
+/* Modal de Registro */
+.snake-modal-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 50;
+    background: rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(5px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.snake-modal {
+    background: #1a1a1a;
+    /* Fondo del modal gris oscuro */
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 16px;
+    padding: 24px;
+    width: 100%;
+    max-width: 320px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.snake-modal-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: #fff;
+    /* Icono del modal en blanco */
+}
+
+.snake-modal-header h3 {
+    margin: 0;
+    font-size: calc(18px * var(--text-scale));
+    color: #fff;
+}
+
+.snake-modal-desc {
+    font-size: calc(12px * var(--text-scale));
+    color: var(--muted);
+    line-height: 1.4;
+    margin: 0;
+}
+
+.snake-modal input {
+    width: 100%;
+    padding: 12px 16px;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 8px;
+    color: #fff;
+    font-size: calc(14px * var(--text-scale));
+    outline: none;
+}
+
+.snake-modal input:focus {
+    border-color: #fff;
+    /* Borde blanco al enfocar */
+}
+
+.snake-modal-error {
+    color: #ff5a52;
+    font-size: calc(11px * var(--text-scale));
+    margin-top: -8px;
+}
+
+.snake-modal-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 8px;
+}
+
+.snake-btn-cancel,
+.snake-btn-confirm {
+    flex: 1;
+    padding: 10px;
+    border: none;
+    border-radius: 8px;
+    font-size: calc(13px * var(--text-scale));
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.snake-btn-cancel {
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+}
+
+.snake-btn-cancel:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+.snake-btn-confirm {
+    background: #e6e6e6;
+    /* Botón confirmar gris claro */
+    color: #101010;
+}
+
+.snake-btn-confirm:hover {
+    background: #ffffff;
+}
+
+/* ==========================================
+   BOTÓN ÚNICO DE ABRIR / CERRAR RANKING
+   ========================================== */
+.snake-toggle-panel-btn {
+    position: absolute;
+    /* Se pega a la izquierda del panel, saliéndose hacia afuera */
+    left: 0;
+    top: 50%;
+    transform: translate(-100%, -50%);
+    width: 32px;
+    height: 64px;
+    background: rgba(20, 20, 20, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-right: none;
+    border-radius: 8px 0 0 8px;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 10;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    backdrop-filter: blur(5px);
+}
+
+.snake-toggle-panel-btn:hover {
+    background: rgba(40, 40, 40, 0.95);
+    border-color: rgba(255, 255, 255, 0.4);
+}
+
+/* Transición suave para el icono dentro del botón cuando se abre el panel */
+.snake-toggle-panel-btn .ui-icon {
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Cuando el panel padre (.snake-home-right) está activo, rotamos el icono 180 grados */
+.snake-home-right.active .snake-toggle-panel-btn .ui-icon {
+    transform: rotate(180deg);
+}
+
+.snake-btn-ranking {
+    background: rgba(255, 255, 255, 0.05);
+    color: #e0e0e0;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 999px;
+    padding: 10px 24px;
+    font-size: calc(13px * var(--text-scale));
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.snake-btn-ranking:hover {
+    background: rgba(255, 255, 255, 0.15);
+    border-color: rgba(255, 255, 255, 0.4);
+    color: #ffffff;
+}
+
+.snake-btn-ranking .ui-icon {
+    width: 16px;
+    height: 16px;
+}
+

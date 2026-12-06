@@ -1,0 +1,1023 @@
+/* ======================================================================
+   APPS DE COMUNICACIÓN: MENSAJES · TELÉFONO / CONTACTOS
+   ====================================================================== */
+.comms-app {
+    position: absolute;
+    inset: var(--desktop-status-height) 0 0 0;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    background: var(--palette-monochrome-bg);
+    color: var(--palette-monochrome-text);
+    overflow: hidden;
+}
+
+.comms-app button {
+    font-family: inherit;
+}
+
+.comms-loading,
+.comms-list-empty {
+    padding: 24px;
+    text-align: center;
+    color: var(--muted);
+    font-size: calc(13px * var(--text-scale));
+}
+
+/* --- Dos columnas (tablet) / una columna (móvil) --- */
+.comms-split {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+}
+
+.comms-list-pane {
+    display: flex;
+    flex-direction: column;
+    width: 320px;
+    flex-shrink: 0;
+    min-height: 0;
+    border-right: 1px solid var(--border);
+    background: var(--palette-monochrome-surface);
+}
+
+.comms-detail-pane {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+}
+
+.comms-back {
+    display: none;
+}
+
+.comms-app.is-narrow .comms-list-pane {
+    width: 100%;
+    border-right: none;
+}
+
+.comms-app.is-narrow .comms-detail-pane {
+    display: none;
+}
+
+.comms-app.is-narrow .show-detail .comms-list-pane {
+    display: none;
+}
+
+.comms-app.is-narrow .show-detail .comms-detail-pane {
+    display: flex;
+}
+
+.comms-app.is-narrow .comms-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    align-self: flex-start;
+    margin: 12px 12px 0;
+    padding: 6px 10px 6px 4px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--palette-monochrome-text);
+    font-size: calc(13px * var(--text-scale));
+    cursor: pointer;
+}
+
+.comms-back .ui-icon,
+.comms-back svg {
+    width: 18px;
+    height: 18px;
+}
+
+/* --- Cabecera y búsqueda --- */
+.comms-header {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 18px 18px 12px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+}
+
+.comms-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.comms-title-row h2 {
+    margin: 0;
+    font-size: calc(22px * var(--text-scale));
+    font-weight: 700;
+}
+
+.comms-mynumber {
+    margin: 0;
+    color: var(--muted);
+    font-size: calc(12px * var(--text-scale));
+}
+
+.comms-mynumber strong {
+    color: var(--palette-monochrome-text);
+    font-variant-numeric: tabular-nums;
+}
+
+.comms-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 12px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--palette-monochrome-raised);
+    color: var(--muted);
+}
+
+.comms-search svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+}
+
+.comms-search input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--palette-monochrome-text);
+    font: inherit;
+    font-size: calc(13px * var(--text-scale));
+}
+
+.comms-icon-btn {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    border: none;
+    border-radius: 50%;
+    background: var(--palette-monochrome-raised);
+    color: var(--palette-monochrome-text);
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.comms-icon-btn:hover {
+    background: rgba(255, 255, 255, 0.18);
+}
+
+.comms-icon-btn svg {
+    width: 18px;
+    height: 18px;
+}
+
+/* --- Listas --- */
+.comms-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 6px;
+}
+
+.comms-letter {
+    padding: 10px 10px 4px;
+    color: var(--muted);
+    font-size: calc(11px * var(--text-scale));
+    font-weight: 700;
+    letter-spacing: 0.06em;
+}
+
+.comms-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 9px 10px;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.comms-row:hover {
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.comms-row.selected {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.comms-row-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+}
+
+.comms-row-text strong,
+.comms-row-text small {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.comms-row-text strong {
+    font-size: calc(14px * var(--text-scale));
+    font-weight: 600;
+}
+
+.comms-row-text small,
+.comms-row-meta small {
+    color: var(--muted);
+    font-size: calc(12px * var(--text-scale));
+}
+
+.comms-row.unread .comms-row-text strong,
+.comms-row.unread .comms-row-text small {
+    color: var(--palette-monochrome-text);
+    font-weight: 700;
+}
+
+.comms-row.missed .comms-row-text strong,
+.comms-row.missed .call-dir {
+    color: #ff6b6b;
+}
+
+.comms-row-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.comms-row-call {
+    color: #5fe08a;
+}
+
+.comms-row-call svg {
+    width: 18px;
+    height: 18px;
+}
+
+.comms-badge {
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: #3b82f6;
+    color: #fff;
+    font-size: calc(11px * var(--text-scale));
+    font-weight: 700;
+    line-height: 20px;
+    text-align: center;
+}
+
+/* --- Avatares con iniciales --- */
+.comms-avatar {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: hsl(var(--hue, 210) 30% 32%);
+    color: #fff;
+    font-size: calc(14px * var(--text-scale));
+    font-weight: 700;
+}
+
+.comms-avatar.xl {
+    width: 84px;
+    height: 84px;
+    font-size: calc(30px * var(--text-scale));
+}
+
+.comms-avatar.xxl {
+    width: 110px;
+    height: 110px;
+    font-size: calc(40px * var(--text-scale));
+}
+
+/* --- Estados vacíos / sin SIM --- */
+.comms-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    flex: 1;
+    padding: 30px;
+    color: var(--muted);
+    text-align: center;
+}
+
+.comms-empty svg {
+    width: 44px;
+    height: 44px;
+    opacity: 0.5;
+}
+
+.comms-empty h3 {
+    margin: 0;
+    color: var(--palette-monochrome-text);
+    font-size: calc(18px * var(--text-scale));
+}
+
+.comms-empty p {
+    margin: 0;
+    max-width: 320px;
+    font-size: calc(13px * var(--text-scale));
+}
+
+.comms-nosim {
+    height: 100%;
+}
+
+/* --- Botones --- */
+.comms-btn {
+    padding: 9px 18px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--palette-monochrome-raised);
+    color: var(--palette-monochrome-text);
+    font-size: calc(13px * var(--text-scale));
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.comms-btn.primary {
+    border-color: transparent;
+    background: #f2f2f2;
+    color: #111;
+}
+
+.comms-btn.small {
+    padding: 5px 12px;
+    font-size: calc(12px * var(--text-scale));
+}
+
+/* --- Ficha de contacto y formulario --- */
+.comms-contact-card,
+.comms-form {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin: auto;
+    padding: 24px;
+    width: min(420px, 100%);
+}
+
+.comms-contact-card h3,
+.comms-form h3 {
+    margin: 6px 0 0;
+    font-size: calc(20px * var(--text-scale));
+}
+
+.comms-contact-card p {
+    margin: 0;
+    color: var(--muted);
+    font-size: calc(14px * var(--text-scale));
+    font-variant-numeric: tabular-nums;
+}
+
+.comms-actions {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    width: 100%;
+    margin-top: 18px;
+}
+
+.comms-action {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 12px 6px;
+    border: none;
+    border-radius: 12px;
+    background: var(--palette-monochrome-surface);
+    color: var(--palette-monochrome-text);
+    font-size: calc(12px * var(--text-scale));
+    cursor: pointer;
+}
+
+.comms-action:hover {
+    background: var(--palette-monochrome-raised);
+}
+
+.comms-action svg {
+    width: 20px;
+    height: 20px;
+}
+
+.comms-action.danger {
+    color: #ff6b6b;
+}
+
+.comms-action.danger.armed {
+    background: #c0392b;
+    color: #fff;
+}
+
+.comms-form label {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    width: 100%;
+    color: var(--muted);
+    font-size: calc(12px * var(--text-scale));
+}
+
+.comms-form input {
+    height: 40px;
+    padding: 0 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    outline: none;
+    background: var(--palette-monochrome-surface);
+    color: var(--palette-monochrome-text);
+    font: inherit;
+    font-size: calc(14px * var(--text-scale));
+    user-select: text;
+}
+
+.comms-form input:focus {
+    border-color: rgba(255, 255, 255, 0.45);
+}
+
+.comms-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    width: 100%;
+    margin-top: 10px;
+}
+
+/* --- Chat --- */
+.chat-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--palette-monochrome-surface);
+    flex-shrink: 0;
+}
+
+.comms-app.is-narrow .chat-header .comms-back {
+    margin: 0;
+    padding: 4px;
+}
+
+.chat-title {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+}
+
+.chat-title strong {
+    font-size: calc(15px * var(--text-scale));
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.chat-title small {
+    color: var(--muted);
+    font-size: calc(12px * var(--text-scale));
+}
+
+.chat-to {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    color: var(--muted);
+    font-size: calc(13px * var(--text-scale));
+}
+
+.chat-to input {
+    flex: 1;
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    outline: none;
+    background: var(--palette-monochrome-bg);
+    color: var(--palette-monochrome-text);
+    font: inherit;
+    user-select: text;
+}
+
+.chat-messages {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 16px;
+}
+
+.chat-bubble {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-width: min(72%, 420px);
+    padding: 8px 12px 6px;
+    border-radius: 16px;
+    font-size: calc(14px * var(--text-scale));
+    line-height: 1.35;
+    word-wrap: break-word;
+    user-select: text;
+}
+
+.chat-bubble p {
+    margin: 0;
+    white-space: normal;
+}
+
+.chat-bubble time {
+    align-self: flex-end;
+    opacity: 0.6;
+    font-size: calc(10px * var(--text-scale));
+}
+
+.chat-bubble.theirs {
+    align-self: flex-start;
+    border-bottom-left-radius: 4px;
+    background: var(--palette-monochrome-raised);
+}
+
+.chat-bubble.mine {
+    align-self: flex-end;
+    border-bottom-right-radius: 4px;
+    background: #2f6fe4;
+    color: #fff;
+}
+
+.chat-image {
+    display: block;
+    max-width: 100%;
+    max-height: 220px;
+    border-radius: 10px;
+    object-fit: cover;
+}
+
+.chat-location {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.chat-location svg {
+    width: 18px;
+    height: 18px;
+}
+
+.chat-composer {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    padding: 10px 12px;
+    border-top: 1px solid var(--border);
+    background: var(--palette-monochrome-surface);
+    flex-shrink: 0;
+}
+
+.chat-composer textarea {
+    flex: 1;
+    min-height: 34px;
+    max-height: 110px;
+    padding: 7px 12px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    outline: none;
+    resize: none;
+    background: var(--palette-monochrome-bg);
+    color: var(--palette-monochrome-text);
+    font: inherit;
+    font-size: calc(14px * var(--text-scale));
+    line-height: 1.35;
+    user-select: text;
+}
+
+.chat-composer .send {
+    background: #2f6fe4;
+    color: #fff;
+}
+
+/* Selector de fotos */
+.comms-modal {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: rgba(0, 0, 0, 0.6);
+}
+
+.comms-modal[hidden] {
+    display: none;
+}
+
+.comms-modal-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: min(560px, 100%);
+    max-height: 100%;
+    padding: 16px;
+    border-radius: 14px;
+    background: var(--palette-monochrome-surface);
+}
+
+.comms-modal-card header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.comms-photo-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 6px;
+    overflow-y: auto;
+}
+
+.comms-photo-grid button {
+    aspect-ratio: 1;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: pointer;
+}
+
+.comms-photo-grid img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* --- Teléfono: pestañas y teclado --- */
+.dialer-header .comms-title-row {
+    align-items: baseline;
+}
+
+.dialer-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 10px;
+    background: var(--palette-monochrome-raised);
+}
+
+.dialer-tabs button {
+    flex: 1;
+    padding: 7px 0;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    font-size: calc(13px * var(--text-scale));
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.dialer-tabs button.active {
+    background: var(--palette-monochrome-bg);
+    color: var(--palette-monochrome-text);
+}
+
+.dialer-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.dialer-keypad {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    margin: auto;
+    padding: 12px 0 18px;
+}
+
+.dialer-display {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 54px;
+}
+
+.dialer-number {
+    font-size: calc(28px * var(--text-scale));
+    font-weight: 300;
+    letter-spacing: 0.04em;
+    font-variant-numeric: tabular-nums;
+}
+
+.dialer-display small {
+    color: var(--muted);
+    font-size: calc(12px * var(--text-scale));
+}
+
+.dialer-keys {
+    display: grid;
+    grid-template-columns: repeat(3, 62px);
+    gap: 10px 22px;
+}
+
+.dialer-key {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 62px;
+    height: 62px;
+    border: none;
+    border-radius: 50%;
+    background: var(--palette-monochrome-raised);
+    color: var(--palette-monochrome-text);
+    cursor: pointer;
+    transition: background 0.12s;
+}
+
+.dialer-key:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+.dialer-key:active {
+    background: rgba(255, 255, 255, 0.32);
+}
+
+.dialer-key strong {
+    font-size: calc(22px * var(--text-scale));
+    font-weight: 500;
+    line-height: 1;
+}
+
+.dialer-key small {
+    color: var(--muted);
+    font-size: calc(8px * var(--text-scale));
+    letter-spacing: 0.12em;
+}
+
+.dialer-bottom {
+    display: grid;
+    grid-template-columns: repeat(3, 62px);
+    gap: 22px;
+    align-items: center;
+    justify-items: center;
+}
+
+.dialer-call {
+    display: grid;
+    place-items: center;
+    width: 62px;
+    height: 62px;
+    border: none;
+    border-radius: 50%;
+    background: #2ecc71;
+    color: #fff;
+    cursor: pointer;
+}
+
+.dialer-call svg {
+    width: 26px;
+    height: 26px;
+}
+
+.dialer-side {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--palette-monochrome-text);
+    cursor: pointer;
+}
+
+.dialer-side:disabled {
+    opacity: 0.25;
+    cursor: default;
+}
+
+.dialer-side svg {
+    width: 22px;
+    height: 22px;
+}
+
+/* Tablet: el teclado más pequeño para que quepa en horizontal */
+.comms-app:not(.is-narrow) .dialer-keys {
+    grid-template-columns: repeat(3, 54px);
+    gap: 8px 26px;
+}
+
+.comms-app:not(.is-narrow) .dialer-key,
+.comms-app:not(.is-narrow) .dialer-call {
+    width: 54px;
+    height: 54px;
+}
+
+.comms-app:not(.is-narrow) .dialer-bottom {
+    grid-template-columns: repeat(3, 54px);
+    gap: 26px;
+}
+
+/* ======================================================================
+   PANTALLA DE LLAMADA (por encima de todo, incluida la pantalla de bloqueo)
+   ====================================================================== */
+.call-screen {
+    position: absolute;
+    inset: 0;
+    z-index: 25000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9% 20px 7%;
+    border-radius: inherit;
+    background: radial-gradient(circle at 50% 30%, #2b2f36 0%, #0e0f12 70%);
+    color: #fff;
+}
+
+.call-screen[hidden] {
+    display: none;
+}
+
+.call-info {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    text-align: center;
+}
+
+.call-info h2 {
+    margin: 10px 0 0;
+    font-size: calc(26px * var(--text-scale));
+    font-weight: 600;
+}
+
+.call-info p {
+    margin: 0;
+    color: rgba(255, 255, 255, 0.6);
+    font-size: calc(14px * var(--text-scale));
+}
+
+.call-status {
+    margin-top: 4px;
+    color: rgba(255, 255, 255, 0.75);
+    font-size: calc(15px * var(--text-scale));
+    font-variant-numeric: tabular-nums;
+}
+
+.call-screen.state-incoming .comms-avatar {
+    animation: call-pulse 1.4s ease-in-out infinite;
+}
+
+.call-screen.state-ended .call-status {
+    color: #ff8a8a;
+}
+
+@keyframes call-pulse {
+
+    0%,
+    100% {
+        box-shadow: 0 0 0 0 rgba(46, 204, 113, 0.45);
+    }
+
+    50% {
+        box-shadow: 0 0 0 18px rgba(46, 204, 113, 0);
+    }
+}
+
+.call-buttons {
+    display: flex;
+    gap: 60px;
+    min-height: 90px;
+}
+
+.call-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    border: none;
+    background: transparent;
+    color: #fff;
+    font-family: inherit;
+    font-size: calc(12px * var(--text-scale));
+    cursor: pointer;
+}
+
+.call-btn .ui-icon {
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+}
+
+.call-btn svg {
+    width: 28px;
+    height: 28px;
+}
+
+.call-btn.accept .ui-icon {
+    background: #2ecc71;
+}
+
+.call-btn.reject .ui-icon {
+    background: #e5484d;
+}
+
+.call-btn.reject svg {
+    transform: rotate(135deg);
+}
+
+.call-btn.minimize .ui-icon {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* Barra pequeña cuando la llamada está oculta */
+.call-pill {
+    position: absolute;
+    top: calc(var(--desktop-status-height) + 8px);
+    left: 50%;
+    z-index: 24000;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border: none;
+    border-radius: 999px;
+    transform: translateX(-50%);
+    background: #2ecc71;
+    color: #06240f;
+    font-family: inherit;
+    font-size: calc(12px * var(--text-scale));
+    font-weight: 600;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+    cursor: pointer;
+}
+
+.call-pill[hidden] {
+    display: none;
+}
+
+.call-pill strong {
+    font-variant-numeric: tabular-nums;
+}
+
+.call-pill-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #06240f;
+    animation: call-blink 1s infinite;
+}
+
+@keyframes call-blink {
+    50% {
+        opacity: 0.2;
+    }
+}
+
+
+/* ================= MENSAJES · LLAMADAS / CONTACTOS (ESTILO IFRUIT MONOCROMO) ================= */
+#messages-app,
+#dialer-app,
+#contacts-app {
+    position: absolute;
+    inset: var(--desktop-status-height) 0 0 0;
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    color: #f4f4f6;
+    background:
+        radial-gradient(ellipse at 25% 0%, rgba(255, 255, 255, 0.06) 0%, transparent 52%),
+        linear-gradient(180deg, #141418 0%, #0a0a0d 100%);
+}
+

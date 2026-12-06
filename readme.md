@@ -284,49 +284,45 @@ DP-Phone/
 │   │   ├── 🖼️ ems-logo.webp
 │   │   ├── 🖼️ ifruit-logo.webp
 │   │   └── 🖼️ lspd-logo.webp
-│   ├── 📁 js
-│   │   ├── 📁 apps
-│   │   │   ├── 📄 a-domicilio.js
-│   │   │   ├── 📄 ajustes.js
-│   │   │   ├── 📄 archivos.js
-│   │   │   ├── 📄 asistencia.js
-│   │   │   ├── 📄 ayuntamiento.js
-│   │   │   ├── 📄 banco.js
-│   │   │   ├── 📄 bawsaq.js
-│   │   │   ├── 📄 bufete.js
-│   │   │   ├── 📄 calculadora.js
-│   │   │   ├── 📄 camara.js
-│   │   │   ├── 📄 comms.js
-│   │   │   ├── 📄 contactos.js
-│   │   │   ├── 📄 correo.js
-│   │   │   ├── 📄 cripto.js
-│   │   │   ├── 📄 cupido.js
-│   │   │   ├── 📄 darkchat.js
-│   │   │   ├── 📄 documentos.js
-│   │   │   ├── 📄 dynasty8.js
-│   │   │   ├── 📄 ems.js
-│   │   │   ├── 📄 eventos.js
-│   │   │   ├── 📄 fusion.js
-│   │   │   ├── 📄 galeria.js
-│   │   │   ├── 📄 garaje.js
-│   │   │   ├── 📄 licencias.js
-│   │   │   ├── 📄 llamar.js
-│   │   │   ├── 📄 mdt.js
-│   │   │   ├── 📄 mensajes.js
-│   │   │   ├── 📄 mi-salud.js
-│   │   │   ├── 📄 notas.js
-│   │   │   ├── 📄 rockola.js
-│   │   │   ├── 📄 social.js
-│   │   │   ├── 📄 taller.js
-│   │   │   ├── 📄 taxi.js
-│   │   │   ├── 📄 tiempo.js
-│   │   │   ├── 📄 tienda.js
-│   │   │   ├── 📄 tribunal.js
-│   │   │   ├── 📄 trivial.js
-│   │   │   ├── 📄 vibora.js
-│   │   │   └── 📄 weazel-news.js
-│   │   ├── 📄 iconify.js
-│   │   └── 📄 script.js
+│   ├── 📁 apps
+│   │   ├── 📁 a-domicilio (📄 a-domicilio.js, 🎨 a-domicilio.css)
+│   │   ├── 📁 ajustes (📄 ajustes.js, 🎨 ajustes.css)
+│   │   ├── 📁 archivos (📄 archivos.js, 🎨 archivos.css)
+│   │   ├── 📁 asistencia (📄 asistencia.js, 🎨 asistencia.css)
+│   │   ├── 📁 ayuntamiento (📄 ayuntamiento.js, 🎨 ayuntamiento.css)
+│   │   ├── 📁 banco (📄 banco.js, 🎨 banco.css)
+│   │   ├── 📁 bawsaq (📄 bawsaq.js, 🎨 bawsaq.css)
+│   │   ├── 📁 calculadora (📄 calculadora.js, 🎨 calculadora.css)
+│   │   ├── 📁 camara (📄 camara.js, 🎨 camara.css)
+│   │   ├── 📁 comms (📄 comms.js, 🎨 comms.css; código compartido)
+│   │   ├── 📁 correo (📄 correo.js, 🎨 correo.css)
+│   │   ├── 📁 cupido (📄 cupido.js, 🎨 cupido.css)
+│   │   ├── 📁 darkchat (📄 darkchat.js, 🎨 darkchat.css)
+│   │   ├── 📁 dynasty8 (📄 dynasty8.js, 🎨 dynasty8.css)
+│   │   ├── 📁 ems (📄 ems.js, 🎨 ems.css)
+│   │   ├── 📁 eventos (📄 eventos.js, 🎨 eventos.css)
+│   │   ├── 📁 fusion (📄 fusion.js, 🎨 fusion.css)
+│   │   ├── 📁 galeria (📄 galeria.js, 🎨 galeria.css)
+│   │   ├── 📁 garaje (📄 garaje.js, 🎨 garaje.css)
+│   │   ├── 📁 licencias (📄 licencias.js, 🎨 licencias.css)
+│   │   ├── 📁 llamar (📄 llamar.js, 🎨 llamar.css)
+│   │   ├── 📁 mascota (📄 mascota.js, 🎨 mascota.css; mascota virtual)
+│   │   ├── 📁 mdt (📄 mdt.js, 🎨 mdt.css)
+│   │   ├── 📁 mensajes (📄 mensajes.js, 🎨 mensajes.css)
+│   │   ├── 📁 mi-salud (📄 mi-salud.js, 🎨 mi-salud.css)
+│   │   ├── 📁 notas (📄 notas.js, 🎨 notas.css)
+│   │   ├── 📁 rockola (📄 rockola.js, 🎨 rockola.css)
+│   │   ├── 📁 social (📄 social.js, 🎨 social.css)
+│   │   ├── 📁 taller (📄 taller.js, 🎨 taller.css)
+│   │   ├── 📁 taxi (📄 taxi.js, 🎨 taxi.css)
+│   │   ├── 📁 tiempo (📄 tiempo.js, 🎨 tiempo.css)
+│   │   ├── 📁 tienda (📄 tienda.js, 🎨 tienda.css)
+│   │   ├── 📁 tribunal (📄 tribunal.js, 🎨 tribunal.css)
+│   │   ├── 📁 trivial (📄 trivial.js, 🎨 trivial.css)
+│   │   ├── 📁 vibora (📄 vibora.js, 🎨 vibora.css)
+│   │   └── 📁 weazel-news (📄 weazel-news.js, 🎨 weazel-news.css)
+│   ├── 📄 iconify.js
+│   ├── 📄 script.js
 │   ├── 🌐 index.html
 │   └── 🎨 styles.css
 ├── 📄 config.lua
