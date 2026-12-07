@@ -55,6 +55,7 @@
   * Números únicos generados automáticamente.
 * 🛒 **iFruit Store:** Descarga, instala, pausa y desinstala aplicaciones con persistencia en base de datos.
 * 🔔 **Centro de Notificaciones:** Sistema "Toast" emergente, historial deslizable, modo "No Molestar" y sonidos customizables.
+* 💬 **Mensajes y contactos persistentes:** conversaciones, SMS, fotos, vídeos, notas de voz, ubicaciones y contactos se leen y guardan en MySQL; los mensajes entrantes se sincronizan en directo.
 * 🌍 **Integración total con el mundo:**
   * **Modo Tableta:** Expansión de UI y cambio de modelo 3D/animación automático.
   * Cámara en tiempo real con zoom y subida directa a Fivemanage.
@@ -100,6 +101,10 @@ Coloca la carpeta `DP-Phone` dentro de tu directorio de recursos (`resources` o 
 ### 2. Base de Datos (Automática o Manual)
 El recurso crea las tablas automáticamente al iniciarse. Si prefieres importarlas a mano, despliega el código SQL:
 
+Las conversaciones individuales de Mensajes se guardan en `dp_phone_messages` y los contactos en `dp_phone_contacts`. Los grupos de Mensajes tienen sus propias tablas `dp_phone_message_groups`, `dp_phone_message_group_members` y `dp_phone_message_group_messages`; son independientes de DarkChat. Al abrir la app, la lista de chats y grupos se muestra sin el indicador de carga; el historial de mensajes se consulta al entrar en cada conversación y muestra el progreso de carga. La app marca como leídos los mensajes del grupo y persiste nuevos mensajes, fotos, vídeos, audios y ubicaciones. Los mensajes propios muestran un reloj mientras se envían, una X si el envío falla, un check gris al enviarse, dos checks grises al entregarse y dos checks blancos al leerse. En conversaciones 1-a-1, entrega y lectura se basan en que el destinatario tenga el teléfono conectado y abra la conversación; los grupos de demostración simulan y persisten esos recibos. La columna `simulate_receipts` permite activar esa simulación por grupo y `delivery_status` guarda el estado del mensaje grupal. Al iniciar el recurso se añaden automáticamente las columnas que falten, incluidas `is_delivered`, `media_type` y `media_duration` en los SMS; además, las columnas multimedia `image_url` de los mensajes se amplían a `TEXT` para admitir enlaces largos. `media_type` distingue foto, vídeo y audio, y `media_duration` guarda la duración del audio en segundos. Los archivos multimedia se alojan fuera de MySQL.
+
+Para importar los ejemplos recuperados del JavaScript, ejecuta manualmente `sql/mensajes_demo.sql` y cambia `@demo_sim` si tu SIM activa no es `108-8626-831`. **Atención: ejecutar este archivo borra primero todos los SMS y todos los grupos/mensajes grupales de todas las SIMs**, y después crea las tablas de nuevo. Los contactos y el resto de datos del teléfono se conservan. El servidor no ejecuta este archivo al iniciar ni al reiniciar el recurso: solo se borran esos historiales si vuelves a ejecutar el SQL manualmente. El script añade seis grupos demo con los recibos simulados activados, sus 51 integrantes y 33 mensajes estáticos, ocho contactos y cuatro chats sin guardar, asociados a `@demo_sim`. Los mensajes nuevos de esos grupos avanzan de enviado a entregado y leído. Los chats individuales que no tenían `seedMessages` se crean usando su texto de previsualización; las frases aleatorias de `SAMPLE_LINES` no eran un historial fijo y no se insertan. Los números de los ejemplos son ficticios: el script no crea SIMs para ellos, así que solo se podrán enviar respuestas cuando el número exista como SIM en el servidor. El ejemplo de Alma no incluía archivos ni una transacción bancaria real, por lo que su ubicación y pago se importan como texto.
+
 <details>
 <summary><b>💾 Mostrar código SQL (Click para desplegar)</b></summary>
 
@@ -134,7 +139,7 @@ CREATE TABLE IF NOT EXISTS `dp_phone_sim` (
 CREATE TABLE IF NOT EXISTS `dp_phone_gallery` (
     `id` int(11) NOT NULL AUTO_INCREMENT,
     `imei` varchar(50) NOT NULL,
-    `image_url` varchar(255) NOT NULL,
+    `image_url` TEXT NOT NULL,
     `date` timestamp NULL DEFAULT current_timestamp(),
     PRIMARY KEY (`id`),
     KEY `idx_gallery_imei` (`imei`)
@@ -155,10 +160,16 @@ CREATE TABLE IF NOT EXISTS `dp_phone_messages` (
     `sim_number` varchar(20) NOT NULL,
     `target_number` varchar(20) NOT NULL,
     `message` text DEFAULT NULL,
-    `image_url` varchar(255) DEFAULT NULL,
+    `image_url` TEXT DEFAULT NULL,
     `time` timestamp NULL DEFAULT current_timestamp(),
+    `is_read` tinyint(1) DEFAULT 0,
+    `is_delivered` tinyint(1) NOT NULL DEFAULT 0,
+    `location` varchar(64) DEFAULT NULL,
+    `media_type` varchar(12) DEFAULT NULL,
+    `media_duration` int(11) DEFAULT NULL,
     PRIMARY KEY (`id`),
-    KEY `idx_messages_sim` (`sim_number`)
+    KEY `idx_messages_sim` (`sim_number`),
+    KEY `idx_messages_pair` (`sim_number`, `target_number`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 ```
 </details>

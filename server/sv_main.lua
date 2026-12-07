@@ -315,12 +315,19 @@ CreateThread(function()
             `sim_number` varchar(20) NOT NULL,
             `target_number` varchar(20) NOT NULL,
             `message` text DEFAULT NULL,
-            `image_url` varchar(255) DEFAULT NULL,
+            `image_url` TEXT DEFAULT NULL,
             `time` timestamp NULL DEFAULT current_timestamp(),
             PRIMARY KEY (`id`),
             KEY `idx_messages_sim` (`sim_number`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
     ]])
+    local messageImageType = MySQL.scalar.await([[
+        SELECT DATA_TYPE FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dp_phone_messages' AND COLUMN_NAME = 'image_url'
+    ]])
+    if messageImageType and tostring(messageImageType):lower() ~= 'text' then
+        MySQL.query.await('ALTER TABLE `dp_phone_messages` MODIFY `image_url` TEXT DEFAULT NULL')
+    end
 
     -- Usuarios de juegos
     MySQL.query.await([[
@@ -357,8 +364,17 @@ CreateThread(function()
     if not columnExists('dp_phone_messages', 'is_read') then
         MySQL.query.await('ALTER TABLE `dp_phone_messages` ADD COLUMN `is_read` tinyint(1) DEFAULT 0')
     end
+    if not columnExists('dp_phone_messages', 'is_delivered') then
+        MySQL.query.await('ALTER TABLE `dp_phone_messages` ADD COLUMN `is_delivered` tinyint(1) NOT NULL DEFAULT 0')
+    end
     if not columnExists('dp_phone_messages', 'location') then
         MySQL.query.await('ALTER TABLE `dp_phone_messages` ADD COLUMN `location` varchar(64) DEFAULT NULL')
+    end
+    if not columnExists('dp_phone_messages', 'media_type') then
+        MySQL.query.await('ALTER TABLE `dp_phone_messages` ADD COLUMN `media_type` varchar(12) DEFAULT NULL')
+    end
+    if not columnExists('dp_phone_messages', 'media_duration') then
+        MySQL.query.await('ALTER TABLE `dp_phone_messages` ADD COLUMN `media_duration` int(11) DEFAULT NULL')
     end
     -- Índice para cargar rápido una conversación entre dos números
     if (MySQL.scalar.await([[
@@ -366,6 +382,78 @@ CreateThread(function()
         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dp_phone_messages' AND INDEX_NAME = 'idx_messages_pair'
     ]]) or 0) == 0 then
         MySQL.query.await('ALTER TABLE `dp_phone_messages` ADD KEY `idx_messages_pair` (`sim_number`, `target_number`)')
+    end
+
+    -- Grupos de Mensajes (separados de DarkChat)
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_message_groups` (
+            `id` int(11) NOT NULL AUTO_INCREMENT,
+            `owner_sim` varchar(20) NOT NULL,
+            `group_key` varchar(32) NOT NULL,
+            `name` varchar(100) NOT NULL,
+            `group_number` varchar(32) NOT NULL,
+            `avatar_url` varchar(255) DEFAULT NULL,
+            `simulate_receipts` tinyint(1) NOT NULL DEFAULT 0,
+            `created_at` timestamp NULL DEFAULT current_timestamp(),
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `uq_message_group_owner_key` (`owner_sim`, `group_key`),
+            UNIQUE KEY `uq_message_group_owner_number` (`owner_sim`, `group_number`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ]])
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_message_group_members` (
+            `id` int(11) NOT NULL AUTO_INCREMENT,
+            `group_id` int(11) NOT NULL,
+            `member_number` varchar(20) NOT NULL,
+            `name` varchar(80) NOT NULL,
+            `role` varchar(80) DEFAULT NULL,
+            `avatar_url` varchar(255) DEFAULT NULL,
+            `is_owner` tinyint(1) NOT NULL DEFAULT 0,
+            `last_read_id` int(11) NOT NULL DEFAULT 0,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `uq_message_group_member` (`group_id`, `member_number`),
+            KEY `idx_message_group_member_number` (`member_number`),
+            CONSTRAINT `fk_phone_message_group_member`
+                FOREIGN KEY (`group_id`) REFERENCES `dp_phone_message_groups` (`id`) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ]])
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_message_group_messages` (
+            `id` int(11) NOT NULL AUTO_INCREMENT,
+            `group_id` int(11) NOT NULL,
+            `seed_key` varchar(64) DEFAULT NULL,
+            `sender_number` varchar(20) NOT NULL,
+            `sender_name` varchar(80) NOT NULL,
+            `message` text DEFAULT NULL,
+            `image_url` TEXT DEFAULT NULL,
+            `media_type` varchar(12) DEFAULT NULL,
+            `media_duration` int(11) DEFAULT NULL,
+            `delivery_status` varchar(12) NOT NULL DEFAULT 'sent',
+            `location` varchar(64) DEFAULT NULL,
+            `created_at` timestamp NULL DEFAULT current_timestamp(),
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `uq_message_group_seed` (`group_id`, `seed_key`),
+            KEY `idx_message_group_history` (`group_id`, `id`),
+            CONSTRAINT `fk_phone_message_group_message`
+                FOREIGN KEY (`group_id`) REFERENCES `dp_phone_message_groups` (`id`) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ]])
+    local groupMessageImageType = MySQL.scalar.await([[
+        SELECT DATA_TYPE FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE()
+          AND TABLE_NAME = 'dp_phone_message_group_messages'
+          AND COLUMN_NAME = 'image_url'
+    ]])
+    if groupMessageImageType and tostring(groupMessageImageType):lower() ~= 'text' then
+        MySQL.query.await('ALTER TABLE `dp_phone_message_group_messages` MODIFY `image_url` TEXT DEFAULT NULL')
+    end
+    if not columnExists('dp_phone_message_groups', 'simulate_receipts') then
+        MySQL.query.await(
+            'ALTER TABLE `dp_phone_message_groups` ADD COLUMN `simulate_receipts` tinyint(1) NOT NULL DEFAULT 0')
+    end
+    if not columnExists('dp_phone_message_group_messages', 'delivery_status') then
+        MySQL.query.await(
+            "ALTER TABLE `dp_phone_message_group_messages` ADD COLUMN `delivery_status` varchar(12) NOT NULL DEFAULT 'sent'")
     end
 
     -- Historial de llamadas
@@ -1207,8 +1295,8 @@ lib.callback.register('dp-phone:server:getPhotoUploadUrl', function(source)
     return Citizen.Await(p)
 end)
 
-local function isAllowedImageUrl(url)
-    if not isValidString(url, 10, 255) then
+local function isAllowedMediaUrl(url)
+    if not isValidString(url, 10, 2048) then
         return false
     end
     for _, prefix in ipairs(srvCfg('allowedImagePrefixes', {'https://r2.fivemanage.com/'})) do
@@ -1224,7 +1312,7 @@ lib.callback.register('dp-phone:server:savePhoto', function(source, imageUrl)
     if not imei then
         return false
     end
-    if not isAllowedImageUrl(imageUrl) then
+    if not isAllowedMediaUrl(imageUrl) then
         warnPrint(source, ('intentó guardar una foto con un enlace no permitido: %s'):format(tostring(imageUrl)))
         return false
     end
@@ -1283,7 +1371,7 @@ lib.callback.register('dp-phone:server:captureAndUploadPhoto', function(source)
         end
 
         local imageUrl = type(data) == 'table' and ((data.data and data.data.url) or data.url) or nil
-        if not imageUrl or not isAllowedImageUrl(imageUrl) then
+        if not imageUrl or not isAllowedMediaUrl(imageUrl) then
             print('^1[DP-Phone] Respuesta inválida de remoteUpload: ' .. tostring(json.encode(response or {})) .. '^0')
             return p:resolve({
                 success = false
@@ -1375,7 +1463,7 @@ lib.callback.register('dp-phone:server:startVideoCapture', function(source)
             local videoUrl = extractUploadedUrl(result.response or result)
             print(('^2[DP-Phone] Vídeo subido (%s): %s^0'):format(tostring(result.captureId), tostring(videoUrl)))
 
-            if videoUrl and isAllowedImageUrl(videoUrl) then
+            if videoUrl and isAllowedMediaUrl(videoUrl) then
                 MySQL.insert.await('INSERT INTO dp_phone_gallery (imei, image_url) VALUES (?, ?)', {imei, videoUrl})
             else
                 print('^3[DP-Phone] Revisa allowedImagePrefixes o la URL devuelta para el vídeo: ' ..
@@ -1422,6 +1510,96 @@ lib.callback.register('dp-phone:server:stopVideoCapture', function(source)
 
     return {
         ok = true
+    }
+end)
+
+-- ==========================================================
+-- SUBIDA DE NOTAS DE VOZ A FIVEMANAGE
+-- ==========================================================
+lib.callback.register('dp-phone:server:getVoiceUploadUrl', function(source)
+    local imei = getUsableActiveImei(source)
+    if not imei then
+        return {
+            success = false,
+            error = 'No se pudo validar el teléfono.'
+        }
+    end
+    if rateLimited(source, 'voice_upload_url', 250) then
+        return {
+            success = false,
+            error = 'Espera un momento antes de solicitar otra subida.'
+        }
+    end
+
+    local apiKey = srvCfg('fivemanageAPIKey')
+    if not apiKey or apiKey == '' or apiKey == 'PON_AQUI_TU_NUEVA_API_KEY' then
+        print('^1[DP-Phone] Falta fivemanageAPIKey en config.lua.^0')
+        return {
+            success = false,
+            error = 'Falta configurar la API key de Fivemanage.'
+        }
+    end
+
+    local p = promise.new()
+    PerformHttpRequest(('https://api.fivemanage.com/api/v3/file/presigned-url?expiresAt=%d'):format(os.time() + 120),
+        function(status, resBody)
+            if status ~= 200 or type(resBody) ~= 'string' or resBody == '' then
+                local errorBody = type(resBody) == 'string' and resBody or tostring(resBody or '')
+                if #errorBody > 500 then
+                    errorBody = errorBody:sub(1, 500) .. '...'
+                end
+                print(('^1[DP-Phone] Error pidiendo URL de subida de audio a Fivemanage (HTTP %s): %s^0'):format(
+                    tostring(status), errorBody))
+                return p:resolve({
+                    success = false,
+                    error = ('Fivemanage respondió HTTP %s al solicitar la subida.'):format(tostring(status))
+                })
+            end
+
+            local ok, response = pcall(json.decode, resBody)
+            local uploadUrl = ok and type(response) == 'table' and type(response.data) == 'table' and
+                response.data.presignedUrl or nil
+            if type(uploadUrl) ~= 'string' or uploadUrl:sub(1, 8) ~= 'https://' then
+                print(('^1[DP-Phone] Respuesta inválida al solicitar URL de subida de audio: %s^0'):format(
+                    resBody:sub(1, 500)))
+                return p:resolve({
+                    success = false,
+                    error = 'Fivemanage devolvió una URL de subida no válida.'
+                })
+            end
+
+            p:resolve({
+                success = true,
+                url = uploadUrl
+            })
+        end, 'GET', '', {
+            ['Authorization'] = apiKey,
+            ['User-Agent'] = 'DP-Phone'
+        })
+
+    return Citizen.Await(p)
+end)
+
+lib.callback.register('dp-phone:server:validateVoiceUploadUrl', function(source, url)
+    if not getUsableActiveImei(source) then
+        return {
+            success = false,
+            error = 'No se pudo validar el teléfono.'
+        }
+    end
+
+    if not isAllowedMediaUrl(url) then
+        warnPrint(source, ('intentó usar una URL no permitida para una nota de voz: %s'):format(tostring(url)))
+        return {
+            success = false,
+            error = 'La URL devuelta no pertenece a un dominio de medios permitido.'
+        }
+    end
+
+    print(('^2[DP-Phone] Nota de voz subida correctamente a Fivemanage: %s^0'):format(url))
+    return {
+        success = true,
+        url = url
     }
 end)
 
@@ -1525,7 +1703,7 @@ lib.callback.register('dp-phone:server:getCommsData', function(src)
         }
     end
     local contacts = MySQL.query.await(
-        'SELECT id, name, number FROM dp_phone_contacts WHERE sim_number = ? ORDER BY name ASC LIMIT ?',
+        'SELECT id, name, number, avatar_url FROM dp_phone_contacts WHERE sim_number = ? ORDER BY name ASC LIMIT ?',
         {number, MAX_CONTACTS}) or {}
     return {
         number = number,
@@ -1613,15 +1791,23 @@ end)
 -- MENSAJES  (sim_number = quien envía, target_number = quien recibe)
 -- ----------------------------------------------------------
 local function formatMessage(row, myNumber)
+    local image = row.image_url
+    local mine = row.sim_number == myNumber
+    local read = dbBool(row.is_read)
+    local delivered = dbBool(row.is_delivered) or read
     return {
         id = row.id,
         from = row.sim_number,
         to = row.target_number,
-        mine = row.sim_number == myNumber,
+        mine = mine,
         text = row.message,
-        image = row.image_url,
+        image = image,
+        mediaType = row.media_type or (image and 'image' or nil),
+        mediaDuration = tonumber(row.media_duration),
         location = row.location,
-        read = dbBool(row.is_read),
+        read = read,
+        delivered = delivered,
+        status = read and 'read' or delivered and 'delivered' or mine and 'sent' or nil,
         time = row.time
     }
 end
@@ -1663,6 +1849,99 @@ lib.callback.register('dp-phone:server:getConversations', function(src)
             last = msg
         }
     end
+
+    local groupRows = MySQL.query.await([[
+        SELECT g.id AS group_id, g.group_key, g.name, g.group_number, g.avatar_url,
+               gm.last_read_id,
+               (SELECT COUNT(*) FROM dp_phone_message_group_messages unread
+                WHERE unread.group_id = g.id AND unread.id > gm.last_read_id
+                  AND BINARY unread.sender_number <> BINARY ?) AS unread,
+               (SELECT last.id FROM dp_phone_message_group_messages last
+                WHERE last.group_id = g.id ORDER BY last.id DESC LIMIT 1) AS last_id,
+               (SELECT last.sender_number FROM dp_phone_message_group_messages last
+                WHERE last.group_id = g.id ORDER BY last.id DESC LIMIT 1) AS last_sender_number,
+               (SELECT last.sender_name FROM dp_phone_message_group_messages last
+                WHERE last.group_id = g.id ORDER BY last.id DESC LIMIT 1) AS last_sender_name,
+               (SELECT last.message FROM dp_phone_message_group_messages last
+                WHERE last.group_id = g.id ORDER BY last.id DESC LIMIT 1) AS last_message,
+               (SELECT last.image_url FROM dp_phone_message_group_messages last
+                WHERE last.group_id = g.id ORDER BY last.id DESC LIMIT 1) AS last_image,
+               (SELECT last.media_type FROM dp_phone_message_group_messages last
+                WHERE last.group_id = g.id ORDER BY last.id DESC LIMIT 1) AS last_media_type,
+               (SELECT last.media_duration FROM dp_phone_message_group_messages last
+                WHERE last.group_id = g.id ORDER BY last.id DESC LIMIT 1) AS last_media_duration,
+               (SELECT last.delivery_status FROM dp_phone_message_group_messages last
+                WHERE last.group_id = g.id ORDER BY last.id DESC LIMIT 1) AS last_status,
+               (SELECT last.location FROM dp_phone_message_group_messages last
+                WHERE last.group_id = g.id ORDER BY last.id DESC LIMIT 1) AS last_location,
+               (SELECT last.created_at FROM dp_phone_message_group_messages last
+                WHERE last.group_id = g.id ORDER BY last.id DESC LIMIT 1) AS last_time
+        FROM dp_phone_message_groups g
+        JOIN dp_phone_message_group_members gm ON gm.group_id = g.id
+        WHERE BINARY gm.member_number = BINARY ?
+        ORDER BY last_id DESC
+        LIMIT 100
+    ]], {myNumber, myNumber}) or {}
+
+    local groupIds = {}
+    local placeholders = {}
+    for _, row in ipairs(groupRows) do
+        local groupId = tonumber(row.group_id)
+        if groupId then
+            groupIds[#groupIds + 1] = groupId
+            placeholders[#placeholders + 1] = '?'
+        end
+    end
+
+    local membersByGroup = {}
+    if #groupIds > 0 then
+        local memberRows = MySQL.query.await(
+            ('SELECT group_id, member_number, name, role, avatar_url FROM dp_phone_message_group_members WHERE group_id IN (%s) AND is_owner = 0 ORDER BY id ASC')
+                :format(table.concat(placeholders, ',')), groupIds) or {}
+        for _, member in ipairs(memberRows) do
+            local groupId = tonumber(member.group_id)
+            membersByGroup[groupId] = membersByGroup[groupId] or {}
+            membersByGroup[groupId][#membersByGroup[groupId] + 1] = {
+                name = member.name,
+                number = member.member_number,
+                role = member.role,
+                avatarUrl = member.avatar_url
+            }
+        end
+    end
+
+    for _, row in ipairs(groupRows) do
+        local groupId = tonumber(row.group_id)
+        local last = nil
+        if row.last_id then
+            last = {
+                id = row.last_id,
+                from = row.last_sender_number,
+                to = row.group_number,
+                mine = row.last_sender_number == myNumber,
+                sender = row.last_sender_name,
+                text = row.last_message,
+                image = row.last_image,
+                mediaType = row.last_media_type,
+                mediaDuration = tonumber(row.last_media_duration),
+                location = row.last_location,
+                read = false,
+                status = row.last_status or 'sent',
+                time = row.last_time
+            }
+        end
+        list[#list + 1] = {
+            groupId = groupId,
+            groupKey = row.group_key,
+            number = row.group_number,
+            name = row.name,
+            avatarUrl = row.avatar_url,
+            isGroup = true,
+            members = membersByGroup[groupId] or {},
+            unread = tonumber(row.unread) or 0,
+            last = last
+        }
+    end
     return list
 end)
 
@@ -1681,9 +1960,27 @@ lib.callback.register('dp-phone:server:getMessages', function(src, data)
         ) t ORDER BY id ASC
     ]], {myNumber, other, other, myNumber}) or {}
 
+    local unreadIds = {}
+    for _, row in ipairs(rows) do
+        if row.sim_number == other and not dbBool(row.is_read) then
+            unreadIds[#unreadIds + 1] = row.id
+        end
+    end
+
     -- Al abrir la conversación, lo recibido queda leído
-    MySQL.update('UPDATE dp_phone_messages SET is_read = 1 WHERE sim_number = ? AND target_number = ? AND is_read = 0',
+    MySQL.update.await('UPDATE dp_phone_messages SET is_read = 1, is_delivered = 1 WHERE sim_number = ? AND target_number = ? AND is_read = 0',
         {other, myNumber})
+
+    local senderSrc = #unreadIds > 0 and findOnlineByNumber(other) or nil
+    if senderSrc then
+        for _, messageId in ipairs(unreadIds) do
+            TriggerClientEvent('dp-phone:client:messageStatus', senderSrc, {
+                messageId = messageId,
+                number = myNumber,
+                status = 'read'
+            })
+        end
+    end
 
     local list = {}
     for i, row in ipairs(rows) do
@@ -1692,8 +1989,74 @@ lib.callback.register('dp-phone:server:getMessages', function(src, data)
     return list
 end)
 
-local function isAllowedImage(url)
-    if type(url) ~= 'string' or #url > 255 then
+local function getPhoneMessageGroupMember(groupId, number)
+    return MySQL.single.await([[
+        SELECT g.id, g.name, g.group_number, g.simulate_receipts, gm.member_number
+        FROM dp_phone_message_groups g
+        JOIN dp_phone_message_group_members gm ON gm.group_id = g.id
+        WHERE g.id = ? AND BINARY gm.member_number = BINARY ?
+        LIMIT 1
+    ]], {groupId, number})
+end
+
+local function formatPhoneMessageGroupMessage(row, myNumber, groupNumber)
+    local mine = row.sender_number == myNumber
+    return {
+        id = row.id,
+        from = row.sender_number,
+        to = groupNumber,
+        mine = mine,
+        sender = mine and 'Tú' or row.sender_name,
+        text = row.message,
+        image = row.image_url,
+        mediaType = row.media_type or (row.image_url and 'image' or nil),
+        mediaDuration = tonumber(row.media_duration),
+        location = row.location,
+        read = false,
+        status = row.delivery_status or 'sent',
+        time = row.created_at
+    }
+end
+
+lib.callback.register('dp-phone:server:getGroupMessages', function(src, data)
+    local myNumber = getActiveNumber(src)
+    local groupId = type(data) == 'table' and tonumber(data.groupId) or nil
+    if not myNumber or not groupId or groupId < 1 then
+        return {}
+    end
+
+    groupId = math.floor(groupId)
+    local group = getPhoneMessageGroupMember(groupId, myNumber)
+    if not group then
+        return {}
+    end
+
+    local rows = MySQL.query.await([[
+        SELECT * FROM (
+            SELECT * FROM dp_phone_message_group_messages
+            WHERE group_id = ? ORDER BY id DESC LIMIT 150
+        ) recent ORDER BY id ASC
+    ]], {groupId}) or {}
+
+    MySQL.update.await([[
+        UPDATE dp_phone_message_group_members gm
+        SET gm.last_read_id = (
+            SELECT COALESCE(MAX(message.id), 0)
+            FROM dp_phone_message_group_messages message
+            WHERE message.group_id = ?
+        )
+        WHERE gm.group_id = ? AND BINARY gm.member_number = BINARY ?
+    ]], {groupId, groupId, myNumber})
+
+    local messages = {}
+    for i, row in ipairs(rows) do
+        messages[i] = formatPhoneMessageGroupMessage(row, myNumber, group.group_number)
+    end
+    return messages
+end)
+
+local function isAllowedSmsMediaUrl(url)
+    if type(url) ~= 'string' or #url > 2048 then
         return false
     end
     for _, prefix in ipairs(srvCfg('allowedImagePrefixes', {'https://r2.fivemanage.com/'})) do
@@ -1752,8 +2115,27 @@ lib.callback.register('dp-phone:server:sendMessage', function(src, data)
 
     local text = cleanText(data.text, MAX_MESSAGE_LENGTH)
     local image = data.image
-    if image ~= nil and not isAllowedImage(image) then
-        image = nil
+    local mediaType = data.mediaType
+    if image ~= nil then
+        if mediaType ~= 'image' and mediaType ~= 'video' and mediaType ~= 'audio' then
+            mediaType = 'image'
+        end
+        if not isAllowedSmsMediaUrl(image) then
+            warnPrint(src, 'intentó enviar un SMS con una URL multimedia no permitida')
+            return {
+                ok = false,
+                message = 'La URL del archivo multimedia no está permitida.'
+            }
+        end
+    else
+        mediaType = nil
+    end
+    local mediaDuration = nil
+    if mediaType == 'audio' then
+        local duration = tonumber(data.mediaDuration)
+        if duration and duration >= 1 and duration <= 600 then
+            mediaDuration = math.floor(duration)
+        end
     end
     -- La ubicación la pone el cliente de Lua (no la interfaz): "x,y"
     local location = nil
@@ -1767,9 +2149,10 @@ lib.callback.register('dp-phone:server:sendMessage', function(src, data)
     end
 
     local id = MySQL.insert.await([[
-        INSERT INTO dp_phone_messages (sim_number, target_number, message, image_url, location, is_read)
-        VALUES (?, ?, ?, ?, ?, 0)
-    ]], {myNumber, to, text, image, location})
+        INSERT INTO dp_phone_messages
+            (sim_number, target_number, message, image_url, media_type, media_duration, location, is_read)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 0)
+    ]], {myNumber, to, text, image, mediaType, mediaDuration, location})
     if not id then
         return {
             ok = false,
@@ -1782,6 +2165,8 @@ lib.callback.register('dp-phone:server:sendMessage', function(src, data)
     -- Entrega en directo si el destinatario lleva el móvil encima
     local targetSrc = findOnlineByNumber(to)
     if targetSrc then
+        MySQL.update.await('UPDATE dp_phone_messages SET is_delivered = 1 WHERE id = ?', {id})
+        row.is_delivered = 1
         local msg = formatMessage(row, to)
         msg.from_name = contactName(to, myNumber)
         TriggerClientEvent('dp-phone:client:newMessage', targetSrc, msg)
@@ -1790,6 +2175,159 @@ lib.callback.register('dp-phone:server:sendMessage', function(src, data)
     return {
         ok = true,
         message = formatMessage(row, myNumber)
+    }
+end)
+
+lib.callback.register('dp-phone:server:sendGroupMessage', function(src, data)
+    local myNumber = getActiveNumber(src)
+    local groupId = type(data) == 'table' and tonumber(data.groupId) or nil
+    if not myNumber then
+        return {
+            ok = false,
+            message = 'Necesitas una SIM.'
+        }
+    end
+    if type(data) ~= 'table' or not groupId or groupId < 1 then
+        return {
+            ok = false,
+            message = 'Grupo no válido.'
+        }
+    end
+    if currentBlackout then
+        return {
+            ok = false,
+            message = 'Sin cobertura.'
+        }
+    end
+    if rateLimited(src, 'group-message', 700) then
+        return {
+            ok = false,
+            message = 'Vas demasiado rápido.'
+        }
+    end
+
+    groupId = math.floor(groupId)
+    local group = getPhoneMessageGroupMember(groupId, myNumber)
+    if not group then
+        return {
+            ok = false,
+            message = 'No formas parte de este grupo.'
+        }
+    end
+
+    local text = cleanText(data.text, MAX_MESSAGE_LENGTH)
+    local image = data.image
+    local mediaType = data.mediaType
+    if image ~= nil then
+        if mediaType ~= 'image' and mediaType ~= 'video' and mediaType ~= 'audio' then
+            mediaType = 'image'
+        end
+        if not isAllowedSmsMediaUrl(image) then
+            warnPrint(src, 'intentó enviar un mensaje de grupo con una URL multimedia no permitida')
+            return {
+                ok = false,
+                message = 'La URL del archivo multimedia no está permitida.'
+            }
+        end
+    else
+        mediaType = nil
+    end
+    local mediaDuration = nil
+    if mediaType == 'audio' then
+        local duration = tonumber(data.mediaDuration)
+        if duration and duration >= 1 and duration <= 600 then
+            mediaDuration = math.floor(duration)
+        end
+    end
+    local location = nil
+    if type(data.location) == 'table' and tonumber(data.location.x) and tonumber(data.location.y) then
+        location = ('%.2f,%.2f'):format(tonumber(data.location.x), tonumber(data.location.y))
+    end
+    if not text and not image and not location then
+        return {
+            ok = false,
+            message = 'Escribe un mensaje o adjunta contenido.'
+        }
+    end
+
+    local senderName = MySQL.scalar.await([[
+        SELECT name FROM dp_phone_message_group_members
+        WHERE group_id = ? AND BINARY member_number = BINARY ? LIMIT 1
+    ]], {groupId, myNumber}) or 'Usuario'
+    local id = MySQL.insert.await([[
+        INSERT INTO dp_phone_message_group_messages
+            (group_id, sender_number, sender_name, message, image_url, media_type, media_duration, location)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ]], {groupId, myNumber, senderName, text, image, mediaType, mediaDuration, location})
+    if not id then
+        return {
+            ok = false,
+            message = 'No se pudo enviar.'
+        }
+    end
+
+    local row = MySQL.single.await('SELECT * FROM dp_phone_message_group_messages WHERE id = ?', {id})
+    local message = formatPhoneMessageGroupMessage(row, myNumber, group.group_number)
+    local members = MySQL.query.await([[
+        SELECT member_number FROM dp_phone_message_group_members
+        WHERE group_id = ? AND BINARY member_number <> BINARY ?
+    ]], {groupId, myNumber}) or {}
+    local deliveredToMember = false
+    for _, member in ipairs(members) do
+        local targetSrc = findOnlineByNumber(member.member_number)
+        if targetSrc then
+            deliveredToMember = true
+            TriggerClientEvent('dp-phone:client:newGroupMessage', targetSrc, {
+                groupId = groupId,
+                groupName = group.name
+            })
+        end
+    end
+
+    local simulateReceipts = dbBool(group.simulate_receipts)
+    if deliveredToMember and not simulateReceipts then
+        MySQL.update.await([[
+            UPDATE dp_phone_message_group_messages
+            SET delivery_status = 'delivered'
+            WHERE id = ? AND group_id = ? AND delivery_status = 'sent'
+        ]], {id, groupId})
+        row.delivery_status = 'delivered'
+        message.status = 'delivered'
+    end
+    if simulateReceipts then
+        SetTimeout(1200, function()
+            local changed = MySQL.update.await([[
+                UPDATE dp_phone_message_group_messages
+                SET delivery_status = 'delivered'
+                WHERE id = ? AND group_id = ? AND delivery_status = 'sent'
+            ]], {id, groupId})
+            if (changed or 0) > 0 and getActiveNumber(src) == myNumber then
+                TriggerClientEvent('dp-phone:client:messageStatus', src, {
+                    groupId = groupId,
+                    messageId = id,
+                    status = 'delivered'
+                })
+            end
+        end)
+        SetTimeout(3400, function()
+            local changed = MySQL.update.await([[
+                UPDATE dp_phone_message_group_messages
+                SET delivery_status = 'read'
+                WHERE id = ? AND group_id = ? AND delivery_status IN ('sent', 'delivered')
+            ]], {id, groupId})
+            if (changed or 0) > 0 and getActiveNumber(src) == myNumber then
+                TriggerClientEvent('dp-phone:client:messageStatus', src, {
+                    groupId = groupId,
+                    messageId = id,
+                    status = 'read'
+                })
+            end
+        end)
+    end
+
+    return {
+        ok = true,
+        message = message
     }
 end)
 

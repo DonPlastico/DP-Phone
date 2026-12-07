@@ -1,13 +1,13 @@
 // ==========================================
-// MENSAJES (messages) — REDISEÑO COMPLETO (MAQUETA VISUAL)
+// MENSAJES (messages)
 // ==========================================
 (window.DESKTOP_APPS ||= []).push({
   id: "messages",
   cat: "Comunicación",
   name: "Mensajes",
   icon: "message-circle",
-  c: ["#6be585", "#1f9e49"],
-  desc: "Chats, números sin guardar, dinero, ubicación en vivo, cuentas y documentos",
+  c: ["#e4e4e7", "#52525b"],
+  desc: "SMS, contactos, fotos, vídeos, audios y ubicaciones",
   size: 350,
 });
 
@@ -15,6 +15,13 @@
   const APP_ID = "messages";
   const RECENT_EMOJIS_STORAGE_KEY = "dp-phone:mensajes:recent-emojis";
   const MAX_RECENT_EMOJIS = 8;
+  const MAX_ATTACH_MEDIA = 1;
+
+  const MAX_MONEY_PER_TX = 2500;
+  const DAILY_MONEY_LIMIT = 15000;
+  const DAY_WINDOW_MS = 24 * 60 * 60 * 1000;
+  const MONEY_LEDGER_STORAGE_KEY = "dp-phone:mensajes:money-ledger-v1";
+  const QUICK_MONEY_PRESETS = [100, 250, 500, 1000, 2500];
 
   // Asegura que el icono de carita de emoji exista en DPPhoneIconify desde este JS
   if (window.DPPhoneIconify && !window.DPPhoneIconify["mood-smile"]) {
@@ -81,7 +88,7 @@
       sub: "Compartir ficha de contacto",
       icon: "address-book",
     },
-    { id: "bank", label: "Banco", sub: "Pagar o pedir dinero", icon: "coins" },
+    { id: "bank", label: "Dinero", sub: "Solicitar o enviar (1 a 1)", icon: "coins" },
     {
       id: "account",
       label: "Número de cuenta",
@@ -108,738 +115,17 @@
     { type: "Contrato", title: "Contrato de Arrendamiento · Vespucci 14" },
   ];
 
-  const RAW_CHATS = [
-    // --- 6 GRUPOS CON MUCHOS INTEGRANTES ---
-    {
-      id: "g1",
-      name: "Turno Noche · Comisaría",
-      number: "GRUPO-LSPD-01",
-      saved: true,
-      isGroup: true,
-      avatarUrl: "images/backgrounds/bg_4.webp",
-      lastTs: 1800,
-      time: "18:10",
-      preview: "Vance: Unidad 402 en persecución por Vinewood",
-      members: [
-        {
-          name: "Katherine Vance",
-          number: "555-0192-401",
-          role: "Sargento",
-          avatarUrl: "https://i.pravatar.cc/80?img=1",
-        },
-        {
-          name: "Marcus Reid",
-          number: "555-0118-204",
-          role: "Detective",
-          avatarUrl: "https://i.pravatar.cc/80?img=3",
-        },
-        {
-          name: "Elena Brooks",
-          number: "555-0118-309",
-          role: "Oficial II",
-          avatarUrl: "https://i.pravatar.cc/80?img=5",
-        },
-        {
-          name: "Devon Kane",
-          number: "555-0118-412",
-          role: "Oficial II",
-          avatarUrl: "https://i.pravatar.cc/80?img=7",
-        },
-        { name: "Clara Ortiz", number: "555-0118-518", role: "Oficial I" },
-        { name: "Tomás Herrero", number: "555-0118-622", role: "Oficial I" },
-        { name: "Nadia Soler", number: "555-0118-731", role: "Cadete" },
-        { name: "Hugo Beltrán", number: "555-0118-845", role: "Cadete" },
-        { name: "Irene Gil", number: "555-0118-901", role: "Oficial II" },
-        { name: "Raúl Sanz", number: "555-0118-944", role: "Oficial I" },
-      ],
-      seedMessages: [
-        // Ráfaga 1: Katherine Vance (3 mensajes seguidos -> solo el 1º lleva avatar y cabecera)
-        {
-          id: "g1-1",
-          mine: false,
-          sender: "Katherine Vance",
-          text: "Abriendo turno de noche. Revisad chalecos y radio.",
-          time: "17:55",
-        },
-        {
-          id: "g1-1b",
-          mine: false,
-          sender: "Katherine Vance",
-          text: "Anotad el indicativo antes de sacar patrulla.",
-          time: "17:55",
-        },
-        {
-          id: "g1-1c",
-          mine: false,
-          sender: "Katherine Vance",
-          text: "Canal 2 libre para tráfico rutinario.",
-          time: "17:56",
-        },
-        {
-          id: "g1-2",
-          mine: true,
-          sender: "Tú",
-          text: "Copiado, saliendo del garaje central.",
-          time: "17:56",
-        },
-        // Ráfaga 2: Marcus Reid (3 mensajes seguidos)
-        {
-          id: "g1-3",
-          mine: false,
-          sender: "Marcus Reid",
-          text: "Tengo informe abierto del caso del puerto.",
-          time: "18:01",
-        },
-        {
-          id: "g1-3b",
-          mine: false,
-          sender: "Marcus Reid",
-          text: "Han dejado un furgón sospechoso en el muelle 4.",
-          time: "18:02",
-        },
-        {
-          id: "g1-3c",
-          mine: false,
-          sender: "Marcus Reid",
-          text: "Voy a revisar las cámaras de seguridad ahora.",
-          time: "18:02",
-        },
-        // Ráfaga 3: Elena Brooks (3 mensajes seguidos)
-        {
-          id: "g1-4",
-          mine: false,
-          sender: "Elena Brooks",
-          text: "Patrulla 208 cubriendo Del Perro.",
-          time: "18:04",
-        },
-        {
-          id: "g1-4b",
-          mine: false,
-          sender: "Elena Brooks",
-          text: "Todo tranquilo por el paseo marítimo.",
-          time: "18:05",
-        },
-        {
-          id: "g1-4c",
-          mine: false,
-          sender: "Elena Brooks",
-          text: "Si necesitáis corte de calle, avisadme.",
-          time: "18:05",
-        },
-        {
-          id: "g1-5",
-          mine: true,
-          sender: "Tú",
-          text: "¿Necesitáis apoyo en Rockford Hills?",
-          time: "18:07",
-        },
-        // Ráfaga 4: Katherine Vance (3 mensajes seguidos al final)
-        {
-          id: "g1-6",
-          mine: false,
-          sender: "Katherine Vance",
-          text: "Unidad 402 en persecución por Vinewood",
-          time: "18:10",
-        },
-        {
-          id: "g1-6b",
-          mine: false,
-          sender: "Katherine Vance",
-          text: "Se dirigen hacia Burton a toda velocidad.",
-          time: "18:10",
-        },
-        {
-          id: "g1-6c",
-          mine: false,
-          sender: "Katherine Vance",
-          text: "Que se acerque la unidad más cercana.",
-          time: "18:11",
-        },
-      ],
-    },
-    {
-      id: "g2",
-      name: "LS Customs · Mecánicos",
-      number: "GRUPO-LSC-02",
-      saved: true,
-      isGroup: true,
-      avatarUrl: "images/backgrounds/bg_8.webp",
-      lastTs: 1750,
-      time: "17:42",
-      preview: "Conti: Traed piezas de motor y turbo",
-      members: [
-        {
-          name: "Alessandro Conti",
-          number: "555-0148-902",
-          role: "Jefe de taller",
-          avatarUrl: "https://i.pravatar.cc/80?img=11",
-        },
-        {
-          name: "Bruno Silva",
-          number: "555-0149-110",
-          role: "Chapa y pintura",
-          avatarUrl: "https://i.pravatar.cc/80?img=12",
-        },
-        {
-          name: "Carla Peña",
-          number: "555-0149-225",
-          role: "Electrónica",
-          avatarUrl: "https://i.pravatar.cc/80?img=13",
-        },
-        {
-          name: "Darío Luna",
-          number: "555-0149-338",
-          role: "Grúa 01",
-          avatarUrl: "https://i.pravatar.cc/80?img=14",
-        },
-        { name: "Enzo Rossi", number: "555-0149-449", role: "Grúa 02" },
-        { name: "Fabián Mora", number: "555-0149-560", role: "Aprendiz" },
-        { name: "Gala Rivas", number: "555-0149-671", role: "Preparación" },
-        { name: "Iván Cruz", number: "555-0149-782", role: "Mecánico" },
-      ],
-      seedMessages: [
-        {
-          id: "g2-1",
-          mine: false,
-          sender: "Darío Luna",
-          text: "He recogido un deportivo averiado en Paleto.",
-          time: "17:15",
-        },
-        {
-          id: "g2-2",
-          mine: false,
-          sender: "Carla Peña",
-          text: "El banco de potencia ya está calibrado.",
-          time: "17:22",
-        },
-        {
-          id: "g2-3",
-          mine: true,
-          sender: "Tú",
-          text: "¿Cuánto tarda la reprogramación de centralita?",
-          time: "17:30",
-        },
-        {
-          id: "g2-4",
-          mine: false,
-          sender: "Bruno Silva",
-          text: "Unos veinte minutos si no hay sorpresas.",
-          time: "17:36",
-        },
-        {
-          id: "g2-5",
-          mine: false,
-          sender: "Alessandro Conti",
-          text: "Traed piezas de motor y turbo",
-          time: "17:42",
-        },
-      ],
-    },
-    {
-      id: "g3",
-      name: "EMS · Guardias Pillbox",
-      number: "GRUPO-EMS-03",
-      saved: true,
-      isGroup: true,
-      avatarUrl: "images/backgrounds/bg_12.webp",
-      lastTs: 1700,
-      time: "16:58",
-      preview: "Lucía: Ambulancia 12 de camino a Sandy",
-      members: [
-        {
-          name: "Lucía Navarro",
-          number: "555-0177-310",
-          role: "Médico jefe",
-          avatarUrl: "https://i.pravatar.cc/80?img=16",
-        },
-        {
-          name: "Óscar Ríos",
-          number: "555-0178-101",
-          role: "Paramédico",
-          avatarUrl: "https://i.pravatar.cc/80?img=17",
-        },
-        {
-          name: "Paula Vega",
-          number: "555-0178-202",
-          role: "Trauma",
-          avatarUrl: "https://i.pravatar.cc/80?img=19",
-        },
-        {
-          name: "Rubén Marín",
-          number: "555-0178-303",
-          role: "Piloto heli",
-          avatarUrl: "https://i.pravatar.cc/80?img=20",
-        },
-        { name: "Sara León", number: "555-0178-404", role: "Enfermera" },
-        { name: "Teo Campos", number: "555-0178-505", role: "Paramédico" },
-        { name: "Vera Soto", number: "555-0178-606", role: "Urgencias" },
-        { name: "Xavi Pardo", number: "555-0178-707", role: "Rescate" },
-        { name: "Yolanda Rey", number: "555-0178-808", role: "Cirugía" },
-      ],
-      seedMessages: [
-        {
-          id: "g3-1",
-          mine: false,
-          sender: "Óscar Ríos",
-          text: "Reposición de botiquines en bahía 2.",
-          time: "16:40",
-        },
-        {
-          id: "g3-2",
-          mine: true,
-          sender: "Tú",
-          text: "Nos acercamos en cinco minutos.",
-          time: "16:45",
-        },
-        {
-          id: "g3-3",
-          mine: false,
-          sender: "Paula Vega",
-          text: "Aviso de accidente múltiple en autopista.",
-          time: "16:51",
-        },
-        {
-          id: "g3-4",
-          mine: false,
-          sender: "Lucía Navarro",
-          text: "Ambulancia 12 de camino a Sandy",
-          time: "16:58",
-        },
-      ],
-    },
-    {
-      id: "g4",
-      name: "Ruta Nocturna · Vespucci",
-      number: "GRUPO-RUTA-04",
-      saved: true,
-      isGroup: true,
-      lastTs: 1650,
-      time: "15:20",
-      preview: "Marco: Punto de encuentro en el muelle",
-      members: [
-        { name: "Marco Galán", number: "555-0131-111", role: "Organizador" },
-        { name: "Nora Méndez", number: "555-0131-222", role: "Fotógrafa" },
-        { name: "Pablo Arias", number: "555-0131-333", role: "Piloto" },
-        { name: "Rocío Lara", number: "555-0131-444", role: "Piloto" },
-        { name: "Sergio Gil", number: "555-0131-555", role: "Apoyo" },
-        { name: "Tania Sol", number: "555-0131-666", role: "Copiloto" },
-        { name: "Víctor Paz", number: "555-0131-777", role: "Piloto" },
-        { name: "Wendy Cruz", number: "555-0131-888", role: "Piloto" },
-      ],
-      seedMessages: [
-        {
-          id: "g4-1",
-          mine: false,
-          sender: "Nora Méndez",
-          text: "¿Llevamos cámara para las fotos nocturnas?",
-          time: "15:02",
-        },
-        {
-          id: "g4-2",
-          mine: true,
-          sender: "Tú",
-          text: "Sí, la ruta pasa por la costa y mirador.",
-          time: "15:09",
-        },
-        {
-          id: "g4-3",
-          mine: false,
-          sender: "Pablo Arias",
-          text: "Depósito lleno por aquí.",
-          time: "15:15",
-        },
-        {
-          id: "g4-4",
-          mine: false,
-          sender: "Marco Galán",
-          text: "Punto de encuentro en el muelle",
-          time: "15:20",
-        },
-      ],
-    },
-    {
-      id: "g5",
-      name: "Ayuntamiento · Eventos",
-      number: "GRUPO-AYTO-05",
-      saved: true,
-      isGroup: true,
-      lastTs: 1600,
-      time: "Ayer",
-      preview: "Secretaría: Permisos aprobados para el domingo",
-      members: [
-        { name: "Carmen Díaz", number: "555-0161-100", role: "Coordinadora" },
-        { name: "Luis Castro", number: "555-0161-200", role: "Notaría" },
-        { name: "Marta Vidal", number: "555-0161-300", role: "Prensa" },
-        { name: "Néstor Gil", number: "555-0161-400", role: "Logística" },
-        { name: "Olga Bosch", number: "555-0161-500", role: "Registro" },
-        { name: "Pedro Cano", number: "555-0161-600", role: "Protocolo" },
-        { name: "Quique Sanz", number: "555-0161-700", role: "Seguridad" },
-        { name: "Rosa Nieto", number: "555-0161-800", role: "Archivo" },
-      ],
-      seedMessages: [
-        {
-          id: "g5-1",
-          mine: false,
-          sender: "Luis Castro",
-          text: "Documentación revisada y sellada.",
-          time: "Ayer",
-        },
-        {
-          id: "g5-2",
-          mine: true,
-          sender: "Tú",
-          text: "Gracias Luis, avisa si falta alguna firma.",
-          time: "Ayer",
-        },
-        {
-          id: "g5-3",
-          mine: false,
-          sender: "Carmen Díaz",
-          text: "Permisos aprobados para el domingo",
-          time: "Ayer",
-        },
-      ],
-    },
-    {
-      id: "g6",
-      name: "Vecinos · Mirror Park",
-      number: "GRUPO-MP-06",
-      saved: true,
-      isGroup: true,
-      lastTs: 1550,
-      time: "Ayer",
-      preview: "Sofía: Han podado los árboles de la plaza",
-      members: [
-        { name: "Sofía Ruiz", number: "555-0182-101", role: "Vecina" },
-        { name: "Mateo Sáez", number: "555-0182-202", role: "Vecino" },
-        { name: "Valentina Ibáñez", number: "555-0182-303", role: "Vecina" },
-        { name: "Álvaro Díez", number: "555-0182-404", role: "Vecino" },
-        { name: "Belén Pastor", number: "555-0182-505", role: "Vecina" },
-        { name: "César Molina", number: "555-0182-606", role: "Vecino" },
-        { name: "Diana Ferrer", number: "555-0182-707", role: "Vecina" },
-        { name: "Emilio Roldán", number: "555-0182-808", role: "Vecino" },
-      ],
-      seedMessages: [
-        {
-          id: "g6-1",
-          mine: false,
-          sender: "Mateo Sáez",
-          text: "Por la tarde habrá barbacoa comunitaria.",
-          time: "Ayer",
-        },
-        {
-          id: "g6-2",
-          mine: true,
-          sender: "Tú",
-          text: "Me paso un rato al terminar.",
-          time: "Ayer",
-        },
-        {
-          id: "g6-3",
-          mine: false,
-          sender: "Sofía Ruiz",
-          text: "Han podado los árboles de la plaza",
-          time: "Ayer",
-        },
-      ],
-    },
-
-    // --- 8 CHATS DE CONTACTOS GUARDADOS ---
-    {
-      id: "ct1",
-      name: "Alma",
-      number: "555-0192-401",
-      saved: true,
-      avatarUrl: "https://i.pravatar.cc/80?img=5",
-      lastTs: 1500,
-      time: "02:37",
-      preview: "Pago enviado · $2.500",
-      seedMessages: [
-        { id: "ct1-1", mine: false, sender: "Alma", text: "¿Dónde estás?", time: "00:43" },
-        {
-          id: "ct1-2",
-          mine: false,
-          sender: "Alma",
-          text: "Donde tuvimos el accidente nosotros del puente",
-          time: "00:44",
-        },
-        {
-          id: "ct1-3",
-          mine: true,
-          sender: "Tú",
-          text: "Mi amor, estoy en el hospital again",
-          time: "00:45",
-        },
-        {
-          id: "ct1-6",
-          mine: true,
-          sender: "Tú",
-          type: "location",
-          place: "Vespucci Blvd / Prosperity St",
-          time: "02:30",
-        },
-        {
-          id: "ct1-7",
-          mine: true,
-          sender: "Tú",
-          type: "payment",
-          amount: "$2.500",
-          label: "PAGO ENVIADO (DEMO)",
-          time: "02:37",
-        },
-      ],
-    },
-    {
-      id: "ct2",
-      name: "Katherine Vance",
-      number: "555-0192-402",
-      saved: true,
-      avatarUrl: "https://i.pravatar.cc/80?img=1",
-      lastTs: 1450,
-      time: "17:18",
-      preview: "¿Pasamos por Legion Square?",
-      seedMessages: [],
-    },
-    {
-      id: "ct3",
-      name: "Alessandro Conti",
-      number: "555-0148-902",
-      saved: true,
-      avatarUrl: "https://i.pravatar.cc/80?img=11",
-      lastTs: 1400,
-      time: "16:20",
-      preview: "El coche ya está listo en el taller",
-      seedMessages: [],
-    },
-    {
-      id: "ct4",
-      name: "Lucía Navarro",
-      number: "555-0177-310",
-      saved: true,
-      avatarUrl: "https://i.pravatar.cc/80?img=16",
-      lastTs: 1350,
-      time: "15:05",
-      preview: "Recuerda beber agua y descansar",
-      seedMessages: [],
-    },
-    {
-      id: "ct5",
-      name: "Marco Galán",
-      number: "555-0131-111",
-      saved: true,
-      lastTs: 1300,
-      time: "13:45",
-      preview: "Te paso la foto del tramo",
-      seedMessages: [],
-    },
-    {
-      id: "ct6",
-      name: "Carmen Díaz",
-      number: "555-0161-100",
-      saved: true,
-      avatarUrl: "https://i.pravatar.cc/80?img=23",
-      lastTs: 1250,
-      time: "12:11",
-      preview: "Cita confirmada a las 18:00",
-      seedMessages: [],
-    },
-    {
-      id: "ct7",
-      name: "Sofía Ruiz",
-      number: "555-0182-101",
-      saved: true,
-      lastTs: 1200,
-      time: "11:02",
-      preview: "Nos vemos esta tarde en el parque",
-      seedMessages: [],
-    },
-    {
-      id: "ct8",
-      name: "Bruno Silva",
-      number: "555-0149-110",
-      saved: true,
-      lastTs: 1150,
-      time: "Ayer",
-      preview: "El mate negro quedó impecable",
-      seedMessages: [],
-    },
-
-    // --- 4 CHATS DE NÚMEROS SIN GUARDAR ---
-    {
-      id: "u1",
-      name: "555-0144-820",
-      number: "555-0144-820",
-      saved: false,
-      lastTs: 1100,
-      time: "16:30",
-      preview: "¿Me pasas el número o enviamos por aquí?",
-      seedMessages: [],
-    },
-    {
-      id: "u2",
-      name: "555-0133-209",
-      number: "555-0133-209",
-      saved: false,
-      lastTs: 1050,
-      time: "14:15",
-      preview: "¿Tienes la grúa libre por Vespucci?",
-      seedMessages: [],
-    },
-    {
-      id: "u3",
-      name: "555-0188-512",
-      number: "555-0188-512",
-      saved: false,
-      lastTs: 1000,
-      time: "Ayer",
-      preview: "Dejé el paquete en recepción",
-      seedMessages: [],
-    },
-    {
-      id: "u4",
-      name: "555-0195-670",
-      number: "555-0195-670",
-      saved: false,
-      lastTs: 950,
-      time: "Ayer",
-      preview: "¿Cuánto pides por el vehículo?",
-      seedMessages: [],
-    },
-  ];
-
-  const SAMPLE_LINES = [
-    "¿Sigues por la zona ahora mismo?",
-    "Vale, dame un segundo que estoy aparcando.",
-    "Acabo de pasar por delante y había bastante movimiento.",
-    "¿Te viene bien quedarnos ahí o vamos a otro lado?",
-    "He dejado el vehículo cerca de la esquina.",
-    "Confírmame cuando llegues para no esperarnos.",
-    "Menuda tarde llevamos hoy por la ciudad.",
-    "Revisa el teléfono luego que te paso un detalle.",
-    "Todo en orden por aquí, sin novedad.",
-    "Nos vemos en un rato, cuídate.",
-    "¿Has probado a pasar por la avenida principal?",
-    "Me acaba de saltar un aviso al pasar por allí.",
-  ];
-
-  let dpPhoneGalleryRows = [];
-  let dpPhoneGalleryLoading = false;
-
-  function isMediaVideoItem(item) {
-    const url = String(item?.image_url || item?.url || "")
-      .trim()
-      .toLowerCase();
-    if (typeof item?.isVideo === "boolean") return item.isVideo;
-    if (typeof window.isVideoUrl === "function") return window.isVideoUrl(url);
-    return /\.(mp4|webm|ogg|mov)(\?|$)/i.test(url);
-  }
-
-  async function refreshGalleryFromDb() {
-    if (dpPhoneGalleryLoading) return;
-    const imei = window.PhoneData?.imei;
-    if (!imei || typeof window.nui !== "function") return;
-    dpPhoneGalleryLoading = true;
-    try {
-      const rows = await window.nui("getGalleryPhotos", { imei });
-      if (Array.isArray(rows)) {
-        dpPhoneGalleryRows = rows;
-        window.DPPhoneGalleryDbCache = rows;
-        if (msgState.mediaPickerOpen) {
-          renderMessagesApp();
-        }
-      }
-    } catch (err) {
-      console.error("[Mensajes] Error leyendo dp_phone_gallery:", err);
-    } finally {
-      dpPhoneGalleryLoading = false;
-    }
-  }
-
-  function getGalleryMediaForMessages() {
-    const source =
-      Array.isArray(window.DPPhoneGalleryDbCache) && window.DPPhoneGalleryDbCache.length
-        ? window.DPPhoneGalleryDbCache
-        : dpPhoneGalleryRows;
-
-    return (Array.isArray(source) ? source : [])
-      .map((it, idx) => ({
-        id: it?.id ?? `gal-${idx}`,
-        url: String(it?.image_url || "").trim(),
-        date: it?.date || "",
-        video: isMediaVideoItem(it),
-      }))
-      .filter((it) => Boolean(it.url));
-  }
-
-  const MAX_ATTACH_MEDIA = 5;
-
-  function renderMediaPicker() {
-    if (!msgState.mediaPickerOpen) return "";
-    const items = getGalleryMediaForMessages();
-    const selList = Array.isArray(msgState.selectedMedia) ? msgState.selectedMedia : [];
-
-    return `
-      <div class="m2-media-sheet" role="dialog" aria-label="Fotos y vídeos de galería">
-        <div class="m2-media-sheet-head">
-          <span>ADJUNTAR MULTIMEDIA · ${selList.length}/${MAX_ATTACH_MEDIA} SELECCIONADOS</span>
-          <div class="m2-media-head-actions">
-            ${
-              selList.length
-                ? `<button type="button" class="m2-media-clear-sel" id="m2-clear-selected-media">Limpiar</button>`
-                : ""
-            }
-            <button type="button" class="m2-icon-sq" id="m2-close-media-picker" title="Cerrar">
-              ${icon("x", "ui-icon")}
-            </button>
-          </div>
-        </div>
-
-        <div class="m2-media-grid">
-          ${
-            items.length
-              ? items
-                  .map((m) => {
-                    const idx = selList.findIndex((s) => s.url === m.url);
-                    const isPicked = idx !== -1;
-                    return `
-                <button
-                  type="button"
-                  class="m2-media-thumb ${m.video ? "is-video" : ""} ${isPicked ? "is-selected" : ""}"
-                  data-m2-toggle-media-url="${esc(m.url)}"
-                  data-m2-toggle-media-video="${m.video ? "1" : "0"}"
-                  title="${isPicked ? "Quitar selección" : "Seleccionar"} (${esc(m.date)})"
-                >
-                  ${
-                    m.video
-                      ? `<video src="${esc(m.url)}" preload="metadata" muted playsinline></video>
-                         <span class="m2-media-vid-badge">${icon("player-play", "ui-icon")}<span>VÍDEO</span></span>`
-                      : `<img src="${esc(m.url)}" alt="Galería" loading="lazy" referrerpolicy="no-referrer" />`
-                  }
-                  ${isPicked ? `<span class="m2-media-pick-num">${idx + 1}</span>` : ""}
-                </button>
-              `;
-                  })
-                  .join("")
-              : `<div class="m2-media-empty">No hay fotos ni vídeos en Galería.</div>`
-          }
-        </div>
-      </div>
-    `;
-  }
-
-  const DAY_MS = 24 * 60 * 60 * 1000;
-
-  function formatDayKey(dateObj) {
-    const d = String(dateObj.getDate()).padStart(2, "0");
-    const m = String(dateObj.getMonth() + 1).padStart(2, "0");
-    const y = dateObj.getFullYear();
-    return `${d}/${m}/${y}`;
+  function formatDayKey(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
   }
 
   function formatMessageDayLabel(msg) {
     const now = new Date();
     const todayKey = formatDayKey(now);
-    const yesterday = new Date(now.getTime() - DAY_MS);
+    const yesterday = new Date(now.getTime() - DAY_WINDOW_MS);
     const yesterdayKey = formatDayKey(yesterday);
 
     let msgDate = null;
@@ -859,81 +145,53 @@
     return msgKey;
   }
 
-  function buildRandomHistory(chat) {
-    const totalCount = 50 + Math.floor(Math.random() * 11); // Entre 50 y 60 mensajes
-    const pool =
-      Array.isArray(chat.members) && chat.members.length
-        ? chat.members.map((m) => m.name)
-        : [chat.name];
-    const generated = [];
-    const nowMs = Date.now();
-    // Reparte los mensajes a lo largo de varios días hacia atrás (hasta ~10 días)
-    const spanMs = 10 * DAY_MS;
-
-    for (let i = 0; i < totalCount; i++) {
-      const ratio = totalCount > 1 ? i / (totalCount - 1) : 1;
-      const ts = nowMs - spanMs + Math.floor(ratio * spanMs);
-      const dt = new Date(ts);
-      const mine = Math.random() < 0.45;
-      const sender = mine ? "Tú" : pool[i % pool.length];
-      const text = SAMPLE_LINES[(i * 7 + chat.name.length) % SAMPLE_LINES.length];
-      const hour = String(dt.getHours()).padStart(2, "0");
-      const min = String(dt.getMinutes()).padStart(2, "0");
-
-      const statuses = ["sending", "failed", "sent", "delivered", "read"];
-      const status = mine ? statuses[i % statuses.length] : undefined;
-
-      generated.push({
-        id: `${chat.id}-gen-${i}`,
-        mine,
-        sender,
-        text,
-        status,
-        timestamp: ts,
-        time: `${hour}:${min}`,
-      });
-    }
-
-    const seeded = (chat.seedMessages || []).map((m, idx) => ({
-      timestamp: m.timestamp || nowMs - (chat.seedMessages.length - idx) * 60000,
-      ...m,
-    }));
-
-    return [...generated, ...seeded];
-  }
-
-  const CHATS = RAW_CHATS.map((c) => ({
-    ...c,
-    messages: buildRandomHistory(c),
-  }));
+  const CHATS = [];
+  let databaseContacts = [];
 
   const myProfile = {
-    name: "Mi Perfil",
-    number: "555-0100-777",
+    name: "Mi línea",
+    number: "",
     avatarUrl: "",
   };
 
   const msgState = {
-    activeChatId: "c1",
+    activeChatId: null,
     search: "",
     draft: "",
     replyTo: null,
     plusMenuOpen: false,
     mediaPickerOpen: false,
-    selectedMedia: [], // Máximo 5 elementos: { url, video }
-    subPicker: null, // null | "bank" | "account" | "docs" | "emoji"
+    galleryItems: [],
+    galleryLoading: false,
+    selectedMedia: [],
+    subPicker: null,
+    requestAmountInput: "",
+    sendAmountInput: "",
     emojiTab: "emoji",
     recentEmojis: null,
-    msgContext: null, // { msgId, x, y } para mensajes propios (mine)
+    msgContext: null,
     editingMsgId: null,
     editingProfile: false,
+    voiceRecording: false,
+    voicePaused: false,
+    voiceSeconds: 0,
+    voiceBars: [],
     liveTracking: false,
     liveTick: 1,
+    listScrollTop: 0,
     resetListScroll: false,
     keepDraftFocus: false,
     notice: "",
+    newChatOpen: false,
+    conversationsReady: false,
+    loading: false,
+    loadingProgress: 0,
+    sending: false,
   };
 
+  let databaseLoadVersion = 0;
+  let historyLoadVersion = 0;
+  let loadingProgressTimer = null;
   let nextTs = 5000;
 
   function touchChat(chat, previewText, timeStr = "Ahora") {
@@ -943,7 +201,519 @@
     if (previewText) chat.preview = previewText;
   }
 
-  let liveSimTimer = null;
+  function getEffectiveChatTimestamp(chat) {
+    const nowLimit = Date.now() + 60000;
+    const ts = Number(chat?.lastTs ?? 0);
+    return ts > nowLimit ? 0 : ts;
+  }
+
+  function sortChatsWhatsAppStyle(chatsArray) {
+    return chatsArray.sort((a, b) => {
+      const unreadA = Number(a?.unread ?? 0) > 0 ? 1 : 0;
+      const unreadB = Number(b?.unread ?? 0) > 0 ? 1 : 0;
+      if (unreadA !== unreadB) {
+        return unreadB - unreadA;
+      }
+
+      const tsA = getEffectiveChatTimestamp(a);
+      const tsB = getEffectiveChatTimestamp(b);
+      if (tsA !== tsB) {
+        return tsB - tsA;
+      }
+
+      const idA = Number(a?.lastMsgId ?? 0);
+      const idB = Number(b?.lastMsgId ?? 0);
+      if (idA !== idB) {
+        return idB - idA;
+      }
+
+      return Number(b?.lastTs ?? 0) - Number(a?.lastTs ?? 0);
+    });
+  }
+
+  function bumpChatToTop(chat, previewText, timeStr = "Ahora", { isUnread = false } = {}) {
+    if (!chat) return;
+    const maxTs = CHATS.reduce(
+      (max, entry) => Math.max(max, getEffectiveChatTimestamp(entry)),
+      Date.now(),
+    );
+    chat.lastTs = maxTs + 1;
+    chat.time = timeStr;
+    if (isUnread) {
+      chat.unread = (Number(chat.unread) || 0) + 1;
+    } else {
+      chat.unread = 0;
+    }
+    if (previewText) {
+      chat.preview = chat.isGroup && !isUnread ? `Tú: ${previewText}` : previewText;
+    }
+    sortChatsWhatsAppStyle(CHATS);
+  }
+
+  function promoteReadChatToTopOfRecent(chat) {
+    if (!chat) return;
+    const wasUnread = Number(chat.unread) > 0;
+    chat.unread = 0;
+    if (wasUnread) {
+      const maxTs = CHATS.reduce(
+        (max, entry) => Math.max(max, getEffectiveChatTimestamp(entry)),
+        Date.now(),
+      );
+      chat.lastTs = maxTs + 1;
+      sortChatsWhatsAppStyle(CHATS);
+    }
+  }
+
+  const EMPTY_CHAT = {
+    id: null,
+    name: "Selecciona un chat",
+    number: "",
+    preview: "",
+    time: "",
+    messages: [],
+    isPlaceholder: true,
+  };
+
+  function parseMessageTime(value) {
+    if (typeof value === "number" && Number.isFinite(value)) return value;
+    if (!value) return 0;
+    const raw = String(value).trim();
+    if (/^\d+$/.test(raw)) {
+      const num = Number(raw);
+      return num < 1e12 ? num * 1000 : num;
+    }
+    const parsed = new Date(raw.replace(" ", "T")).getTime();
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+
+  function formatConversationTime(timestamp, fallback = "") {
+    const date = new Date(timestamp);
+    if (Number.isNaN(date.getTime())) return fallback;
+    const today = new Date();
+    if (formatDayKey(date) === formatDayKey(today)) {
+      return date.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+    }
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+    if (formatDayKey(date) === formatDayKey(yesterday)) return "Ayer";
+    return date.toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit" });
+  }
+
+  function databaseList(value, label) {
+    if (Array.isArray(value)) return value;
+    if (value && typeof value === "object" && Object.keys(value).length === 0) return [];
+    throw new Error(`El servidor devolvió una lista de ${label} no válida.`);
+  }
+
+  function mapDatabaseMessage(row, chat) {
+    const timestamp = parseMessageTime(row.time);
+    const location = typeof row.location === "string" ? row.location.split(",") : [];
+    const x = location.length === 2 ? Number(location[0]) : NaN;
+    const y = location.length === 2 ? Number(location[1]) : NaN;
+    const image = typeof row.image === "string" ? row.image : "";
+    const mediaType = row.mediaType || (image ? "image" : "");
+    const mediaDuration = Number(row.mediaDuration) || 0;
+    const hasLocation = Number.isFinite(x) && Number.isFinite(y);
+    const date = new Date(timestamp);
+
+    return {
+      id: row.id,
+      mine: row.mine === true || row.mine === 1,
+      sender: row.sender || (row.mine ? "Tú" : chat.name),
+      text: row.text || "",
+      type: mediaType || (hasLocation ? "location" : "text"),
+      mediaUrl: image,
+      audioUrl: mediaType === "audio" ? image : "",
+      audioDuration: mediaDuration ? formatVoiceClock(mediaDuration) : "00:00",
+      x,
+      y,
+      place: hasLocation ? `${x.toFixed(2)}, ${y.toFixed(2)}` : "",
+      zone: "Los Santos",
+      read: row.read === true || row.read === 1,
+      status:
+        row.status ||
+        (row.read ? "read" : row.delivered ? "delivered" : row.mine ? "sent" : undefined),
+      timestamp,
+      time: date.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }),
+    };
+  }
+
+  function mapDatabaseConversation(row, previousChats, contacts) {
+    const number = String(row.number || "");
+    const isGroup = Boolean(row.isGroup);
+    const groupId = isGroup ? Number(row.groupId) : null;
+    const id = isGroup ? `group:${groupId}` : number;
+    const previous = previousChats.find((chat) => chat.id === id);
+    const contact = contacts.find((entry) => entry.number === number);
+    const rawLast = row.last && typeof row.last === "object" ? row.last : null;
+    const last = rawLast
+      ? mapDatabaseMessage(
+          {
+            ...rawLast,
+            time: rawLast.timestamp ?? rawLast.time ?? rawLast.created_at,
+          },
+          { name: contact?.name || number },
+        )
+      : null;
+
+    const lastPreview =
+      last?.text ||
+      (last?.type === "image"
+        ? "Foto"
+        : last?.type === "video"
+          ? "Vídeo"
+          : last?.type === "audio"
+            ? "Nota de voz"
+            : last?.type === "location"
+              ? "Ubicación compartida"
+              : "");
+
+    const serverMsgId = Number(rawLast?.id) || 0;
+    const prevMsgId = Number(previous?.lastMsgId) || 0;
+    const serverTs = last?.timestamp || 0;
+    const prevTs = Number(previous?.lastTs) || 0;
+
+    const resolvedLastTs =
+      serverMsgId >= prevMsgId ? Math.max(serverTs, prevTs) : Math.max(prevTs, serverTs);
+
+    return {
+      id,
+      number,
+      groupId,
+      isGroup,
+      name: row.name || contact?.name || number,
+      avatarUrl: row.avatarUrl || contact?.avatarUrl || "",
+      members: Array.isArray(row.members) ? row.members : [],
+      saved: isGroup || Boolean(contact),
+      unread: Number(row.unread) || 0,
+      lastTs: resolvedLastTs,
+      lastMsgId: Math.max(serverMsgId, prevMsgId),
+      time: last ? formatConversationTime(last.timestamp, last.time) : previous?.time || "",
+      preview:
+        isGroup && last
+          ? `${last.mine ? "Tú" : last.sender}: ${lastPreview}`
+          : lastPreview || previous?.preview || "",
+      historyLoaded: Boolean(previous?.historyLoaded),
+      messages: previous?.messages?.length ? previous.messages : last ? [last] : [],
+    };
+  }
+
+  function getActiveChat() {
+    return CHATS.find((chat) => chat.id === msgState.activeChatId) || null;
+  }
+
+  async function loadMessagesForChat(chat, { showProgress = false } = {}) {
+    if (!chat || chat.pending) return;
+    const loadVersion = ++historyLoadVersion;
+    if (loadingProgressTimer) {
+      clearInterval(loadingProgressTimer);
+      loadingProgressTimer = null;
+    }
+
+    msgState.activeChatId = chat.id;
+    msgState.notice = "";
+    msgState.loading = false;
+    msgState.loadingProgress = 0;
+    renderMessagesApp();
+    scrollMessagesToBottom();
+
+    let loadingSucceeded = false;
+    try {
+      if (typeof window.nui !== "function") {
+        throw new Error("La conexión con la base de datos del teléfono no está disponible.");
+      }
+      const rows = chat.isGroup
+        ? await window.nui("getGroupMessages", { groupId: chat.groupId })
+        : await window.nui("getMessages", { number: chat.number });
+      if (loadVersion !== historyLoadVersion) return;
+      const activeChat = CHATS.find((entry) => entry.id === chat.id);
+      if (activeChat) {
+        const hadUnread = Number(activeChat.unread) > 0;
+        activeChat.messages = databaseList(rows, "mensajes").map((row) =>
+          mapDatabaseMessage(row, activeChat),
+        );
+        activeChat.historyLoaded = true;
+        if (hadUnread) {
+          promoteReadChatToTopOfRecent(activeChat);
+        } else {
+          activeChat.unread = 0;
+        }
+      }
+      loadingSucceeded = true;
+    } catch (error) {
+      console.error("[Mensajes] No se pudo cargar el historial de la conversación.", error);
+      if (loadVersion === historyLoadVersion) {
+        msgState.notice = error.message || "No se pudo cargar el historial.";
+      }
+    } finally {
+      if (loadingProgressTimer) {
+        clearInterval(loadingProgressTimer);
+        loadingProgressTimer = null;
+      }
+      if (loadVersion === historyLoadVersion) {
+        msgState.loading = false;
+        msgState.loadingProgress = 0;
+        if (loadingSucceeded) {
+          renderMessagesApp();
+          scrollMessagesToBottom();
+        }
+      }
+    }
+  }
+
+  function updateLoadingProgress() {
+    const progress = msgState.loadingProgress;
+    document.querySelectorAll(".m2-loading-state").forEach((state) => {
+      const bar = state.querySelector(".m2-loading-bar");
+      const fill = bar?.querySelector("span");
+      const label = state.querySelector(".m2-loading-percent");
+      if (bar) bar.setAttribute("aria-valuenow", String(progress));
+      if (fill) fill.style.width = `${progress}%`;
+      if (label) label.textContent = `${progress}%`;
+    });
+  }
+
+  function cancelChatHistoryLoad() {
+    historyLoadVersion += 1;
+    if (loadingProgressTimer) {
+      clearInterval(loadingProgressTimer);
+      loadingProgressTimer = null;
+    }
+    msgState.loading = false;
+    msgState.loadingProgress = 0;
+  }
+
+  async function loadMessagesFromDatabase(selectNumber) {
+    const loadVersion = ++databaseLoadVersion;
+    renderMessagesApp();
+    try {
+      if (typeof window.nui !== "function") {
+        throw new Error("La conexión con la base de datos del teléfono no está disponible.");
+      }
+
+      const [phoneData, conversations] = await Promise.all([
+        window.nui("getCommsData", {}),
+        window.nui("getConversations", {}),
+      ]);
+      if (loadVersion !== databaseLoadVersion) return;
+      if (!phoneData || typeof phoneData !== "object") {
+        throw new Error("No se pudieron cargar los datos de la SIM.");
+      }
+      myProfile.number = phoneData.number || "";
+      if (phoneData.locked) {
+        cancelChatHistoryLoad();
+        databaseContacts = [];
+        CHATS.splice(0, CHATS.length);
+        msgState.activeChatId = null;
+        msgState.conversationsReady = true;
+        msgState.notice = "Desbloquea el teléfono para ver tus mensajes.";
+        renderMessagesApp();
+        return;
+      }
+      if (!phoneData.number) {
+        cancelChatHistoryLoad();
+        databaseContacts = [];
+        CHATS.splice(0, CHATS.length);
+        msgState.activeChatId = null;
+        msgState.conversationsReady = true;
+        msgState.notice = "Inserta una SIM para ver tus mensajes y contactos.";
+        renderMessagesApp();
+        return;
+      }
+
+      const conversationRows = databaseList(conversations, "conversaciones");
+      databaseContacts = databaseList(phoneData.contacts, "contactos").map((contact) => ({
+        ...contact,
+        avatarUrl: contact.avatarUrl || contact.avatar_url || "",
+      }));
+      msgState.conversationsReady = true;
+      const oldChats = CHATS.slice();
+      const loadedChats = conversationRows.map((row) =>
+        mapDatabaseConversation(row, oldChats, databaseContacts),
+      );
+      const pendingChats = oldChats.filter(
+        (chat) => chat.pending && !loadedChats.some((loaded) => loaded.number === chat.number),
+      );
+      CHATS.splice(0, CHATS.length, ...loadedChats, ...pendingChats);
+
+      const activeChat =
+        (selectNumber != null
+          ? CHATS.find((chat) => chat.id === selectNumber || chat.number === selectNumber)
+          : null) ||
+        (selectNumber == null
+          ? CHATS.find((chat) => chat.id === msgState.activeChatId)
+          : null) ||
+        null;
+      if (activeChat?.pending) {
+        const contact = databaseContacts.find((entry) => entry.number === activeChat.number);
+        if (contact) {
+          activeChat.name = contact.name;
+          activeChat.saved = true;
+        }
+      }
+      msgState.activeChatId = activeChat?.id || null;
+      msgState.notice = "";
+      renderMessagesApp();
+      return activeChat;
+    } catch (error) {
+      console.error("[Mensajes] No se pudieron sincronizar chats y mensajes con SQL.", error);
+      if (loadVersion === databaseLoadVersion) {
+        msgState.notice = error.message || "No se pudieron cargar los mensajes.";
+        renderMessagesApp();
+      }
+    }
+  }
+
+  function startChatWithNumber(rawNumber, rawName = "") {
+    if (!myProfile.number) {
+      msgState.notice = "Necesitas una SIM activa para iniciar una conversación.";
+      msgState.newChatOpen = false;
+      renderMessagesApp();
+      return;
+    }
+    const digits = String(rawNumber || "").replace(/\D/g, "");
+    if (digits.length !== 10) {
+      msgState.notice = "Escribe un número válido de 10 cifras.";
+      renderMessagesApp();
+      return;
+    }
+
+    const number = `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
+    const contact = databaseContacts.find((entry) => entry.number === number);
+    let chat = CHATS.find((entry) => entry.number === number);
+    if (!chat) {
+      chat = {
+        id: number,
+        number,
+        name: contact?.name || String(rawName || "").trim() || number,
+        saved: Boolean(contact),
+        pending: true,
+        unread: 0,
+        lastTs: Date.now(),
+        time: "",
+        preview: "Inicia una conversación",
+        messages: [],
+      };
+      CHATS.unshift(chat);
+    } else if (contact) {
+      chat.name = contact.name;
+      chat.saved = true;
+    } else if (rawName.trim()) {
+      chat.name = rawName.trim();
+    }
+
+    msgState.activeChatId = chat.id;
+    msgState.newChatOpen = false;
+    msgState.notice = "";
+    msgState.draft = "";
+    renderMessagesApp();
+  }
+
+  async function sendChatMessage(
+    chat,
+    text,
+    image,
+    shareLocation = false,
+    mediaType = "image",
+    mediaDuration = null,
+  ) {
+    if (!chat || !chat.number || msgState.sending) return;
+    msgState.sending = true;
+    const now = Date.now();
+    const optimisticMessage = {
+      id: `pending-${now}-${Math.random().toString(36).slice(2, 8)}`,
+      mine: true,
+      sender: "Tú",
+      text: text || (shareLocation ? "Ubicación compartida" : ""),
+      type: image ? mediaType : "text",
+      mediaUrl: image || "",
+      audioUrl: image && mediaType === "audio" ? image : "",
+      audioDuration: mediaDuration ? formatVoiceClock(mediaDuration) : "00:00",
+      read: false,
+      status: "sending",
+      timestamp: now,
+      time: new Date(now).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }),
+    };
+    chat.messages.push(optimisticMessage);
+    const optimisticPreview =
+      text ||
+      (image
+        ? mediaType === "video"
+          ? "Vídeo"
+          : mediaType === "audio"
+            ? "Nota de voz"
+            : "Foto"
+        : "Ubicación compartida");
+    bumpChatToTop(chat, optimisticPreview, "Ahora", { isUnread: false });
+    msgState.resetListScroll = true;
+    renderMessagesApp();
+    scrollMessagesToBottom();
+    try {
+      const payload = {
+        text: text || "",
+        image: image || null,
+        mediaType: image ? mediaType : null,
+        mediaDuration: image && mediaType === "audio" ? mediaDuration : null,
+        shareLocation,
+      };
+      if (chat.isGroup) {
+        payload.groupId = chat.groupId;
+      } else {
+        payload.number = chat.number;
+      }
+      const result = await window.nui(
+        chat.isGroup ? "sendGroupMessage" : "sendMessage",
+        payload,
+      );
+      if (!result?.ok || !result.message) {
+        throw new Error(result?.message || "No se pudo enviar el mensaje.");
+      }
+
+      const savedMessage = mapDatabaseMessage(result.message, chat);
+      const pendingIndex = chat.messages.findIndex(
+        (message) => message.id === optimisticMessage.id,
+      );
+      if (pendingIndex >= 0) chat.messages[pendingIndex] = savedMessage;
+      const previewText =
+        savedMessage.text ||
+        (savedMessage.type === "image"
+          ? "Foto"
+          : savedMessage.type === "video"
+            ? "Vídeo"
+            : savedMessage.type === "audio"
+              ? "Nota de voz"
+              : savedMessage.type === "location"
+                ? "Ubicación compartida"
+                : "");
+      bumpChatToTop(chat, previewText, "Ahora");
+      msgState.draft = "";
+      msgState.selectedMedia = [];
+      msgState.mediaPickerOpen = false;
+      msgState.replyTo = null;
+      msgState.subPicker = null;
+      msgState.resetListScroll = true;
+      msgState.notice = "";
+      await loadMessagesFromDatabase(chat.id);
+      const refreshedChat = CHATS.find((entry) => entry.id === chat.id);
+      if (refreshedChat) {
+        bumpChatToTop(refreshedChat, previewText, "Ahora");
+        renderMessagesApp();
+      }
+      scrollMessagesToBottom();
+    } catch (error) {
+      const pendingIndex = chat.messages.findIndex(
+        (message) => message.id === optimisticMessage.id,
+      );
+      if (pendingIndex >= 0) chat.messages[pendingIndex].status = "failed";
+      console.error("[Mensajes] No se pudo guardar el mensaje en SQL.", error);
+      msgState.notice = error.message || "No se pudo enviar el mensaje.";
+      renderMessagesApp();
+      scrollMessagesToBottom();
+    } finally {
+      msgState.sending = false;
+      renderMessagesApp();
+    }
+  }
 
   const esc = (v) =>
     String(v ?? "").replace(
@@ -1050,62 +820,23 @@
     scrollMessagesToBottom();
   }
 
-  function touchChat(chat, previewText, timeStr = "Ahora") {
-    chat.lastTs = ++nextTs;
-    chat.time = timeStr;
-    if (previewText) chat.preview = previewText;
-  }
-
-  function startLiveLocationSim(chat) {
-    msgState.liveTracking = true;
-    msgState.liveTick += 1;
-    const spots = [
-      "Legion Square · Punto A (en movimiento)",
-      "Alta St / Power St · Punto B (actualizado)",
-      "Pillbox Hill · Punto C (en vivo)",
-    ];
-    const place = spots[msgState.liveTick % spots.length];
-    chat.messages.push({
-      id: `m-${Date.now()}`,
-      mine: true,
-      sender: "Tú",
-      type: "live-location",
-      place,
-      time: "Ahora",
-    });
-    touchChat(chat, "Ubicación en vivo activa");
-    msgState.notice = `Ubicación en vivo: ${place} (el punto se actualiza al moverte)`;
-
-    if (!liveSimTimer) {
-      liveSimTimer = setInterval(() => {
-        if (!msgState.liveTracking) {
-          clearInterval(liveSimTimer);
-          liveSimTimer = null;
-        } else {
-          msgState.liveTick += 1;
-        }
-      }, 6000);
-    }
-  }
-
   const GROUP_MEMBER_COLORS = [
-    "#6be585",
-    "#60a5fa",
-    "#f59e0b",
-    "#f472b6",
-    "#a78bfa",
-    "#34d399",
-    "#fb7185",
-    "#38bdf8",
-    "#facc15",
-    "#c084fc",
-    "#4ade80",
-    "#fb923c",
-    "#2dd4bf",
-    "#e879f9",
+    "#f4f4f5",
+    "#e4e4e7",
+    "#d4d4d8",
+    "#a1a1aa",
+    "#71717a",
+    "#52525b",
+    "#c7c7cc",
+    "#99999f",
+    "#ececef",
+    "#b5b5bb",
+    "#82828a",
+    "#dadade",
+    "#66666d",
+    "#f8f8f8",
   ];
 
-  // Mapa por grupo: groupId -> { [memberKey]: { color, secondaryColor } }
   const groupMemberColorRegistry = new Map();
 
   function getGroupMemberPalette(chat, memberName, memberNumber = "") {
@@ -1125,7 +856,6 @@
       GROUP_MEMBER_COLORS.find((c) => !usedColors.has(c)) ||
       GROUP_MEMBER_COLORS[mapForGroup.size % GROUP_MEMBER_COLORS.length];
 
-    // Segundo color distinto para el número cuando no está guardado en contactos
     const idx = GROUP_MEMBER_COLORS.indexOf(availableColor);
     const secondaryColor =
       GROUP_MEMBER_COLORS[(idx + 5) % GROUP_MEMBER_COLORS.length] || "#9ca3af";
@@ -1173,7 +903,6 @@
           members.findIndex((m) => m.name === senderName) < 4;
 
     const palette = getGroupMemberPalette(chat, profileName, contactNumber);
-    // Foto de perfil de ejemplo si está agregado (o la que venga de DB en foundMember.avatarUrl)
     const avatarUrl = isSavedContact
       ? foundMember?.avatarUrl ||
         `https://i.pravatar.cc/80?u=${encodeURIComponent(contactNumber)}`
@@ -1311,6 +1040,79 @@
           <button type="button" class="m2-pay-cta" data-m2-demo="Pagar solicitud de ${esc(m.amount)} (demo)">Pagar</button>
         </div>
       `;
+    } else if (m.type === "audio") {
+      const durLabel = m.audioDuration || "00:05";
+      const waveBarsHtml = Array.from({ length: 24 }, (_, idx) => {
+        const h = 28 + ((idx * 19) % 68);
+        return `<span class="m2-audio-wave-bar" style="height:${h}%"></span>`;
+      }).join("");
+
+      inner = `
+        <div class="m2-audio-card" data-m2-audio-msg="${esc(m.id)}" data-m2-audio-src="${esc(m.audioUrl || "")}" data-m2-audio-dur="${esc(durLabel)}">
+          <div class="m2-audio-card-head">
+            <span class="m2-audio-tag">
+              ${icon("microphone", "ui-icon")}
+              <span>NOTA DE VOZ</span>
+            </span>
+            <button
+              type="button"
+              class="m2-audio-save-btn"
+              data-m2-audio-save="1"
+              title="Guardar en tu equipo (próximamente)"
+            >
+              ${icon("download", "ui-icon")}
+              <span>Guardar</span>
+            </button>
+          </div>
+
+          <div class="m2-audio-main-row">
+            <button
+              type="button"
+              class="m2-audio-play-btn"
+              data-m2-audio-toggle="1"
+              title="Reproducir / Pausar"
+            >
+              ${icon("player-play", "ui-icon")}
+            </button>
+
+            <div class="m2-audio-timeline-col">
+              <div class="m2-audio-wave-strip" aria-hidden="true">
+                ${waveBarsHtml}
+              </div>
+              <div class="m2-audio-track" data-m2-audio-seek="1" title="Buscar posición">
+                <div class="m2-audio-fill" style="width:0%"></div>
+              </div>
+              <div class="m2-audio-times">
+                <span class="m2-audio-cur">0:00</span>
+                <span class="m2-audio-tot">${esc(durLabel)}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="m2-audio-vol-row">
+            <button
+              type="button"
+              class="m2-audio-vol-btn"
+              data-m2-audio-mute="1"
+              title="Silenciar / Activar volumen"
+            >
+              ${icon("volume", "ui-icon")}
+            </button>
+            <input
+              type="range"
+              class="m2-audio-vol-slider"
+              data-m2-audio-vol="1"
+              min="0"
+              max="100"
+              value="85"
+              aria-label="Volumen del audio"
+            />
+            <span class="m2-audio-vol-pct">85%</span>
+          </div>
+
+          <audio class="m2-audio-hidden-el" preload="auto" src="${esc(m.audioUrl || "")}"></audio>
+        </div>
+      `;
     } else if (Array.isArray(m.mediaItems) && m.mediaItems.length) {
       const countCls = `count-${Math.min(5, Math.max(1, m.mediaItems.length))}`;
       const mediaCells = m.mediaItems
@@ -1355,6 +1157,7 @@
         <div class="m2-media-msg-box">
           <img src="${esc(m.mediaUrl || "")}" alt="Foto enviada" loading="lazy" referrerpolicy="no-referrer" />
         </div>
+        ${m.text ? `<p class="m2-msg-flow">${esc(m.text)}</p>` : ""}
       `;
     } else {
       inner = `
@@ -1410,7 +1213,6 @@
         `;
       }
     } else if (isGroupOther && isContinued) {
-      // Espaciador invisible del mismo ancho del avatar (28px + 8px gap) para alinear el bocadillo
       groupAvatarHtml = `<div class="m2-msg-member-spacer" aria-hidden="true"></div>`;
     }
 
@@ -1461,6 +1263,98 @@
         </div>
       </div>
     `;
+  }
+
+  function isMessageVideoUrl(url) {
+    return /\.(webm|mp4|mov)(\?.*)?$/i.test(String(url || "").trim());
+  }
+
+  function renderMediaPicker() {
+    if (!msgState.mediaPickerOpen) return "";
+
+    const selectedUrls = new Set(
+      Array.isArray(msgState.selectedMedia)
+        ? msgState.selectedMedia.map((media) => media.url)
+        : [],
+    );
+    const galleryItems = (
+      Array.isArray(msgState.galleryItems) ? msgState.galleryItems : []
+    ).filter((item) => typeof item?.image_url === "string" && item.image_url.trim());
+    const mediaGrid = msgState.galleryLoading
+      ? `<p class="m2-media-empty">Cargando galería…</p>`
+      : galleryItems.length
+        ? galleryItems
+            .map((item) => {
+              const url = String(item?.image_url || "").trim();
+              if (!url) return "";
+              const video = isMessageVideoUrl(url);
+              const selected = selectedUrls.has(url);
+              return `
+                <button
+                  type="button"
+                  class="m2-media-thumb${selected ? " is-selected" : ""}"
+                  data-m2-toggle-media-url="${esc(url)}"
+                  data-m2-toggle-media-video="${video ? "1" : "0"}"
+                  aria-pressed="${selected}"
+                  title="${video ? "Seleccionar vídeo" : "Seleccionar foto"}"
+                >
+                  ${
+                    video
+                      ? `<video src="${esc(url)}" muted preload="metadata" playsinline></video>`
+                      : `<img src="${esc(url)}" alt="Foto de la galería" loading="lazy" referrerpolicy="no-referrer" />`
+                  }
+                  ${selected ? `<span class="m2-media-selected-mark">✓</span>` : ""}
+                </button>
+              `;
+            })
+            .join("")
+        : `<p class="m2-media-empty">No hay fotos ni vídeos en la galería.</p>`;
+
+    return `
+      <div class="m2-media-sheet" role="dialog" aria-label="Seleccionar multimedia">
+        <div class="m2-media-sheet-head">
+          <span class="m2-media-gal-label">GALERÍA · FOTOS Y VÍDEOS</span>
+          <div class="m2-media-sheet-actions">
+            ${
+              selectedUrls.size
+                ? `<button type="button" class="m2-btn-chip light" id="m2-clear-selected-media">Quitar selección</button>`
+                : ""
+            }
+            <button type="button" class="m2-btn-chip light" id="m2-close-media-picker">Cerrar</button>
+          </div>
+        </div>
+        <div class="m2-media-grid">${mediaGrid}</div>
+      </div>
+    `;
+  }
+
+  async function refreshGalleryFromDb() {
+    if (msgState.galleryLoading) return;
+
+    if (Array.isArray(window.DPPhoneGalleryDbCache)) {
+      msgState.galleryItems = window.DPPhoneGalleryDbCache;
+    }
+    if (typeof window.nui !== "function") {
+      msgState.notice = "No se puede cargar la galería fuera del teléfono del juego.";
+      renderMessagesApp();
+      return;
+    }
+
+    msgState.galleryLoading = true;
+    renderMessagesApp();
+    try {
+      const rows = await window.nui("getGalleryPhotos", { imei: window.PhoneData?.imei });
+      if (!Array.isArray(rows)) {
+        throw new Error("El servidor devolvió una respuesta de galería no válida.");
+      }
+      msgState.galleryItems = rows;
+    } catch (error) {
+      console.error("[Mensajes] No se pudo cargar la galería.", error);
+      msgState.notice = error.message || "No se pudo cargar la galería.";
+    } finally {
+      msgState.galleryLoading = false;
+      renderMessagesApp();
+    }
   }
 
   function renderSubPicker() {
@@ -1536,18 +1430,121 @@
     }
 
     if (msgState.subPicker === "bank") {
+      const activeChat = CHATS.find((c) => c.id === msgState.activeChatId);
+      const peerName = activeChat?.name || "Contacto";
+      const peerNumber = activeChat?.number || "";
+      const used24h = getUsed24hMoney();
+      const remaining24h = getRemaining24hMoney();
+      const resetInText = getNextResetCountdownText();
+      const usedPct = Math.min(
+        100,
+        Math.max(0, Math.round((used24h / DAILY_MONEY_LIMIT) * 100)),
+      );
+
+      const presetsHtml = QUICK_MONEY_PRESETS.map(
+        (amt) => `
+          <button
+            type="button"
+            class="m2-money-preset-btn"
+            data-m2-money-preset="${amt}"
+          >${formatMoneyUsd(amt)}</button>
+        `,
+      ).join("");
+
       return `
-        <div class="m2-sub-sheet">
-          <div class="m2-sub-actions">
-            <button type="button" class="m2-btn-chip light" data-m2-send-pay="$500" data-m2-pay-kind="PAGO ENVIADO (DEMO)">
-              ${icon("send", "ui-icon")}<span>Pagar $500</span>
-            </button>
-            <button type="button" class="m2-btn-chip light" data-m2-send-pay="$1.200" data-m2-pay-kind="PAGO ENVIADO (DEMO)">
-              ${icon("send", "ui-icon")}<span>Pagar $1.200</span>
-            </button>
-            <button type="button" class="m2-btn-chip" data-m2-send-pay="$350" data-m2-pay-kind="SOLICITADO (DEMO)">
-              ${icon("coins", "ui-icon")}<span>Pedir $350</span>
-            </button>
+        <div class="m2-money-sheet" role="dialog" aria-label="Solicitar o enviar dinero">
+          <div class="m2-money-sheet-head">
+            <div class="m2-money-head-left">
+              <span>DINERO · ${esc(peerName)}</span>
+              <small class="m2-money-peer-sub">${esc(peerNumber)} · MÁX. ${formatMoneyUsd(MAX_MONEY_PER_TX)}/OP</small>
+            </div>
+            <div class="m2-money-head-right">
+              <span class="m2-money-quota-pill">
+                CUPO 24H: ${formatMoneyUsd(used24h)} / ${formatMoneyUsd(DAILY_MONEY_LIMIT)} (RESTAN ${formatMoneyUsd(remaining24h)} · ${esc(resetInText)})
+              </span>
+              <button type="button" class="m2-icon-sq" id="m2-close-money-picker" title="Cerrar">
+                ${icon("x", "ui-icon")}
+              </button>
+            </div>
+          </div>
+
+          <div class="m2-money-quota-bar-wrap">
+            <div class="m2-money-quota-track">
+              <div class="m2-money-quota-fill" style="width:${usedPct}%"></div>
+            </div>
+            <div class="m2-money-quota-legend">
+              <span>Consumido 24h: ${usedPct}%</span>
+              <span>Reinicio en ventana móvil de 24h reales</span>
+            </div>
+          </div>
+
+          <div class="m2-money-two-cols">
+            <div class="m2-money-col is-request">
+              <div class="m2-money-col-title">
+                ${icon("coins", "ui-icon")}
+                <strong>SOLICITAR DINERO</strong>
+              </div>
+              <p class="m2-money-col-hint">Pide un importe a ${esc(peerName)} (máximo ${formatMoneyUsd(MAX_MONEY_PER_TX)}).</p>
+              <div class="m2-money-input-row">
+                <span class="m2-money-prefix">$</span>
+                <input
+                  type="number"
+                  id="m2-money-req-inp"
+                  class="m2-money-input"
+                  min="1"
+                  max="${MAX_MONEY_PER_TX}"
+                  value="${esc(msgState.requestAmountInput)}"
+                  placeholder="Cantidad (máx. 2500)"
+                  autocomplete="off"
+                />
+                <button type="button" class="m2-money-submit-btn" id="m2-money-req-submit">
+                  Solicitar
+                </button>
+              </div>
+              <div class="m2-money-presets" data-m2-money-target="request">
+                ${presetsHtml}
+              </div>
+              <div class="m2-money-col-foot">
+                <span>Disponible hoy: ${formatMoneyUsd(remaining24h)}</span>
+                <span>Tope: ${formatMoneyUsd(MAX_MONEY_PER_TX)}</span>
+              </div>
+            </div>
+
+            <div class="m2-money-col is-send">
+              <div class="m2-money-col-title">
+                ${icon("send", "ui-icon")}
+                <strong>ENVIAR DINERO</strong>
+              </div>
+              <p class="m2-money-col-hint">Manda un importe directo a ${esc(peerName)} (máximo ${formatMoneyUsd(MAX_MONEY_PER_TX)}).</p>
+              <div class="m2-money-input-row">
+                <span class="m2-money-prefix">$</span>
+                <input
+                  type="number"
+                  id="m2-money-send-inp"
+                  class="m2-money-input"
+                  min="1"
+                  max="${MAX_MONEY_PER_TX}"
+                  value="${esc(msgState.sendAmountInput)}"
+                  placeholder="Cantidad (máx. 2500)"
+                  autocomplete="off"
+                />
+                <button type="button" class="m2-money-submit-btn is-primary" id="m2-money-send-submit">
+                  Enviar
+                </button>
+              </div>
+              <div class="m2-money-presets" data-m2-money-target="send">
+                ${presetsHtml}
+              </div>
+              <div class="m2-money-col-foot">
+                <span>Disponible hoy: ${formatMoneyUsd(remaining24h)}</span>
+                <span>Tope: ${formatMoneyUsd(MAX_MONEY_PER_TX)}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="m2-money-sheet-footer">
+            <span>SOLO CHATS 1 A 1 · LÍMITE DIARIO DE ${formatMoneyUsd(DAILY_MONEY_LIMIT)} CADA 24H REALES</span>
+            <span>VISTA PREVIA DE CHAT (SIN BANCO REAL AÚN)</span>
           </div>
         </div>
       `;
@@ -1592,23 +1589,14 @@
 
   function renderOwnMessageContextMenu(chat) {
     if (!msgState.msgContext) return "";
-    const targetMsg = chat.messages.find((x) => x.id === msgState.msgContext.msgId && x.mine);
+    const targetMsg = chat.messages.find(
+      (x) => String(x.id) === String(msgState.msgContext.msgId) && x.mine,
+    );
     if (!targetMsg) return "";
 
     const actions = [
-      { id: "info", label: "Info. del mensaje", icon: "info-circle" },
       { id: "reply", label: "Responder", icon: "corner-down-right" },
       { id: "copy", label: "Copiar", icon: "copy" },
-      { id: "react", label: "Reaccionar", icon: "mood-smile" },
-      { id: "forward", label: "Reenviar", icon: "share-forward" },
-      { id: "pin", label: targetMsg.pinned ? "Desfijar" : "Fijar", icon: "pin" },
-      {
-        id: "star",
-        label: targetMsg.starred ? "Quitar destacado" : "Destacar",
-        icon: "sparkles",
-      },
-      { id: "edit", label: "Editar", icon: "edit" },
-      { id: "delete", label: "Eliminar", icon: "trash", danger: true },
     ];
 
     return `
@@ -1643,10 +1631,31 @@
             <strong>${esc(myProfile.name)}</strong>
             <small>${esc(myProfile.number)}</small>
           </div>
-          <button type="button" class="m2-btn-chip m2-profile-edit-btn" id="m2-toggle-my-profile">
-            ${icon("edit", "ui-icon")}<span>Editar</span>
+          <button
+            type="button"
+            class="m2-icon-sq m2-profile-edit-btn"
+            id="m2-toggle-my-profile"
+            title="Editar mi perfil"
+            aria-label="Editar mi perfil"
+          >
+            ${icon(msgState.editingProfile ? "x" : "edit", "ui-icon")}
           </button>
         </div>
+        ${
+          msgState.editingProfile
+            ? `
+          <div class="m2-my-profile-form">
+            <input id="m2-my-name-inp" type="text" maxlength="50" value="${esc(myProfile.name)}" placeholder="Nombre visible" aria-label="Nombre visible" />
+            <input id="m2-my-num-inp" type="text" value="${esc(myProfile.number)}" readonly aria-label="Número de la SIM activa" />
+            <input id="m2-my-av-inp" type="url" maxlength="255" value="${esc(myProfile.avatarUrl)}" placeholder="URL del avatar (opcional)" aria-label="URL del avatar" />
+            <div class="m2-my-profile-actions">
+              <button type="button" class="m2-btn-chip light" id="m2-cancel-my-profile">Cancelar</button>
+              <button type="button" class="m2-btn-chip" id="m2-save-my-profile">Guardar</button>
+            </div>
+          </div>
+        `
+            : ""
+        }
       </div>
     `;
   }
@@ -1660,24 +1669,415 @@
     });
   }
 
+  let voiceMediaRecorder = null;
+  let voiceAudioCtx = null;
+  let voiceAnalyser = null;
+  let voiceMicStream = null;
+  let voiceTimerInterval = null;
+  let voiceWaveInterval = null;
+  let voiceChunks = [];
+  let voiceUploadQueue = Promise.resolve();
+  let queuedVoiceUploads = 0;
+  let voiceFinalizing = false;
+
+  function formatVoiceClock(totalSec) {
+    const s = Math.max(0, Math.floor(Number(totalSec) || 0));
+    const mins = String(Math.floor(s / 60)).padStart(2, "0");
+    const secs = String(s % 60).padStart(2, "0");
+    return `${mins}:${secs}`;
+  }
+
+  function updateVoiceVisualsDom() {
+    const sec = document.getElementById("m2-messages-scroll")?.closest("#messages-app");
+    if (!sec) return;
+    const timerEl = sec.querySelector("#m2-voice-timer");
+    if (timerEl) timerEl.textContent = formatVoiceClock(msgState.voiceSeconds);
+
+    const barsEl = sec.querySelector("#m2-voice-bars");
+    if (barsEl) {
+      const bars = Array.isArray(msgState.voiceBars) ? msgState.voiceBars : [];
+      barsEl.innerHTML = bars
+        .map((amp) => {
+          const pct = amp > 0 ? Math.max(20, Math.min(100, Math.round(amp * 100))) : 8;
+          const activeCls = amp > 0 ? "is-voice" : "is-quiet";
+          return `<span class="m2-voice-bar ${activeCls}" style="height:${pct}%"></span>`;
+        })
+        .join("");
+    }
+  }
+
+  function stopVoiceLoopsAndStreams() {
+    if (voiceTimerInterval) {
+      clearInterval(voiceTimerInterval);
+      voiceTimerInterval = null;
+    }
+    if (voiceWaveInterval) {
+      clearInterval(voiceWaveInterval);
+      voiceWaveInterval = null;
+    }
+    if (voiceMediaRecorder && voiceMediaRecorder.state !== "inactive") {
+      try {
+        voiceMediaRecorder.stop();
+      } catch (_) {}
+    }
+    voiceMediaRecorder = null;
+
+    if (voiceMicStream) {
+      voiceMicStream.getTracks().forEach((t) => {
+        try {
+          t.stop();
+        } catch (_) {}
+      });
+      voiceMicStream = null;
+    }
+    if (voiceAudioCtx) {
+      try {
+        voiceAudioCtx.close();
+      } catch (_) {}
+      voiceAudioCtx = null;
+    }
+    voiceAnalyser = null;
+    voiceChunks = [];
+  }
+
+  function startVoiceLoops() {
+    if (voiceTimerInterval) clearInterval(voiceTimerInterval);
+    if (voiceWaveInterval) clearInterval(voiceWaveInterval);
+
+    voiceTimerInterval = setInterval(() => {
+      if (!msgState.voiceRecording || msgState.voicePaused) return;
+      msgState.voiceSeconds += 1;
+      const timerEl = document.querySelector("#m2-voice-timer");
+      if (timerEl) timerEl.textContent = formatVoiceClock(msgState.voiceSeconds);
+    }, 1000);
+
+    const freqData = voiceAnalyser ? new Uint8Array(voiceAnalyser.frequencyBinCount) : null;
+
+    voiceWaveInterval = setInterval(() => {
+      if (!msgState.voiceRecording || msgState.voicePaused) return;
+
+      let voiceLevel = 0;
+      if (voiceAnalyser && freqData) {
+        voiceAnalyser.getByteFrequencyData(freqData);
+        let sum = 0;
+        const startBin = 3;
+        const endBin = Math.max(startBin + 1, Math.min(freqData.length, 48));
+        for (let i = startBin; i < endBin; i++) {
+          sum += freqData[i];
+        }
+        const avg = sum / (endBin - startBin);
+        if (avg > 22) {
+          voiceLevel = Math.min(1, Math.max(0.22, (avg - 22) / 72));
+        }
+      } else {
+        const r = Math.random();
+        if (r > 0.35) {
+          voiceLevel = 0.25 + Math.random() * 0.75;
+        }
+      }
+
+      const waveEl = document.querySelector("#m2-voice-bars");
+      const maxSlots = waveEl ? Math.max(12, Math.floor((waveEl.clientWidth || 180) / 6)) : 28;
+      const nextBars = Array.isArray(msgState.voiceBars) ? msgState.voiceBars.slice() : [];
+      nextBars.push(voiceLevel > 0 ? voiceLevel : 0);
+      msgState.voiceBars = nextBars.slice(-maxSlots);
+      updateVoiceVisualsDom();
+    }, 90);
+  }
+
+  async function startVoiceRecording() {
+    if (voiceFinalizing) return;
+    stopVoiceLoopsAndStreams();
+    msgState.voiceRecording = true;
+    msgState.voicePaused = false;
+    msgState.voiceSeconds = 0;
+    msgState.voiceBars = [];
+    msgState.plusMenuOpen = false;
+    msgState.subPicker = null;
+    msgState.msgContext = null;
+
+    try {
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        voiceMicStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+          voiceAudioCtx = new AudioCtx();
+          const srcNode = voiceAudioCtx.createMediaStreamSource(voiceMicStream);
+          voiceAnalyser = voiceAudioCtx.createAnalyser();
+          voiceAnalyser.fftSize = 256;
+          srcNode.connect(voiceAnalyser);
+        }
+        if (typeof MediaRecorder !== "undefined") {
+          voiceMediaRecorder = new MediaRecorder(voiceMicStream);
+          voiceChunks = [];
+          voiceMediaRecorder.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) voiceChunks.push(ev.data);
+          };
+          voiceMediaRecorder.start(150);
+        }
+      }
+    } catch (_) {}
+
+    renderMessagesApp();
+    startVoiceLoops();
+  }
+
+  function togglePauseVoiceRecording() {
+    if (!msgState.voiceRecording) return;
+    msgState.voicePaused = !msgState.voicePaused;
+    if (
+      msgState.voicePaused &&
+      voiceMediaRecorder &&
+      voiceMediaRecorder.state === "recording"
+    ) {
+      try {
+        voiceMediaRecorder.pause();
+      } catch (_) {}
+    } else if (
+      !msgState.voicePaused &&
+      voiceMediaRecorder &&
+      voiceMediaRecorder.state === "paused"
+    ) {
+      try {
+        voiceMediaRecorder.resume();
+      } catch (_) {}
+    }
+    renderMessagesApp();
+    updateVoiceVisualsDom();
+  }
+  function sendVoiceRecording() {
+    if (!msgState.voiceRecording || voiceFinalizing) return false;
+    voiceFinalizing = true;
+    const activeChat = CHATS.find((c) => c.id === msgState.activeChatId);
+    const durationSec = Math.max(1, Number(msgState.voiceSeconds) || 1);
+
+    const resetVoiceRecording = () => {
+      stopVoiceLoopsAndStreams();
+      voiceFinalizing = false;
+      msgState.voiceRecording = false;
+      msgState.voicePaused = false;
+      msgState.voiceSeconds = 0;
+      msgState.voiceBars = [];
+    };
+
+    const finalizeMessage = (audioUrl) => {
+      if (!activeChat || !audioUrl) {
+        msgState.notice = "No se pudo obtener el audio para enviarlo.";
+        renderMessagesApp();
+        return;
+      }
+      return sendChatMessage(activeChat, "", audioUrl, false, "audio", durationSec);
+    };
+
+    const uploadBlob = async (blob, mimeType) => {
+      if (!blob) {
+        throw new Error("No se generó el archivo de audio.");
+      }
+
+      if (typeof window.nui !== "function") {
+        throw new Error("Las notas de voz solo se pueden enviar desde el teléfono del juego.");
+      }
+
+      const uploadUrlRes = await window.nui("getVoiceUploadUrl", {});
+      if (uploadUrlRes === true) {
+        throw new Error("El audio de prueba no se puede guardar en la base de datos.");
+      }
+      if (!uploadUrlRes?.success || !uploadUrlRes.url) {
+        throw new Error(uploadUrlRes?.error || "No se pudo obtener la URL de subida.");
+      }
+
+      const normalizedMimeType = String(mimeType || blob.type || "audio/webm")
+        .split(";")[0]
+        .trim()
+        .toLowerCase();
+      const extensionsByMime = {
+        "audio/webm": "weba",
+        "audio/ogg": "ogg",
+        "audio/mp4": "m4a",
+        "audio/mpeg": "mp3",
+        "audio/wav": "wav",
+        "audio/x-wav": "wav",
+        "audio/aac": "aac",
+        "audio/flac": "flac",
+        "audio/3gpp": "3gp",
+      };
+      const extension = extensionsByMime[normalizedMimeType];
+      if (!extension) {
+        throw new Error(`Formato de audio no compatible: ${normalizedMimeType}.`);
+      }
+
+      const filename = `voice_${Date.now()}.${extension}`;
+      const formData = new FormData();
+      formData.append("file", blob, filename);
+      formData.append("filename", filename);
+
+      const response = await fetch(uploadUrlRes.url, {
+        method: "POST",
+        body: formData,
+      });
+      const responseText = await response.text();
+      let uploadResult;
+      try {
+        uploadResult = responseText ? JSON.parse(responseText) : null;
+      } catch {
+        throw new Error(
+          `Fivemanage devolvió una respuesta no válida (HTTP ${response.status}).`,
+        );
+      }
+      if (!response.ok) {
+        throw new Error(
+          `Fivemanage respondió HTTP ${response.status}: ${responseText.slice(0, 300)}`,
+        );
+      }
+
+      const uploadedUrl = uploadResult?.data?.url || uploadResult?.url;
+      if (typeof uploadedUrl !== "string" || !uploadedUrl) {
+        throw new Error("Fivemanage no devolvió la URL del audio.");
+      }
+
+      const validatedUrl = await window.nui("validateVoiceUploadUrl", { url: uploadedUrl });
+      if (!validatedUrl?.success || !validatedUrl.url) {
+        throw new Error(validatedUrl?.error || "El servidor rechazó la URL devuelta.");
+      }
+      await finalizeMessage(validatedUrl.url);
+    };
+
+    const enqueueBlob = (blob, mimeType) => {
+      resetVoiceRecording();
+      if (!blob) {
+        msgState.notice = "No se generó el archivo de audio.";
+        renderMessagesApp();
+        return;
+      }
+
+      queuedVoiceUploads += 1;
+      msgState.notice =
+        queuedVoiceUploads > 1
+          ? `Nota de voz añadida a la cola; ${queuedVoiceUploads - 1} por delante.`
+          : "Subiendo nota de voz...";
+      renderMessagesApp();
+
+      const uploadTask = voiceUploadQueue.then(async () => {
+        try {
+          await uploadBlob(blob, mimeType);
+        } catch (error) {
+          console.error("[Mensajes] No se pudo subir la nota de voz:", error);
+          msgState.notice = `No se pudo subir la nota de voz: ${error.message || error}`;
+        } finally {
+          queuedVoiceUploads -= 1;
+          if (queuedVoiceUploads > 0) {
+            msgState.notice = `Subiendo nota de voz; ${queuedVoiceUploads - 1} en cola.`;
+          } else if (
+            msgState.notice.startsWith("Subiendo nota de voz") ||
+            msgState.notice.startsWith("Nota de voz añadida a la cola")
+          ) {
+            msgState.notice = "";
+          }
+          renderMessagesApp();
+        }
+      });
+      voiceUploadQueue = uploadTask.catch((error) => {
+        console.error("[Mensajes] Error interno en la cola de notas de voz:", error);
+      });
+    };
+
+    if (voiceMediaRecorder && voiceMediaRecorder.state !== "inactive") {
+      const mimeType = voiceMediaRecorder.mimeType || "audio/webm";
+      const recorder = voiceMediaRecorder;
+      recorder.onstop = () => {
+        const blob = voiceChunks.length
+          ? new Blob(voiceChunks.slice(), { type: mimeType })
+          : null;
+        enqueueBlob(blob, mimeType);
+      };
+      try {
+        recorder.stop();
+        return true;
+      } catch (error) {
+        recorder.onstop = null;
+        console.warn(
+          "[Mensajes] No se pudo detener MediaRecorder; se usarán los fragmentos disponibles.",
+          error,
+        );
+        const blob = voiceChunks.length
+          ? new Blob(voiceChunks.slice(), { type: mimeType })
+          : null;
+        enqueueBlob(blob, mimeType);
+        return true;
+      }
+    }
+
+    const mimeType = voiceMediaRecorder?.mimeType || "audio/webm";
+    const fallbackBlob = voiceChunks.length
+      ? new Blob(voiceChunks.slice(), { type: mimeType })
+      : null;
+    enqueueBlob(fallbackBlob, mimeType);
+    return true;
+  }
+
+  function cancelVoiceRecording() {
+    if (voiceMediaRecorder) voiceMediaRecorder.onstop = null;
+    voiceFinalizing = false;
+    stopVoiceLoopsAndStreams();
+    msgState.voiceRecording = false;
+    msgState.voicePaused = false;
+    msgState.voiceSeconds = 0;
+    msgState.voiceBars = [];
+    renderMessagesApp();
+  }
+
   function renderMessagesApp() {
     const sec = document.getElementById("messages-app");
     if (!sec) return;
 
     const shouldResetList = Boolean(msgState.resetListScroll);
-    const prevListScrollTop = shouldResetList
-      ? 0
-      : (sec.querySelector(".m2-conv-stack")?.scrollTop ?? 0);
-    msgState.resetListScroll = false;
+    const domScrollTop = sec.querySelector(".m2-conv-stack")?.scrollTop;
+    if (!shouldResetList && typeof domScrollTop === "number") {
+      msgState.listScrollTop = domScrollTop;
+    }
+    if (shouldResetList) {
+      msgState.listScrollTop = 0;
+      msgState.resetListScroll = false;
+    }
+    const prevListScrollTop = msgState.listScrollTop;
     const q = msgState.search.trim().toLowerCase();
-    const sortedChats = CHATS.slice()
-      .sort((a, b) => Number(b.lastTs ?? 0) - Number(a.lastTs ?? 0))
-      .filter(
-        (c) => !q || c.name.toLowerCase().includes(q) || c.number.toLowerCase().includes(q),
-      );
+    const sortedChats = sortChatsWhatsAppStyle(CHATS.slice()).filter(
+      (c) => !q || c.name.toLowerCase().includes(q) || c.number.toLowerCase().includes(q),
+    );
 
-    const activeChat =
-      CHATS.find((c) => c.id === msgState.activeChatId) || sortedChats[0] || CHATS[0];
+    const activeChat = CHATS.find((c) => c.id === msgState.activeChatId) || EMPTY_CHAT;
+    const renderLoadingState = (title, description) => `
+      <div class="m2-loading-state" role="status" aria-live="polite">
+        <div class="m2-loading-bar" role="progressbar" aria-label="Progreso de carga" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${msgState.loadingProgress}">
+          <span style="width: ${msgState.loadingProgress}%"></span>
+        </div>
+        <strong>${esc(title)}</strong>
+        <small>${esc(description)} · <span class="m2-loading-percent">${msgState.loadingProgress}%</span></small>
+      </div>
+    `;
+    const emptyChatList = msgState.loading
+      ? `<div class="m2-empty-state is-compact"><div class="m2-empty-state-icon">${icon("message-circle", "ui-icon")}</div><strong>Cargando conversaciones</strong></div>`
+      : !msgState.conversationsReady
+        ? ""
+        : CHATS.length && q
+          ? `
+          <div class="m2-empty-state is-compact">
+            <div class="m2-empty-state-icon">${icon("search", "ui-icon")}</div>
+            <strong>No encontramos ese chat</strong>
+            <p>Prueba con otro nombre o número.</p>
+            <button type="button" class="m2-btn-chip light" data-m2-clear-search="1">Limpiar búsqueda</button>
+          </div>
+        `
+          : `
+          <div class="m2-empty-state">
+            <div class="m2-empty-state-icon">${icon("message-circle", "ui-icon")}</div>
+            <strong>Tu bandeja está vacía</strong>
+            <p>Cuando empieces una conversación, tus mensajes aparecerán aquí.</p>
+            <button type="button" class="m2-empty-state-action" data-m2-new-chat="1">
+              ${icon("plus", "ui-icon")}<span>Crear conversación</span>
+            </button>
+          </div>
+        `;
 
     sec.innerHTML = `
       <header class="m2-header">
@@ -1687,7 +2087,6 @@
             <span class="m2-kicker">IFRUIT OS · MENSAJERÍA</span>
             <div class="m2-title-line">
               <h2>Mensajes</h2>
-              <span class="m2-badge">MAQUETA</span>
             </div>
           </div>
         </div>
@@ -1711,83 +2110,152 @@
               ${icon("search", "ui-icon")}
               <input type="text" id="m2-search-inp" value="${esc(msgState.search)}" placeholder="Buscar chat o número..." autocomplete="off" />
             </div>
-            <button type="button" class="m2-btn-chip light" data-m2-demo="Nuevo mensaje a contacto nuevo o número desconocido (demo)" title="Nuevo mensaje">
+            <button type="button" class="m2-btn-chip light" data-m2-new-chat="1" title="Nuevo mensaje">
               ${icon("plus", "ui-icon")}<span>Nuevo</span>
             </button>
           </div>
 
           <div class="m2-conv-stack">
-            ${sortedChats
-              .map(
-                (c) => `
-              <div class="m2-conv-card ${c.id === activeChat.id ? "is-active" : ""}" data-m2-pick="${esc(c.id)}">
-                ${renderChatListAvatar(c)}
-                <div class="m2-conv-text">
-                  <strong>${esc(c.name)}</strong>
-                  <div class="m2-conv-subline">
-                    <span class="m2-conv-last">${esc(c.preview)}</span>
-                    <span class="m2-conv-sep">|</span>
-                    <time class="m2-conv-when">${esc(c.time)}</time>
+            ${
+              sortedChats.length
+                ? sortedChats
+                    .map(
+                      (c) => `
+                  <div class="m2-conv-card ${c.id === activeChat.id ? "is-active" : ""}" data-m2-pick="${esc(c.id)}">
+                    ${renderChatListAvatar(c)}
+                    <div class="m2-conv-text">
+                      <strong>${esc(c.name)}</strong>
+                      <div class="m2-conv-subline">
+                        <span class="m2-conv-last">${esc(c.preview)}</span>
+                        <span class="m2-conv-sep">|</span>
+                        <time class="m2-conv-when">${esc(c.time)}</time>
+                      </div>
+                    </div>
+                    ${c.unread ? `<span class="m2-unread-count">${esc(c.unread)}</span>` : ""}
+                    <div class="m2-conv-row-actions">
+                      ${
+                        c.isGroup
+                          ? `<button type="button" class="m2-icon-sq" disabled aria-label="Llamada grupal no disponible" title="Llamada grupal no disponible">
+                              ${icon("phone", "ui-icon")}
+                            </button>
+                            <button type="button" class="m2-icon-sq" disabled aria-label="Videollamada grupal no disponible" title="Videollamada grupal no disponible">
+                              ${icon("camera", "ui-icon")}
+                            </button>`
+                          : `<button type="button" class="m2-icon-sq" data-link-call-num="${esc(c.number)}" data-link-call-name="${esc(c.name)}" title="Llamar a ${esc(c.name)}">
+                              ${icon("phone", "ui-icon")}
+                            </button>
+                            <button type="button" class="m2-icon-sq" data-link-call-num="${esc(c.number)}" data-link-call-name="${esc(c.name)}" data-link-video="1" title="Videollamada a ${esc(c.name)}">
+                              ${icon("camera", "ui-icon")}
+                            </button>`
+                      }
+                    </div>
                   </div>
-                </div>
-                <div class="m2-conv-row-actions">
-                  <button type="button" class="m2-icon-sq" data-link-call-num="${esc(c.number)}" data-link-call-name="${esc(c.name)}" title="Llamar a ${esc(c.name)}">
-                    ${icon("phone", "ui-icon")}
-                  </button>
-                  <button type="button" class="m2-icon-sq" data-link-call-num="${esc(c.number)}" data-link-call-name="${esc(c.name)}" data-link-video="1" title="Videollamada a ${esc(c.name)}">
-                    ${icon("camera", "ui-icon")}
-                  </button>
-                </div>
-              </div>
-            `,
-              )
-              .join("")}
+                  `,
+                    )
+                    .join("")
+                : emptyChatList
+            }
           </div>
 
           ${renderLeftProfileDock()}
         </aside>
 
-        <section class="m2-thread-col">
-          <div class="m2-peer-bar">
+        <section class="m2-thread-col${activeChat.number ? "" : " is-empty"}">
+          ${
+            activeChat.number
+              ? `<div class="m2-peer-bar">
             <div class="m2-peer-left-group">
-              <div class="m2-avatar">${esc((activeChat.name[0] || "#").toUpperCase())}</div>
+              <div class="m2-avatar">
+                ${
+                  activeChat.avatarUrl
+                    ? `<img src="${esc(activeChat.avatarUrl)}" alt="${esc(activeChat.name)}" onerror="this.parentElement.textContent='${esc((activeChat.name[0] || "#").toUpperCase())}'" />`
+                    : esc((activeChat.name[0] || "#").toUpperCase())
+                }
+              </div>
               <div class="m2-peer-names">
                 <strong>${esc(activeChat.name)}</strong>
-                <small>${esc(activeChat.number)}</small>
+                <small>${activeChat.isGroup ? `${activeChat.members.length} integrantes` : esc(activeChat.number)}</small>
               </div>
             </div>
-            <button type="button" class="m2-btn-chip m2-peer-edit-right" data-link-contact-num="${esc(activeChat.number)}" data-link-contact-name="${esc(activeChat.name)}" title="Editar perfil">
-              ${icon("edit", "ui-icon")}<span>Editar</span>
-            </button>
-          </div>
+            ${
+              activeChat.isGroup
+                ? ""
+                : `<button type="button" class="m2-btn-chip m2-peer-edit-right" data-link-contact-num="${esc(activeChat.number)}" data-link-contact-name="${esc(activeChat.name)}" title="Editar perfil">
+                    ${icon("edit", "ui-icon")}<span>Editar</span>
+                  </button>`
+            }
+          </div>`
+              : ""
+          }
 
-          <div class="m2-messages-scroll" id="m2-messages-scroll">
-            ${(() => {
-              let lastDayLabel = "";
-              let prevMsg = null;
-              return activeChat.messages
-                .map((msg) => {
-                  const dayLabel = formatMessageDayLabel(msg);
-                  const sepHtml =
-                    dayLabel !== lastDayLabel
-                      ? `<div class="m2-date-chip"><span>${esc(dayLabel)}</span></div>`
-                      : "";
-                  const isContinued = activeChat.isGroup
-                    ? isGroupBurstContinuation(prevMsg, msg, dayLabel)
-                    : false;
-                  const isDirectContinued =
-                    !activeChat.isGroup || msg.mine
-                      ? isDirectBurstContinuation(prevMsg, msg, dayLabel)
-                      : false;
-                  lastDayLabel = dayLabel;
-                  prevMsg = msg;
-                  return (
-                    sepHtml + renderBubble(msg, activeChat, isContinued, isDirectContinued)
-                  );
-                })
-                .join("");
-            })()}
-          </div>
+          ${
+            activeChat.number
+              ? `<div class="m2-messages-scroll ${activeChat.messages.length ? "" : "is-empty"}" id="m2-messages-scroll">
+            ${
+              msgState.loading
+                ? renderLoadingState(
+                    "CARGANDO MENSAJES",
+                    "Sincronizando el historial de esta conversación…",
+                  )
+                : activeChat.messages.length
+                  ? (() => {
+                      let lastDayLabel = "";
+                      let prevMsg = null;
+                      return activeChat.messages
+                        .map((msg) => {
+                          const dayLabel = formatMessageDayLabel(msg);
+                          const sepHtml =
+                            dayLabel !== lastDayLabel
+                              ? `<div class="m2-date-chip"><span>${esc(dayLabel)}</span></div>`
+                              : "";
+                          const isContinued = activeChat.isGroup
+                            ? isGroupBurstContinuation(prevMsg, msg, dayLabel)
+                            : false;
+                          const isDirectContinued =
+                            !activeChat.isGroup || msg.mine
+                              ? isDirectBurstContinuation(prevMsg, msg, dayLabel)
+                              : false;
+                          lastDayLabel = dayLabel;
+                          prevMsg = msg;
+                          return (
+                            sepHtml +
+                            renderBubble(msg, activeChat, isContinued, isDirectContinued)
+                          );
+                        })
+                        .join("");
+                    })()
+                  : activeChat.historyLoaded || activeChat.pending
+                    ? `
+              <div class="m2-empty-messages">
+                <div class="m2-empty-state-icon">${icon("message-circle", "ui-icon")}</div>
+                <strong>Aún no hay mensajes</strong>
+                <p>Envía el primer mensaje para iniciar la conversación.</p>
+              </div>
+            `
+                    : ""
+            }
+          </div>`
+              : `
+            <div class="m2-thread-empty">
+              ${
+                msgState.loading
+                  ? renderLoadingState(
+                      "CARGANDO DATOS",
+                      "Obteniendo conversaciones y mensajes…",
+                    )
+                  : `
+                    <div class="m2-empty-state-icon">${icon("message-circle", "ui-icon")}</div>
+                    <span class="m2-empty-eyebrow">TU ESPACIO DE CONVERSACIONES</span>
+                    <strong>Un mensaje puede ser el comienzo</strong>
+                    <p>Elige una conversación de la lista o escribe a alguien nuevo.</p>
+                    <button type="button" class="m2-empty-state-action" data-m2-new-chat="1">
+                      ${icon("plus", "ui-icon")}<span>Nuevo mensaje</span>
+                    </button>
+                  `
+              }
+            </div>
+          `
+          }
 
           ${renderOwnMessageContextMenu(activeChat)}
           ${renderPlusContextMenu()}
@@ -1817,25 +2285,96 @@
               : ""
           }
 
-          <!-- FILA ÚNICA DE IZQUIERDA A DERECHA A LA MISMA ALTURA: [+] [EMOJI] [INPUT] [MICRO] [ENVIAR] -->
+          ${
+            activeChat.number
+              ? `
           <div class="m2-single-bar">
-            <button type="button" class="m2-sq-btn ${msgState.plusMenuOpen ? "active" : ""}" id="m2-plus-btn" title="Más opciones">
-              ${icon("plus", "ui-icon")}
-            </button>
-            <button type="button" class="m2-sq-btn ${msgState.subPicker === "emoji" ? "active" : ""}" id="m2-emoji-btn" title="Emojis">
-              ${icon("mood-smile", "ui-icon")}
-            </button>
-            <input type="text" id="m2-draft-inp" class="m2-msg-input" value="${esc(msgState.draft)}" placeholder="Mensaje de texto..." autocomplete="off" />
-            <button type="button" class="m2-sq-btn" data-m2-demo="Grabar audio / nota de voz (demo)" title="Audio / Micro">
+            ${
+              msgState.voiceRecording
+                ? `
+              <button
+                type="button"
+                class="m2-sq-btn ${msgState.voicePaused ? "active" : ""}"
+                id="m2-voice-pause-btn"
+                title="${msgState.voicePaused ? "Reanudar grabación" : "Pausar grabación"}"
+              >
+                ${icon(msgState.voicePaused ? "player-play" : "player-pause", "ui-icon")}
+              </button>
+              <button
+                type="button"
+                class="m2-sq-btn is-voice-trash"
+                id="m2-voice-cancel-btn"
+                title="Cancelar grabación"
+              >
+                ${icon("trash", "ui-icon")}
+              </button>
+              <div class="m2-voice-recorder ${msgState.voicePaused ? "is-paused" : ""}" role="status" aria-label="Grabando audio">
+                <span class="m2-voice-timer" id="m2-voice-timer">${esc(formatVoiceClock(msgState.voiceSeconds))}</span>
+                <div class="m2-voice-wave-slot">
+                  <span class="m2-voice-center-line"></span>
+                  <div class="m2-voice-bars" id="m2-voice-bars"></div>
+                </div>
+              </div>
+            `
+                : `
+              <button type="button" class="m2-sq-btn ${msgState.plusMenuOpen ? "active" : ""}" id="m2-plus-btn" title="Más opciones">
+                ${icon("plus", "ui-icon")}
+              </button>
+              <button type="button" class="m2-sq-btn ${msgState.subPicker === "emoji" ? "active" : ""}" id="m2-emoji-btn" title="Emojis">
+                ${icon("mood-smile", "ui-icon")}
+              </button>
+              <input type="text" id="m2-draft-inp" class="m2-msg-input" value="${esc(msgState.draft)}" placeholder="Mensaje de texto..." autocomplete="off" />
+            `
+            }
+
+            <button
+              type="button"
+              class="m2-sq-btn ${msgState.voiceRecording ? "active" : ""}"
+              id="m2-mic-btn"
+              title="Grabar audio"
+            >
               ${icon("microphone", "ui-icon")}
             </button>
-            <button type="button" class="m2-send-sq-btn" id="m2-send-btn">
+            <button type="button" class="m2-send-sq-btn" id="m2-send-btn" ${!activeChat.number || msgState.sending ? "disabled" : ""}>
               ${icon("send", "ui-icon")}<span>Enviar</span>
             </button>
           </div>
+          `
+              : ""
+          }
         </section>
       </div>
+      ${
+        msgState.newChatOpen
+          ? `
+        <div class="m2-new-chat-backdrop">
+          <form class="m2-new-chat-dialog" id="m2-new-chat-form">
+            <h3>Nuevo mensaje</h3>
+            <label for="m2-new-chat-number">Número de teléfono</label>
+            <input id="m2-new-chat-number" type="tel" inputmode="numeric" maxlength="14" placeholder="XXX-XXXX-XXX" list="m2-contact-options" autocomplete="off" />
+            ${
+              databaseContacts.length
+                ? ""
+                : `<div class="m2-empty-contacts">${icon("address-book", "ui-icon")}<span><strong>Sin contactos guardados</strong><small>Escribe un número para empezar; podrás guardar el contacto después.</small></span></div>`
+            }
+            <datalist id="m2-contact-options">
+              ${databaseContacts.map((contact) => `<option value="${esc(contact.number)}">${esc(contact.name)}</option>`).join("")}
+            </datalist>
+            <div class="m2-new-chat-actions">
+              <button type="button" class="m2-btn-chip light" data-m2-cancel-new-chat="1">Cancelar</button>
+              <button type="submit" class="m2-btn-chip">Abrir chat</button>
+            </div>
+          </form>
+        </div>
+      `
+          : ""
+      }
     `;
+
+    const immediateList = sec.querySelector(".m2-conv-stack");
+    if (immediateList && !shouldResetList) {
+      immediateList.scrollTop = prevListScrollTop;
+    }
 
     const emojiPicker = sec.querySelector("emoji-picker");
     if (emojiPicker) {
@@ -1856,8 +2395,8 @@
 
     requestAnimationFrame(() => {
       const nextList = sec.querySelector(".m2-conv-stack");
-      if (nextList) {
-        nextList.scrollTop = prevListScrollTop;
+      if (nextList && !msgState.resetListScroll) {
+        nextList.scrollTop = msgState.listScrollTop;
       }
       if (shouldKeepFocus) {
         const draftEl = sec.querySelector("#m2-draft-inp");
@@ -1874,12 +2413,288 @@
     scrollMessagesToBottom();
   }
 
+  function submitMoneyOperation(mode, rawValue) {
+    msgState.subPicker = null;
+    msgState.notice = "Los pagos todavía no están conectados a la base de datos de mensajes.";
+    renderMessagesApp();
+  }
+
+  let activeAudioCardEl = null;
+
+  function parseDurToSeconds(label) {
+    if (!label || typeof label !== "string") return 5;
+    const parts = label.split(":");
+    if (parts.length === 2) {
+      const m = Number(parts[0]) || 0;
+      const s = Number(parts[1]) || 0;
+      return Math.max(1, m * 60 + s);
+    }
+    const n = Number(label);
+    return Number.isFinite(n) && n > 0 ? n : 5;
+  }
+
+  function formatPlayerSec(secVal) {
+    const clean = Math.max(0, Math.floor(Number(secVal) || 0));
+    const m = Math.floor(clean / 60);
+    const s = String(clean % 60).padStart(2, "0");
+    return `${m}:${s}`;
+  }
+
+  function syncAudioCardDom(cardEl) {
+    if (!cardEl) return;
+    const audioEl = cardEl.querySelector("audio.m2-audio-hidden-el");
+    const playBtn = cardEl.querySelector('[data-m2-audio-toggle="1"]');
+    const fillEl = cardEl.querySelector(".m2-audio-fill");
+    const curEl = cardEl.querySelector(".m2-audio-cur");
+    const totEl = cardEl.querySelector(".m2-audio-tot");
+    const volSlider = cardEl.querySelector('[data-m2-audio-vol="1"]');
+    const volPctEl = cardEl.querySelector(".m2-audio-vol-pct");
+    const muteBtn = cardEl.querySelector('[data-m2-audio-mute="1"]');
+    const waveBars = cardEl.querySelectorAll(".m2-audio-wave-bar");
+
+    const hasRealAudio = Boolean(
+      audioEl &&
+      audioEl.getAttribute("src") &&
+      Number.isFinite(audioEl.duration) &&
+      audioEl.duration > 0,
+    );
+
+    const dur = hasRealAudio
+      ? audioEl.duration
+      : parseDurToSeconds(cardEl.dataset.m2AudioDur || "00:05");
+    const cur = hasRealAudio ? audioEl.currentTime || 0 : 0;
+    const pct = dur > 0 ? Math.min(100, Math.max(0, (cur / dur) * 100)) : 0;
+    const isPlaying = Boolean(audioEl && audioEl.getAttribute("src") && !audioEl.paused);
+
+    if (fillEl) fillEl.style.width = `${pct}%`;
+    if (curEl) curEl.textContent = formatPlayerSec(cur);
+    if (totEl && hasRealAudio) totEl.textContent = formatPlayerSec(dur);
+    if (playBtn) {
+      playBtn.innerHTML = icon(isPlaying ? "player-pause" : "player-play", "ui-icon");
+      playBtn.classList.toggle("is-playing", isPlaying);
+    }
+    cardEl.classList.toggle("is-playing", isPlaying);
+
+    if (waveBars.length) {
+      const litCount = Math.round((pct / 100) * waveBars.length);
+      waveBars.forEach((bar, i) => {
+        bar.classList.toggle("is-played", i < litCount);
+      });
+    }
+
+    if (audioEl && volSlider) {
+      const effectiveVol = audioEl.muted ? 0 : Math.round((audioEl.volume ?? 0.85) * 100);
+      volSlider.value = String(effectiveVol);
+      if (volPctEl) volPctEl.textContent = `${effectiveVol}%`;
+      if (muteBtn) {
+        muteBtn.innerHTML = icon(effectiveVol === 0 ? "volume-off" : "volume", "ui-icon");
+      }
+    }
+  }
+
+  function bindAudioCardsInMessages(sec) {
+    if (!sec || sec.dataset.audioBound) return;
+    sec.dataset.audioBound = "1";
+
+    const reportPlaybackFailure = (cardEl, playBtn, error, src) => {
+      console.error("[Mensajes] No se pudo reproducir la nota de voz:", { error, src });
+      cardEl.classList.add("is-audio-error");
+      playBtn.title = "No se pudo reproducir el audio.";
+      msgState.notice =
+        "No se pudo reproducir la nota de voz; el archivo puede no estar disponible.";
+      activeAudioCardEl = null;
+      renderMessagesApp();
+    };
+
+    sec.addEventListener("input", (e) => {
+      const volSlider = e.target.closest('[data-m2-audio-vol="1"]');
+      if (!volSlider) return;
+      const cardEl = volSlider.closest(".m2-audio-card");
+      const audioEl = cardEl?.querySelector("audio.m2-audio-hidden-el");
+      const pct = Math.min(100, Math.max(0, Number(volSlider.value) || 0));
+      if (audioEl) {
+        audioEl.volume = pct / 100;
+        audioEl.muted = pct === 0;
+      }
+      syncAudioCardDom(cardEl);
+    });
+
+    sec.addEventListener("click", (e) => {
+      const saveBtn = e.target.closest('[data-m2-audio-save="1"]');
+      if (saveBtn) {
+        msgState.notice = "Guardar audio en tu equipo estará disponible próximamente.";
+        renderMessagesApp();
+        return;
+      }
+
+      const muteBtn = e.target.closest('[data-m2-audio-mute="1"]');
+      if (muteBtn) {
+        const cardEl = muteBtn.closest(".m2-audio-card");
+        const audioEl = cardEl?.querySelector("audio.m2-audio-hidden-el");
+        const volSlider = cardEl?.querySelector('[data-m2-audio-vol="1"]');
+        if (audioEl) {
+          if (audioEl.muted || audioEl.volume === 0) {
+            audioEl.muted = false;
+            audioEl.volume = 0.85;
+            if (volSlider) volSlider.value = "85";
+          } else {
+            audioEl.muted = true;
+            if (volSlider) volSlider.value = "0";
+          }
+        }
+        syncAudioCardDom(cardEl);
+        return;
+      }
+
+      const seekEl = e.target.closest('[data-m2-audio-seek="1"]');
+      if (seekEl) {
+        const cardEl = seekEl.closest(".m2-audio-card");
+        const audioEl = cardEl?.querySelector("audio.m2-audio-hidden-el");
+        const rect = seekEl.getBoundingClientRect();
+        const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / (rect.width || 1)));
+        if (audioEl && Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
+          audioEl.currentTime = ratio * audioEl.duration;
+        }
+        syncAudioCardDom(cardEl);
+        return;
+      }
+
+      const toggleBtn = e.target.closest('[data-m2-audio-toggle="1"]');
+      if (toggleBtn) {
+        const cardEl = toggleBtn.closest(".m2-audio-card");
+        const audioEl = cardEl?.querySelector("audio.m2-audio-hidden-el");
+        if (!cardEl || !audioEl) return;
+
+        if (activeAudioCardEl && activeAudioCardEl !== cardEl) {
+          const prevAudio = activeAudioCardEl.querySelector("audio.m2-audio-hidden-el");
+          if (prevAudio && !prevAudio.paused) {
+            try {
+              prevAudio.pause();
+            } catch (error) {
+              console.error("[Mensajes] No se pudo pausar la nota de voz anterior:", error);
+            }
+          }
+          syncAudioCardDom(activeAudioCardEl);
+        }
+
+        activeAudioCardEl = cardEl;
+        const srcAttr = (audioEl.getAttribute("src") || "").trim();
+
+        if (!srcAttr) {
+          console.error("[Mensajes] No hay una URL de audio para reproducir.", {
+            messageId: cardEl.dataset.m2AudioMsg,
+          });
+          msgState.notice = "Esta nota de voz no tiene un archivo de audio disponible.";
+          activeAudioCardEl = null;
+          renderMessagesApp();
+          return;
+        }
+
+        if (!audioEl.paused) {
+          audioEl.pause();
+          syncAudioCardDom(cardEl);
+          return;
+        }
+
+        try {
+          const volSlider = cardEl.querySelector('[data-m2-audio-vol="1"]');
+          const volPct = Math.min(100, Math.max(0, Number(volSlider?.value) || 85));
+          audioEl.volume = volPct / 100;
+          const playRes = audioEl.play();
+          if (playRes && typeof playRes.catch === "function") {
+            playRes.catch((error) =>
+              reportPlaybackFailure(
+                cardEl,
+                toggleBtn,
+                error,
+                audioEl.currentSrc || audioEl.src,
+              ),
+            );
+          }
+        } catch (error) {
+          reportPlaybackFailure(cardEl, toggleBtn, error, audioEl.currentSrc || audioEl.src);
+        }
+      }
+    });
+
+    sec.addEventListener(
+      "timeupdate",
+      (e) => {
+        const audioEl = e.target.closest("audio.m2-audio-hidden-el");
+        if (audioEl) syncAudioCardDom(audioEl.closest(".m2-audio-card"));
+      },
+      true,
+    );
+
+    sec.addEventListener(
+      "ended",
+      (e) => {
+        const audioEl = e.target.closest("audio.m2-audio-hidden-el");
+        if (audioEl) {
+          syncAudioCardDom(audioEl.closest(".m2-audio-card"));
+        }
+      },
+      true,
+    );
+
+    sec.addEventListener(
+      "loadedmetadata",
+      (e) => {
+        const audioEl = e.target.closest("audio.m2-audio-hidden-el");
+        if (audioEl) syncAudioCardDom(audioEl.closest(".m2-audio-card"));
+      },
+      true,
+    );
+
+    sec.addEventListener(
+      "error",
+      (e) => {
+        const audioEl = e.target.closest("audio.m2-audio-hidden-el");
+        if (!audioEl) return;
+        const cardEl = audioEl.closest(".m2-audio-card");
+        const playBtn = cardEl?.querySelector('[data-m2-audio-toggle="1"]');
+        console.error("[Mensajes] No se pudo cargar la nota de voz:", {
+          code: audioEl.error?.code,
+          src: audioEl.currentSrc || audioEl.src,
+        });
+        cardEl?.classList.add("is-audio-error");
+        if (playBtn) playBtn.title = "No se pudo cargar el audio.";
+      },
+      true,
+    );
+
+    sec.addEventListener(
+      "canplay",
+      (e) => {
+        const audioEl = e.target.closest("audio.m2-audio-hidden-el");
+        if (!audioEl) return;
+        const cardEl = audioEl.closest(".m2-audio-card");
+        const playBtn = cardEl?.querySelector('[data-m2-audio-toggle="1"]');
+        cardEl?.classList.remove("is-audio-error");
+        if (playBtn) playBtn.title = "Reproducir / Pausar";
+      },
+      true,
+    );
+  }
+
   function bindMessages() {
     const sec = document.getElementById("messages-app");
-    if (!sec || sec.dataset.bound) return;
+    if (!sec) return;
+    bindAudioCardsInMessages(sec);
+    if (sec.dataset.bound) return;
     sec.dataset.bound = "1";
 
-    // Clic derecho en mensajes enviados por mí (mine)
+    sec.addEventListener(
+      "scroll",
+      (e) => {
+        const listEl = e.target.closest?.(".m2-conv-stack");
+        if (listEl) {
+          msgState.listScrollTop = listEl.scrollTop;
+        }
+      },
+      true,
+    );
+
     sec.addEventListener("contextmenu", (e) => {
       const bubble = e.target.closest('.m2-bubble[data-msg-mine="1"]');
       if (!bubble) return;
@@ -1900,13 +2715,12 @@
       renderMessagesApp();
     });
 
-    // Arrastrar a izquierda o derecha en cualquier mensaje para responder
     let dragBubble = null;
     let startX = 0;
     let deltaX = 0;
 
     sec.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0 || e.target.closest("button")) return;
+      if (e.button !== 0 || e.target.closest("button, input, textarea, select")) return;
       const b = e.target.closest(".m2-bubble");
       if (!b) return;
       dragBubble = b;
@@ -1938,8 +2752,8 @@
       } catch {}
 
       if (Math.abs(dist) >= 18) {
-        const activeChat = CHATS.find((c) => c.id === msgState.activeChatId) || CHATS[0];
-        const msgObj = activeChat.messages.find((x) => x.id === b.dataset.msgId);
+        const activeChat = getActiveChat();
+        const msgObj = activeChat?.messages.find((x) => String(x.id) === b.dataset.msgId);
         if (msgObj) {
           msgState.replyTo = {
             sender: msgObj.sender || (msgObj.mine ? "Tú" : activeChat.name),
@@ -1956,9 +2770,17 @@
     sec.addEventListener("input", (e) => {
       if (e.target.id === "m2-search-inp") msgState.search = e.target.value;
       if (e.target.id === "m2-draft-inp") msgState.draft = e.target.value;
+      if (e.target.id === "m2-money-req-inp") msgState.requestAmountInput = e.target.value;
+      if (e.target.id === "m2-money-send-inp") msgState.sendAmountInput = e.target.value;
     });
 
-    // Enviar al pulsar Enter en el input del chat manteniendo el foco
+    sec.addEventListener("submit", (e) => {
+      if (e.target.id !== "m2-new-chat-form") return;
+      e.preventDefault();
+      const number = sec.querySelector("#m2-new-chat-number")?.value || "";
+      startChatWithNumber(number);
+    });
+
     sec.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey && e.target.id === "m2-draft-inp") {
         e.preventDefault();
@@ -1974,13 +2796,13 @@
         renderMessagesApp();
       }
 
-      const activeChat = CHATS.find((c) => c.id === msgState.activeChatId) || CHATS[0];
+      const activeChat = getActiveChat();
 
       const waBtn = e.target.closest("[data-wa-act]");
-      if (waBtn) {
+      if (waBtn && activeChat) {
         const act = waBtn.dataset.waAct;
         const mId = waBtn.dataset.waMsg;
-        const mIdx = activeChat.messages.findIndex((x) => x.id === mId);
+        const mIdx = activeChat.messages.findIndex((x) => String(x.id) === mId);
         const mObj = mIdx !== -1 ? activeChat.messages[mIdx] : null;
         msgState.msgContext = null;
 
@@ -1990,31 +2812,15 @@
               sender: mObj.sender || "Tú",
               text: mObj.text || mObj.place || mObj.amount || "Adjunto",
             };
-          } else if (act === "edit" && mObj.text) {
-            msgState.editingMsgId = mObj.id;
-            msgState.draft = mObj.text;
-          } else if (act === "delete") {
-            activeChat.messages.splice(mIdx, 1);
-            msgState.notice = "Mensaje eliminado (demo)";
-          } else if (act === "pin") {
-            mObj.pinned = !mObj.pinned;
-            msgState.notice = mObj.pinned
-              ? "Mensaje fijado (demo)"
-              : "Mensaje desfijado (demo)";
-          } else if (act === "star") {
-            mObj.starred = !mObj.starred;
-            msgState.notice = mObj.starred
-              ? "Mensaje destacado (demo)"
-              : "Destacado quitado (demo)";
-          } else if (act === "react") {
-            mObj.reaction = mObj.reaction === "❤️" ? "👍" : "❤️";
-            msgState.notice = `Reacción ${mObj.reaction} añadida (demo)`;
           } else if (act === "copy") {
-            msgState.notice = `Copiado: "${mObj.text || mObj.place || mObj.amount || "Mensaje"}" (demo)`;
-          } else if (act === "forward") {
-            msgState.notice = "Mensaje listo para reenviar (demo)";
-          } else if (act === "info") {
-            msgState.notice = `Enviado a las ${mObj.time} · Entregado (demo)`;
+            const text = mObj.text || mObj.place || "Mensaje";
+            if (navigator.clipboard?.writeText) {
+              navigator.clipboard
+                .writeText(text)
+                .catch((error) =>
+                  console.error("[Mensajes] No se pudo copiar el mensaje.", error),
+                );
+            }
           }
         }
         renderMessagesApp();
@@ -2022,20 +2828,25 @@
       }
 
       if (e.target.closest("#m2-toggle-my-profile")) {
-        msgState.notice = "Edición de perfil deshabilitada por ahora (maqueta)";
+        msgState.editingProfile = !msgState.editingProfile;
+        renderMessagesApp();
+        if (msgState.editingProfile) sec.querySelector("#m2-my-name-inp")?.focus();
+        return;
+      }
+
+      if (e.target.closest("#m2-cancel-my-profile")) {
+        msgState.editingProfile = false;
         renderMessagesApp();
         return;
       }
 
       if (e.target.closest("#m2-save-my-profile")) {
         const nVal = sec.querySelector("#m2-my-name-inp")?.value.trim();
-        const numVal = sec.querySelector("#m2-my-num-inp")?.value.trim();
         const avVal = sec.querySelector("#m2-my-av-inp")?.value.trim();
         if (nVal) myProfile.name = nVal;
-        if (numVal) myProfile.number = numVal;
         myProfile.avatarUrl = avVal || "";
         msgState.editingProfile = false;
-        msgState.notice = "Perfil actualizado en la maqueta";
+        msgState.notice = "Perfil actualizado en esta sesión.";
         renderMessagesApp();
         return;
       }
@@ -2059,6 +2870,27 @@
         return;
       }
 
+      if (e.target.closest("[data-m2-new-chat]")) {
+        msgState.newChatOpen = true;
+        msgState.notice = "";
+        renderMessagesApp();
+        sec.querySelector("#m2-new-chat-number")?.focus();
+        return;
+      }
+
+      if (e.target.closest("[data-m2-clear-search]")) {
+        msgState.search = "";
+        renderMessagesApp();
+        sec.querySelector("#m2-search-inp")?.focus();
+        return;
+      }
+
+      if (e.target.closest("[data-m2-cancel-new-chat]")) {
+        msgState.newChatOpen = false;
+        renderMessagesApp();
+        return;
+      }
+
       if (e.target.closest("#m2-clear-notice")) {
         msgState.notice = "";
         renderMessagesApp();
@@ -2067,11 +2899,27 @@
 
       const pick = e.target.closest("[data-m2-pick]");
       if (pick) {
-        msgState.activeChatId = pick.dataset.m2Pick;
+        const chat = CHATS.find((entry) => entry.id === pick.dataset.m2Pick);
+        if (!chat) return;
+        const listEl = sec.querySelector(".m2-conv-stack");
+        if (listEl) {
+          msgState.listScrollTop = listEl.scrollTop;
+        }
+        const wasUnreadOnClick = Number(chat.unread) > 0;
+        if (wasUnreadOnClick) {
+          promoteReadChatToTopOfRecent(chat);
+        }
+        msgState.activeChatId = chat.id;
         msgState.plusMenuOpen = false;
         msgState.subPicker = null;
+        msgState.resetListScroll = false;
         renderMessagesApp();
+        const afterPickList = sec.querySelector(".m2-conv-stack");
+        if (afterPickList) {
+          afterPickList.scrollTop = msgState.listScrollTop;
+        }
         scrollMessagesToBottom();
+        loadMessagesForChat(chat, { showProgress: false });
         return;
       }
 
@@ -2128,68 +2976,48 @@
 
       const ctxBtn = e.target.closest("[data-m2-ctx]");
       if (ctxBtn) {
+        if (!activeChat || activeChat.isPlaceholder) return;
         const kind = ctxBtn.dataset.m2Ctx;
         msgState.plusMenuOpen = false;
-        if (kind === "bank" || kind === "account" || kind === "docs") {
+
+        if (kind === "bank") {
+          if (activeChat.isGroup) {
+            msgState.subPicker = null;
+            msgState.notice =
+              "La opción de dinero solo está disponible en chats de 1 a 1 (no en grupos).";
+            renderMessagesApp();
+            return;
+          }
+          msgState.mediaPickerOpen = false;
+          msgState.msgContext = null;
+          msgState.subPicker = "bank";
+          renderMessagesApp();
+          return;
+        }
+
+        if (kind === "account" || kind === "docs") {
           msgState.subPicker = kind;
           renderMessagesApp();
           return;
         }
+
         if (kind === "location") {
-          const fallbackPlace = "Vespucci Blvd / Prosperity St";
-          const fallbackZone = "Vespucci · Los Santos";
-          const fallbackX = 195.5;
-          const fallbackY = -933.7;
-
-          const pushLocationMsg = (loc) => {
-            const placeName = (loc && loc.place) || fallbackPlace;
-            const zoneName = (loc && loc.zone) || fallbackZone;
-            const posX = typeof loc?.x === "number" ? loc.x : fallbackX;
-            const posY = typeof loc?.y === "number" ? loc.y : fallbackY;
-
-            activeChat.messages.push({
-              id: `m-${Date.now()}`,
-              mine: true,
-              sender: "Tú",
-              type: "location",
-              place: placeName,
-              zone: zoneName,
-              x: posX,
-              y: posY,
-              time: "Ahora",
-            });
-            touchChat(activeChat, "Ubicación compartida");
-            msgState.notice = `Ubicación compartida: ${placeName}`;
-            renderMessagesApp();
-            scrollMessagesToBottom();
-          };
-
-          if (typeof window.nui === "function") {
-            window
-              .nui("getCurrentLocation", {})
-              .then((res) => {
-                if (res && typeof res.x === "number" && typeof res.y === "number") {
-                  pushLocationMsg(res);
-                } else {
-                  pushLocationMsg(null);
-                }
-              })
-              .catch(() => pushLocationMsg(null));
-          } else {
-            pushLocationMsg(null);
-          }
+          sendChatMessage(activeChat, "", null, true);
           return;
         }
+
         if (kind === "live-location") {
-          startLiveLocationSim(activeChat);
+          msgState.notice = "La ubicación en vivo todavía no está conectada al servidor.";
           renderMessagesApp();
           return;
         }
+
         if (kind === "take-photo") {
           msgState.plusMenuOpen = false;
           renderMessagesApp();
           return;
         }
+
         if (kind === "photo") {
           msgState.mediaPickerOpen = true;
           msgState.subPicker = null;
@@ -2198,32 +3026,13 @@
           refreshGalleryFromDb();
           return;
         }
+
         if (kind === "contact") {
           msgState.draft = `${msgState.draft || ""} [Contacto · ${activeChat.number}]`.trim();
-          msgState.notice = "Contacto preparado para enviar (demo)";
+          msgState.notice = "La ficha se enviará como texto en el mensaje.";
           renderMessagesApp();
           return;
         }
-      }
-
-      const payBtn = e.target.closest("[data-m2-send-pay]");
-      if (payBtn) {
-        const amt = payBtn.dataset.m2SendPay || "$500";
-        const lbl = payBtn.dataset.m2PayKind || "PAGO ENVIADO (DEMO)";
-        activeChat.messages.push({
-          id: `m-${Date.now()}`,
-          mine: true,
-          sender: "Tú",
-          type: "payment",
-          amount: amt,
-          label: lbl,
-          time: "Ahora",
-        });
-        touchChat(activeChat, `${amt}`);
-        msgState.subPicker = null;
-        msgState.notice = `Tarjeta de banco (${amt}) enviada al chat (demo)`;
-        renderMessagesApp();
-        return;
       }
 
       const insBtn = e.target.closest("[data-m2-insert-text]");
@@ -2237,52 +3046,24 @@
       }
 
       if (e.target.closest("#m2-send-btn")) {
-        const rawDraft = (msgState.draft || "").trim();
+        if (!activeChat || activeChat.isPlaceholder) return;
+        const inputEl = sec.querySelector("#m2-draft-inp");
+        const rawDraft = (inputEl ? inputEl.value : msgState.draft || "").trim();
         const pickedMedia = Array.isArray(msgState.selectedMedia)
           ? msgState.selectedMedia.slice(0, MAX_ATTACH_MEDIA)
           : [];
         const hasMedia = pickedMedia.length > 0;
-        const text = hasMedia ? rawDraft : rawDraft || "Mensaje de prueba";
-
-        if (msgState.editingMsgId) {
-          const edObj = activeChat.messages.find((x) => x.id === msgState.editingMsgId);
-          if (edObj) {
-            edObj.text = rawDraft || "Mensaje de prueba";
-            edObj.edited = true;
-          }
-          msgState.editingMsgId = null;
-          touchChat(activeChat, `Tú: ${edObj?.text || text}`);
-        } else {
-          activeChat.messages.push({
-            id: `m-${Date.now()}`,
-            mine: true,
-            sender: "Tú",
-            type: hasMedia ? "media-bundle" : "text",
-            mediaItems: hasMedia ? pickedMedia : undefined,
-            text,
-            status: "sent",
-            timestamp: Date.now(),
-            quote: msgState.replyTo
-              ? `${msgState.replyTo.sender}: ${msgState.replyTo.text}`
-              : "",
-            time: "Ahora",
-          });
-          const previewLabel = hasMedia
-            ? rawDraft
-              ? `Tú: ${rawDraft}`
-              : `Tú: ${pickedMedia.length} ${pickedMedia.length === 1 ? "archivo" : "archivos"}`
-            : `Tú: ${text}`;
-          touchChat(activeChat, previewLabel);
+        if (!rawDraft && !hasMedia) {
+          return;
         }
-
-        msgState.draft = "";
-        msgState.selectedMedia = [];
-        msgState.mediaPickerOpen = false;
-        msgState.replyTo = null;
-        msgState.subPicker = null;
-        msgState.resetListScroll = true;
-        renderMessagesApp();
-        scrollMessagesToBottom();
+        const attachment = pickedMedia[0];
+        sendChatMessage(
+          activeChat,
+          rawDraft,
+          attachment?.url || null,
+          false,
+          attachment?.video ? "video" : "image",
+        );
         return;
       }
 
@@ -2294,12 +3075,6 @@
 
       if (e.target.closest("#m2-close-media-picker")) {
         msgState.mediaPickerOpen = false;
-        renderMessagesApp();
-        return;
-      }
-
-      if (e.target.closest("#m2-media-take-photo-btn")) {
-        msgState.notice = "Botón Sacar foto deshabilitado por ahora (maqueta)";
         renderMessagesApp();
         return;
       }
@@ -2348,39 +3123,154 @@
         renderMessagesApp();
         return;
       }
+
+      if (e.target.closest("#m2-close-money-picker")) {
+        msgState.subPicker = null;
+        renderMessagesApp();
+        return;
+      }
+
+      if (e.target.closest("#m2-money-req-submit")) {
+        const inpVal =
+          sec.querySelector("#m2-money-req-inp")?.value ?? msgState.requestAmountInput;
+        submitMoneyOperation("request", inpVal);
+        return;
+      }
+
+      if (e.target.closest("#m2-money-send-submit")) {
+        const inpVal =
+          sec.querySelector("#m2-money-send-inp")?.value ?? msgState.sendAmountInput;
+        submitMoneyOperation("send", inpVal);
+        return;
+      }
+
+      const presetBtn = e.target.closest("[data-m2-money-preset]");
+      if (presetBtn) {
+        const presetAmt = Number(presetBtn.dataset.m2MoneyPreset) || 0;
+        const targetCol = presetBtn.closest("[data-m2-money-target]")?.dataset.m2MoneyTarget;
+        const mode = targetCol === "request" ? "request" : "send";
+        if (mode === "request") {
+          msgState.requestAmountInput = String(presetAmt);
+        } else {
+          msgState.sendAmountInput = String(presetAmt);
+        }
+        submitMoneyOperation(mode, presetAmt);
+        return;
+      }
+
+      if (e.target.closest("#m2-mic-btn")) {
+        if (msgState.voiceRecording) {
+          sendVoiceRecording();
+        } else {
+          startVoiceRecording();
+        }
+        return;
+      }
+
+      if (e.target.closest("#m2-voice-pause-btn")) {
+        togglePauseVoiceRecording();
+        return;
+      }
+
+      if (e.target.closest("#m2-voice-cancel-btn")) {
+        cancelVoiceRecording();
+        return;
+      }
     });
   }
 
-  window.DP_HUB_BRIDGE = Object.assign(window.DP_HUB_BRIDGE || {}, {
-    openMessageWith({ number, name }) {
-      if (number) {
-        let found = CHATS.find((c) => c.number === number);
-        if (!found) {
-          found = {
-            id: `c-${Date.now()}`,
-            name: name || number,
-            number,
-            saved: Boolean(name),
-            lastTs: ++nextTs,
-            time: "Ahora",
-            preview: "Chat iniciado desde otra app (demo)",
-            messages: [
-              { id: `m-${Date.now()}`, mine: true, sender: "Tú", text: "Hola", time: "Ahora" },
-            ],
-          };
-          CHATS.unshift(found);
-        }
-        msgState.activeChatId = found.id;
+  window.addEventListener("message", ({ data }) => {
+    if (data?.action === "simChanged") {
+      cancelChatHistoryLoad();
+      databaseContacts = [];
+      CHATS.splice(0, CHATS.length);
+      msgState.activeChatId = null;
+      msgState.conversationsReady = false;
+      renderMessagesApp();
+      if (!document.getElementById("messages-app")?.hidden) {
+        loadMessagesFromDatabase();
       }
+      return;
+    }
+    if (document.getElementById("messages-app")?.hidden) return;
+    if (data?.action === "messageStatus") {
+      const update = data.data;
+      const status = update?.status;
+      if (!["sent", "delivered", "read", "failed"].includes(status)) return;
+      const chat =
+        update.groupId != null
+          ? CHATS.find((entry) => entry.isGroup && entry.groupId === Number(update.groupId))
+          : CHATS.find((entry) => !entry.isGroup && entry.number === update.number);
+      const message = chat?.messages.find(
+        (entry) => String(entry.id) === String(update.messageId),
+      );
+      if (message) {
+        message.status = status;
+        renderMessagesApp();
+      }
+      return;
+    }
+    if (data?.action === "newGroupMessage") {
+      const groupId = Number(data.data?.groupId);
+      const targetGroup = CHATS.find((entry) => entry.isGroup && entry.groupId === groupId);
+      const isCurrentlyOpen = getActiveChat()?.isGroup && getActiveChat()?.groupId === groupId;
+      if (targetGroup) {
+        bumpChatToTop(targetGroup, data.data?.text || "Nuevo mensaje", "Ahora", {
+          isUnread: !isCurrentlyOpen,
+        });
+        renderMessagesApp();
+      }
+      loadMessagesFromDatabase().then(() => {
+        const activeChat = getActiveChat();
+        if (activeChat?.isGroup && activeChat.groupId === groupId) {
+          loadMessagesForChat(activeChat, { showProgress: false });
+        }
+      });
+      return;
+    }
+    if (data?.action !== "newMessage") return;
+    const number = data.data?.from;
+    const targetDirect = CHATS.find((entry) => !entry.isGroup && entry.number === number);
+    const isDirectOpen = !getActiveChat()?.isGroup && getActiveChat()?.number === number;
+    if (targetDirect) {
+      bumpChatToTop(targetDirect, data.data?.text || "Nuevo mensaje", "Ahora", {
+        isUnread: !isDirectOpen,
+      });
+      renderMessagesApp();
+    }
+    loadMessagesFromDatabase().then(() => {
+      const activeChat = getActiveChat();
+      if (!activeChat?.isGroup && activeChat?.number === number) {
+        loadMessagesForChat(activeChat, { showProgress: false });
+      }
+    });
+  });
+
+  window.DP_HUB_BRIDGE = Object.assign(window.DP_HUB_BRIDGE || {}, {
+    async openMessageWith({ number, name }) {
       showSection();
       bindMessages();
-      renderMessagesApp();
+      const digits = String(number || "").replace(/\D/g, "");
+      const targetNumber =
+        digits.length === 10
+          ? `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`
+          : number;
+      const chat = await loadMessagesFromDatabase(targetNumber);
+      if (chat) {
+        await loadMessagesForChat(chat);
+      }
+      if (targetNumber && !CHATS.some((chat) => chat.number === targetNumber)) {
+        startChatWithNumber(targetNumber, name);
+      }
     },
   });
 
   (window.DP_APP_HANDLERS ||= {})[APP_ID] = () => {
     showSection();
     bindMessages();
+    cancelChatHistoryLoad();
+    msgState.activeChatId = null;
     renderMessagesApp();
+    loadMessagesFromDatabase();
   };
 })();

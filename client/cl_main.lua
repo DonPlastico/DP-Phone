@@ -1250,13 +1250,57 @@ RegisterNUICallback('cameraVideoStop', function(_, cb)
     cb(res)
 end)
 
+RegisterNUICallback('getVoiceUploadUrl', function(_, cb)
+    local ok, res = pcall(function()
+        return lib.callback.await('dp-phone:server:getVoiceUploadUrl', false)
+    end)
+
+    if not ok then
+        print(('^1[DP-Phone] Error solicitando URL de subida de audio: %s^0'):format(tostring(res)))
+        return cb({
+            success = false,
+            error = 'No se pudo solicitar la URL de subida al servidor.'
+        })
+    end
+    if type(res) ~= 'table' then
+        return cb({
+            success = false,
+            error = 'El servidor devolvió una respuesta no válida al solicitar la subida.'
+        })
+    end
+    cb(res)
+end)
+
+RegisterNUICallback('validateVoiceUploadUrl', function(data, cb)
+    local url = type(data) == 'table' and data.url or nil
+    local ok, res = pcall(function()
+        return lib.callback.await('dp-phone:server:validateVoiceUploadUrl', false, url)
+    end)
+
+    if not ok then
+        print(('^1[DP-Phone] Error validando URL de audio: %s^0'):format(tostring(res)))
+        return cb({
+            success = false,
+            error = 'No se pudo validar la URL del audio.'
+        })
+    end
+    if type(res) ~= 'table' then
+        return cb({
+            success = false,
+            error = 'El servidor devolvió una respuesta no válida al validar el audio.'
+        })
+    end
+    cb(res)
+end)
+
 -- ==========================================================
 -- COMUNICACIÓN: CONTACTOS, MENSAJES Y LLAMADAS
 -- ==========================================================
 
 -- Callbacks que solo pasan la petición de la interfaz al servidor
 local COMMS_CALLBACKS = {'getCommsData', 'saveContact', 'deleteContact', 'getConversations', 'getMessages',
-                         'getRecentCalls', 'startCall', 'answerCall', 'endCall', 'insertSimActive', 'extractSimActive'}
+                         'getGroupMessages', 'getRecentCalls', 'startCall', 'answerCall', 'endCall', 'insertSimActive',
+                         'extractSimActive'}
 
 for _, name in ipairs(COMMS_CALLBACKS) do
     RegisterNUICallback(name, function(data, cb)
@@ -1299,7 +1343,9 @@ RegisterNUICallback('sendMessage', function(data, cb)
     local payload = {
         number = data.number,
         text = data.text,
-        image = data.image
+        image = data.image,
+        mediaType = data.mediaType,
+        mediaDuration = data.mediaDuration
     }
     if data.shareLocation then
         local coords = GetEntityCoords(cache.ped)
@@ -1309,6 +1355,31 @@ RegisterNUICallback('sendMessage', function(data, cb)
         }
     end
     cb(lib.callback.await('dp-phone:server:sendMessage', false, payload) or {
+        ok = false
+    })
+end)
+
+RegisterNUICallback('sendGroupMessage', function(data, cb)
+    if type(data) ~= 'table' then
+        return cb({
+            ok = false
+        })
+    end
+    local payload = {
+        groupId = data.groupId,
+        text = data.text,
+        image = data.image,
+        mediaType = data.mediaType,
+        mediaDuration = data.mediaDuration
+    }
+    if data.shareLocation then
+        local coords = GetEntityCoords(cache.ped)
+        payload.location = {
+            x = coords.x,
+            y = coords.y
+        }
+    end
+    cb(lib.callback.await('dp-phone:server:sendGroupMessage', false, payload) or {
         ok = false
     })
 end)
@@ -1486,6 +1557,32 @@ RegisterNetEvent('dp-phone:client:newMessage', function(msg)
         QBCore.Functions.Notify(('Nuevo mensaje de %s'):format(msg.from_name or msg.from or 'desconocido'), 'primary',
             5000)
     end
+end)
+
+RegisterNetEvent('dp-phone:client:newGroupMessage', function(data)
+    if type(data) ~= 'table' then
+        return
+    end
+    SendNUIMessage({
+        action = 'newGroupMessage',
+        data = data
+    })
+    if not isPhoneOpen then
+        if not isPhoneSilent() then
+            PlaySoundFrontend(-1, 'Text_Arrive_Tone', 'Phone_SoundSet_Default', true)
+        end
+        QBCore.Functions.Notify(('Nuevo mensaje en %s'):format(data.groupName or 'un grupo'), 'primary', 5000)
+    end
+end)
+
+RegisterNetEvent('dp-phone:client:messageStatus', function(data)
+    if type(data) ~= 'table' then
+        return
+    end
+    SendNUIMessage({
+        action = 'messageStatus',
+        data = data
+    })
 end)
 
 AddEventHandler('onResourceStop', function(resource)
