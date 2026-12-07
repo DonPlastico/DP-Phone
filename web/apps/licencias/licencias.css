@@ -589,7 +589,7 @@
     padding: 4px;
     background: rgba(255, 255, 255, 0.05);
     border: 1px solid var(--border);
-    border-radius: 8px !important;
+    border-radius: 5px !important;
     box-sizing: border-box;
     flex-wrap: nowrap !important;
 }
@@ -622,10 +622,6 @@
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
 }
 
-/* ==========================================================
-   PANTALLA DE CONFIGURACIÓN INICIAL (SETUP WIZARD) - REVISADA
-   ========================================================== */
-
 .setup-screen {
     position: absolute;
     z-index: 25;
@@ -636,7 +632,6 @@
     overflow: hidden;
 }
 
-/* ================= REDISEÑO ENTERO LICENCIAS v2 (SINERGIA IFRUIT OS · MONOCROMO · RADIUS <= 5PX) ================= */
 .licenses-app.lic-v2 {
     position: absolute;
     z-index: 6;
@@ -1002,8 +997,6 @@
     filter: brightness(0.92);
 }
 
-
-/* ================= REDISEÑO v3 LICENCIAS (PESTAÑAS LIMPIAS · SIN DESPLEGABLES · SIN SACAR CARNETS) ================= */
 .licenses-app.lic-v3 {
     position: absolute;
     z-index: 6;
@@ -1398,8 +1391,6 @@
     border-color: rgba(255, 90, 82, 0.34) !important;
 }
 
-
-/* ================= REDISEÑO v4 LICENCIAS (CARDS SUPERPUESTAS + CARTERA COMPLETA + PENDIENTES) ================= */
 .licenses-app.lic-v4 {
     position: absolute;
     z-index: 6;
@@ -1655,7 +1646,6 @@
     color: rgba(255, 255, 255, 0.82);
 }
 
-/* Cards superpuestas / apiladas */
 .lic-v4-stacked-deck {
     position: relative;
     height: 162px;
@@ -1812,7 +1802,6 @@
     line-height: 1.42;
 }
 
-/* Página 2: Pendientes de sacar */
 .lic-v4-section-bar {
     display: flex;
     align-items: center;
@@ -1925,8 +1914,6 @@
     line-height: 1.38;
 }
 
-
-/* ================= APP LICENCIAS v5 (CARTERA LIMPIA + PUNTOS INDIVIDUALES + UBICACIONES + MODALES) ================= */
 .licenses-app.lic-v5 {
     position: absolute;
     z-index: 6;
@@ -2991,7 +2978,6 @@
 .lic-v5-btn-primary:hover {
     filter: brightness(0.94);
 }
-
 
 .lic-v5-topbar .lic-v5-tabs {
     margin-left: auto;

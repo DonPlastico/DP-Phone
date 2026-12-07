@@ -154,7 +154,7 @@
     background: #e6e6e6;
     color: #101010;
     border: none;
-    border-radius: 999px;
+    border-radius: 5px;
     padding: 14px 40px;
     font-size: calc(15px * var(--text-scale));
     font-weight: 700;
@@ -176,7 +176,7 @@
     background: transparent;
     color: #e0e0e0;
     border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 999px;
+    border-radius: 5px;
     padding: 12px 40px;
     font-size: calc(14px * var(--text-scale));
     font-weight: 600;
@@ -219,7 +219,7 @@
     background: rgba(255, 255, 255, 0.08);
     color: #e0e0e0;
     border: 1px solid rgba(255, 255, 255, 0.15);
-    border-radius: 8px;
+    border-radius: 5px;
     padding: 6px 12px;
     font-size: calc(12px * var(--text-scale));
     font-weight: 600;
@@ -247,7 +247,7 @@
     background: rgba(0, 0, 0, 0.5);
     /* Fondo más oscuro */
     border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 12px;
+    border-radius: 5px;
     overflow: hidden;
     margin-bottom: 10px;
 }
@@ -366,7 +366,7 @@
     border: 1px solid rgba(255, 255, 255, 0.1);
     color: #fff;
     padding: 6px 12px;
-    border-radius: 8px;
+    border-radius: 5px;
     font-size: calc(13px * var(--text-scale));
     cursor: pointer;
     transition: all 0.2s;
@@ -438,7 +438,7 @@
     gap: 8px;
     background: rgba(255, 255, 255, 0.03);
     padding: 4px;
-    border-radius: 8px;
+    border-radius: 5px;
     border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
@@ -447,7 +447,7 @@
     padding: 10px;
     background: transparent;
     border: none;
-    border-radius: 6px;
+    border-radius: 5px;
     color: #a0a0a0;
     font-size: calc(13px * var(--text-scale));
     cursor: pointer;
@@ -486,7 +486,7 @@
 .snake-color-btn {
     width: 36px;
     height: 36px;
-    border-radius: 50%;
+    border-radius: 5px;
     border: 2px solid transparent;
     cursor: pointer;
     transition: transform 0.2s;
@@ -570,7 +570,7 @@
     border: 1px solid rgba(255, 255, 255, 0.15);
     /* Borde gris neutro */
     padding: 16px;
-    border-radius: 12px;
+    border-radius: 5px;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8),
         inset 0 0 0 1px rgba(255, 255, 255, 0.05);
     z-index: 100;
@@ -738,7 +738,7 @@
     padding: 16px 8px;
     background: rgba(255, 255, 255, 0.02);
     border: 1px dashed rgba(255, 255, 255, 0.1);
-    border-radius: 8px;
+    border-radius: 5px;
     color: #a0a0a0;
     font-size: calc(11px * var(--text-scale));
     text-align: center;
@@ -805,7 +805,7 @@
     justify-content: space-between;
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 12px;
+    border-radius: 5px;
     padding: 12px 16px;
     transition: background 0.2s;
 }
@@ -918,7 +918,7 @@
     background: #1a1a1a;
     /* Fondo del modal gris oscuro */
     border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 16px;
+    border-radius: 5px;
     padding: 24px;
     width: 100%;
     max-width: 320px;
@@ -953,7 +953,7 @@
     padding: 12px 16px;
     background: rgba(0, 0, 0, 0.3);
     border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 8px;
+    border-radius: 5px;
     color: #fff;
     font-size: calc(14px * var(--text-scale));
     outline: none;
@@ -981,7 +981,7 @@
     flex: 1;
     padding: 10px;
     border: none;
-    border-radius: 8px;
+    border-radius: 5px;
     font-size: calc(13px * var(--text-scale));
     font-weight: 600;
     cursor: pointer;
@@ -1021,7 +1021,7 @@
     background: rgba(20, 20, 20, 0.9);
     border: 1px solid rgba(255, 255, 255, 0.15);
     border-right: none;
-    border-radius: 8px 0 0 8px;
+    border-radius: 5px 0 0 5px;
     color: #fff;
     display: flex;
     align-items: center;
@@ -1051,7 +1051,7 @@
     background: rgba(255, 255, 255, 0.05);
     color: #e0e0e0;
     border: 1px solid rgba(255, 255, 255, 0.15);
-    border-radius: 999px;
+    border-radius: 5px;
     padding: 10px 24px;
     font-size: calc(13px * var(--text-scale));
     font-weight: 600;
@@ -1078,33 +1078,46 @@
 #phone [data-dp-style="dp-vibora-background-ff5a52"] {
     background: #ff5a52;
 }
+
 #phone [data-dp-style="dp-vibora-background-ffa500"] {
     background: #ffa500;
 }
+
 #phone [data-dp-style="dp-vibora-background-ffea00"] {
     background: #ffea00;
 }
+
 #phone [data-dp-style="dp-vibora-background-8be36a"] {
     background: #8be36a;
 }
+
 #phone [data-dp-style="dp-vibora-background-5a9eff"] {
     background: #5a9eff;
 }
+
 #phone [data-dp-style="dp-vibora-background-c48bff"] {
     background: #c48bff;
 }
+
 #phone [data-dp-style="dp-vibora-background-ffffff"] {
     background: #ffffff;
 }
+
 #phone [data-dp-style="dp-vibora-background-00ffff"] {
     background: #00ffff;
 }
+
 #phone [data-dp-style="dp-vibora-background-ff0000"] {
     background: #ff0000;
 }
+
 #phone [data-dp-style="dp-vibora-width-280px"] {
     width: 280px;
 }
+
 #phone [data-dp-style="dp-vibora-margin-top-8px-padding-4px-12px-font-size-11px-width-100"] {
-    margin-top: 8px;padding: 4px 12px;font-size: 11px;width: 100%;
+    margin-top: 8px;
+    padding: 4px 12px;
+    font-size: 11px;
+    width: 100%;
 }

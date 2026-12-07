@@ -1712,6 +1712,125 @@ lib.callback.register('dp-phone:server:getCommsData', function(src)
     }
 end)
 
+local TEST_UNKNOWN_SENDERS = {
+    { number = '555-0199-104', name = '555-0199-104' },
+    { number = '555-0184-219', name = '555-0184-219' },
+    { number = '555-0172-883', name = '555-0172-883' },
+    { number = '555-0165-410', name = '555-0165-410' }
+}
+
+local TEST_RANDOM_MESSAGES = {
+    'Oye, ¿sigues disponible por la zona ahora mismo?',
+    'Acabo de pasar por el taller y me acordé de ti.',
+    '¿Me confirmas a qué hora quedamos al final?',
+    'Te dejé un aviso pendiente hace un rato, revísalo cuando puedas.',
+    '¡Qué locura de tarde por aquí! Todo en orden por ahora.',
+    '¿Tienes un momento para hablar rápido?'
+}
+
+lib.callback.register('dp-phone:server:buildTestMessage', function(src, mode)
+    local myNumber = getActiveNumber(src)
+    if not myNumber then
+        return { ok = false, message = 'Necesitas una SIM activa.' }
+    end
+
+    local text = TEST_RANDOM_MESSAGES[math.random(1, #TEST_RANDOM_MESSAGES)]
+
+    -- Si se pide grupo (o aleatoriamente si hay grupos disponibles)
+    if mode == 'group' then
+        local groupRow = MySQL.single.await([[
+            SELECT g.id, g.name, g.group_number
+            FROM dp_phone_message_groups g
+            JOIN dp_phone_message_group_members gm ON gm.group_id = g.id
+            WHERE BINARY gm.member_number = BINARY ?
+            ORDER BY RAND() LIMIT 1
+        ]], { myNumber })
+
+        if groupRow then
+            local senderRow = MySQL.single.await([[
+                SELECT member_number, name FROM dp_phone_message_group_members
+                WHERE group_id = ? AND BINARY member_number <> BINARY ?
+                ORDER BY RAND() LIMIT 1
+            ]], { groupRow.id, myNumber }) or { member_number = '555-0182-101', name = 'Sofía Ruiz' }
+
+            local insertId = MySQL.insert.await([[
+                INSERT INTO dp_phone_message_group_messages
+                    (group_id, sender_number, sender_name, message, delivery_status, created_at)
+                VALUES (?, ?, ?, ?, 'sent', NOW())
+            ]], { groupRow.id, senderRow.member_number, senderRow.name, text })
+
+            if insertId then
+                return {
+                    ok = true,
+                    isGroup = true,
+                    groupId = tonumber(groupRow.id),
+                    groupName = groupRow.name,
+                    message = {
+                        id = insertId,
+                        groupId = tonumber(groupRow.id),
+                        groupName = groupRow.name,
+                        from = senderRow.member_number,
+                        from_name = senderRow.name,
+                        to = groupRow.group_number,
+                        mine = false,
+                        text = text,
+                        read = false,
+                        delivered = true,
+                        status = 'sent',
+                        time = os.date('%Y-%m-%d %H:%M:%S')
+                    }
+                }
+            end
+        end
+    end
+
+    -- Chat privado 1 a 1: contacto guardado o número externo que exista como SIM
+    local contacts = MySQL.query.await(
+        'SELECT name, number FROM dp_phone_contacts WHERE sim_number = ? LIMIT 100',
+        { myNumber }
+    ) or {}
+
+    local senderNumber
+    local senderLabel
+
+    if #contacts > 0 and math.random(1, 100) <= 60 then
+        local picked = contacts[math.random(1, #contacts)]
+        senderNumber = tostring(picked.number)
+        senderLabel = tostring(picked.name or picked.number)
+    else
+        local pickedUnknown = TEST_UNKNOWN_SENDERS[math.random(1, #TEST_UNKNOWN_SENDERS)]
+        senderNumber = pickedUnknown.number
+        senderLabel = pickedUnknown.name
+    end
+
+    local insertId = MySQL.insert.await([[
+        INSERT INTO dp_phone_messages
+            (sim_number, target_number, message, time, is_read, is_delivered)
+        VALUES (?, ?, ?, NOW(), 0, 1)
+    ]], { senderNumber, myNumber, text })
+
+    if not insertId then
+        return { ok = false, message = 'No se pudo guardar el mensaje en la base de datos.' }
+    end
+
+    return {
+        ok = true,
+        isGroup = false,
+        message = {
+            id = insertId,
+            from = senderNumber,
+            from_name = senderLabel,
+            to = myNumber,
+            mine = false,
+            text = text,
+            read = false,
+            delivered = true,
+            status = 'delivered',
+            time = os.date('%Y-%m-%d %H:%M:%S')
+        }
+    }
+end)
+
 -- ----------------------------------------------------------
 -- CONTACTOS
 -- ----------------------------------------------------------
@@ -1744,11 +1863,19 @@ lib.callback.register('dp-phone:server:saveContact', function(src, data)
         }
     end
 
+    local avatarUrl = nil
+    if data.avatarUrl ~= nil or data.avatar_url ~= nil then
+        local rawAv = tostring(data.avatarUrl or data.avatar_url or ''):match('^%s*(.-)%s*$')
+        if rawAv ~= '' and #rawAv <= 512 and (rawAv:match('^https://') or rawAv:match('^http://')) then
+            avatarUrl = rawAv
+        end
+    end
+
     local id = tonumber(data.id)
     if id then
         local affected = MySQL.update.await(
-            'UPDATE dp_phone_contacts SET name = ?, number = ? WHERE id = ? AND sim_number = ?',
-            {name, number, id, myNumber})
+            'UPDATE dp_phone_contacts SET name = ?, number = ?, avatar_url = ? WHERE id = ? AND sim_number = ?',
+            {name, number, avatarUrl, id, myNumber})
         if (affected or 0) == 0 then
             return {
                 ok = false,
@@ -1763,8 +1890,9 @@ lib.callback.register('dp-phone:server:saveContact', function(src, data)
                 message = ('Máximo %d contactos.'):format(MAX_CONTACTS)
             }
         end
-        id = MySQL.insert.await('INSERT INTO dp_phone_contacts (sim_number, name, number) VALUES (?, ?, ?)',
-            {myNumber, name, number})
+        id = MySQL.insert.await(
+            'INSERT INTO dp_phone_contacts (sim_number, name, number, avatar_url) VALUES (?, ?, ?, ?)',
+            {myNumber, name, number, avatarUrl})
     end
 
     return {
@@ -1772,7 +1900,9 @@ lib.callback.register('dp-phone:server:saveContact', function(src, data)
         contact = {
             id = id,
             name = name,
-            number = number
+            number = number,
+            avatarUrl = avatarUrl,
+            avatar_url = avatarUrl
         }
     }
 end)

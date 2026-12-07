@@ -949,17 +949,26 @@
 
 /* Static markup styles moved from JavaScript templates. */
 #phone [data-dp-style="dp-archivos-color-ffffff-font-size-calc-14px-var-text-scale"] {
-    color:#ffffff;font-size:calc(14px * var(--text-scale));
+    color: #ffffff;
+    font-size: calc(14px * var(--text-scale));
 }
+
 #phone [data-dp-style="dp-archivos-color-rgba-255-255-255-0-68"] {
-    color:rgba(255,255,255,0.68);
+    color: rgba(255, 255, 255, 0.68);
 }
+
 #phone [data-dp-style="dp-archivos-grid-column-1-1"] {
-    grid-column:1/-1;
+    grid-column: 1/-1;
 }
+
 #phone [data-dp-style="dp-archivos-display-inline-flex-gap-6px-flex-wrap-wrap"] {
-    display:inline-flex;gap:6px;flex-wrap:wrap;
+    display: inline-flex;
+    gap: 6px;
+    flex-wrap: wrap;
 }
+
 #phone [data-dp-style="dp-archivos-display-grid-grid-template-columns-1fr-1fr-1fr-gap-10px"] {
-    display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
 }

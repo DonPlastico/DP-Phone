@@ -1017,7 +1017,7 @@
 
 /* Tarjetas sticky en el lienzo: estilo nota adhesiva más cuidado */
 .sticky-note-card {
-    border-radius: 6px !important;
+    border-radius: 5px !important;
     border: 1px solid rgba(17, 17, 21, 0.18) !important;
     box-shadow:
         0 10px 24px rgba(0, 0, 0, 0.58),
@@ -1052,24 +1052,32 @@
 #phone [data-dp-style="dp-notas-background-f2f2f5"] {
     background: #f2f2f5;
 }
+
 #phone [data-dp-style="dp-notas-background-f7e379"] {
     background: #f7e379;
 }
+
 #phone [data-dp-style="dp-notas-background-9be7c4"] {
     background: #9be7c4;
 }
+
 #phone [data-dp-style="dp-notas-background-9ec5ff"] {
     background: #9ec5ff;
 }
+
 #phone [data-dp-style="dp-notas-background-f5a3b8"] {
     background: #f5a3b8;
 }
+
 #phone [data-dp-style="dp-notas-background-cfb4ff"] {
     background: #cfb4ff;
 }
+
 #phone [data-dp-style="dp-notas-background-ffd29d"] {
     background: #ffd29d;
 }
+
 #phone [data-dp-style="dp-notas-opacity-0-48-font-style-italic"] {
-    opacity:0.48;font-style:italic;
+    opacity: 0.48;
+    font-style: italic;
 }

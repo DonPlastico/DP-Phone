@@ -851,11 +851,60 @@ end)
 -- ==========================================
 if Config.devCommands and Config.devCommands.testNotification then
     RegisterCommand(Config.devCommands.testNotification, function(source, args)
-        local type = args[1] or "info"
+        local kind = string.lower(tostring(args[1] or "info"))
+
+        if kind == "message" or kind == "msg" then
+            local subMode = string.lower(tostring(args[2] or ""))
+            CreateThread(function()
+                local res = lib.callback.await('dp-phone:server:buildTestMessage', false, subMode)
+                if type(res) == 'table' and res.ok and type(res.message) == 'table' then
+                    local msg = res.message
+                    if res.isGroup then
+                        SendNUIMessage({
+                            action = 'newGroupMessage',
+                            data = {
+                                groupId = res.groupId,
+                                groupName = res.groupName,
+                                text = msg.text,
+                                from = msg.from,
+                                from_name = msg.from_name
+                            }
+                        })
+                        if not isPhoneOpen then
+                            if not isPhoneSilent() then
+                                PlaySoundFrontend(-1, 'Text_Arrive_Tone', 'Phone_SoundSet_Default', true)
+                            end
+                            QBCore.Functions.Notify(
+                                ('Nuevo mensaje en %s'):format(res.groupName or 'un grupo'),
+                                'primary',
+                                5000
+                            )
+                        end
+                    else
+                        SendNUIMessage({
+                            action = 'newMessage',
+                            data = msg
+                        })
+                        if not isPhoneOpen then
+                            if not isPhoneSilent() then
+                                PlaySoundFrontend(-1, 'Text_Arrive_Tone', 'Phone_SoundSet_Default', true)
+                            end
+                            QBCore.Functions.Notify(
+                                ('Nuevo mensaje de %s'):format(msg.from_name or msg.from or 'desconocido'),
+                                'primary',
+                                5000
+                            )
+                        end
+                    end
+                end
+            end)
+            return
+        end
+
         SendNUIMessage({
             action = "testNotification",
             data = {
-                type = type,
+                type = kind,
                 count = tonumber(args[2]) or nil
             }
         })

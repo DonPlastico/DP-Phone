@@ -318,12 +318,65 @@ async function insertSimFromApp(rerender) {
   }
 }
 
+function isInsideMessagesApp() {
+  const sec = document.getElementById("messages-app");
+  return Boolean(sec && !sec.hidden && state?.appOpen && state?.screen === "messages");
+}
+
+function handleNewMessage(data) {
+  if (!data || typeof data !== "object") return;
+
+  const senderNumber = data.from || data.number || "";
+  const senderName = displayName(
+    senderNumber,
+    data.from_name || senderNumber || "Desconocido",
+  );
+  const text =
+    data.text ||
+    (data.image ? "Foto" : data.location ? "Ubicación compartida" : "Nuevo mensaje");
+
+  if (comms.loaded) {
+    comms.conversations = comms.conversations || [];
+  }
+
+  if (typeof showNotification === "function" && !isInsideMessagesApp()) {
+    showNotification({
+      appName: "Mensajes",
+      category: "message",
+      icon: "message",
+      title: `Mensajes | ${senderName}`,
+      message: text,
+      avatar: data.avatar || null,
+      duration: 5000,
+    });
+  }
+}
+
+function handleNewGroupMessage(data) {
+  if (!data || typeof data !== "object") return;
+  const groupLabel = data.groupName || "Grupo";
+  const text = data.text || "Nuevo mensaje en el grupo";
+
+  if (typeof showNotification === "function" && !isInsideMessagesApp()) {
+    showNotification({
+      appName: "Mensajes",
+      category: "message",
+      icon: "message",
+      title: `Mensajes | ${groupLabel}`,
+      message: text,
+      avatar: data.avatar || null,
+      duration: 5000,
+    });
+  }
+}
+
 // ---------- mensajes de Lua ----------
 window.addEventListener("message", (event) => {
   const { action, data } = event.data || {};
   if (action === "incomingCall") handleIncomingCall(data);
   else if (action === "callUpdate") handleCallUpdate(data);
   else if (action === "newMessage") handleNewMessage(data);
+  else if (action === "newGroupMessage") handleNewGroupMessage(data);
   else if (action === "simChanged") {
     comms.number = data?.sim_number || null;
     comms.conversations = [];

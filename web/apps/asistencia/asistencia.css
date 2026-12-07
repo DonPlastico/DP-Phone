@@ -632,20 +632,26 @@
 
 /* Static markup styles moved from JavaScript templates. */
 #phone [data-dp-style="dp-asistencia-display-none"] {
-    display:none;
+    display: none;
 }
+
 #phone [data-dp-style="dp-asistencia-margin-top-4px"] {
-    margin-top:4px;
+    margin-top: 4px;
 }
+
 #phone [data-dp-style="dp-asistencia-margin-top-8px"] {
-    margin-top:8px;
+    margin-top: 8px;
 }
+
 #phone [data-dp-style="dp-asistencia-margin-top-7px"] {
-    margin-top:7px;
+    margin-top: 7px;
 }
+
 #phone [data-dp-style="dp-asistencia-flex-1"] {
-    flex:1;
+    flex: 1;
 }
+
 #phone [data-dp-style="dp-asistencia-font-size-11px-color-rgba-255-255-255-0-55"] {
-    font-size:11px;color:rgba(255,255,255,0.55);
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.55);
 }

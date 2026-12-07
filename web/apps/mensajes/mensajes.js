@@ -231,6 +231,49 @@
     });
   }
 
+  function syncDesktopMessagesBadge() {
+    const totalUnread = CHATS.reduce(
+      (sum, chat) => sum + (Number(chat?.unread) > 0 ? Number(chat.unread) : 0),
+      0,
+    );
+    window.DPPhoneUnreadMessagesCount = totalUnread;
+    if (typeof window.renderDesktopApps === "function") {
+      window.renderDesktopApps();
+    }
+  }
+
+  async function refreshDesktopMessagesBadgeFromDb() {
+    try {
+      if (typeof window.nui !== "function") return;
+      const [phoneData, conversations] = await Promise.all([
+        window.nui("getCommsData", {}),
+        window.nui("getConversations", {}),
+      ]);
+      if (
+        !phoneData ||
+        phoneData.locked ||
+        !phoneData.number ||
+        !Array.isArray(conversations)
+      ) {
+        window.DPPhoneUnreadMessagesCount = 0;
+        if (typeof window.renderDesktopApps === "function") {
+          window.renderDesktopApps();
+        }
+        return;
+      }
+      const totalUnread = conversations.reduce(
+        (sum, row) => sum + (Number(row?.unread) > 0 ? Number(row.unread) : 0),
+        0,
+      );
+      window.DPPhoneUnreadMessagesCount = totalUnread;
+      if (typeof window.renderDesktopApps === "function") {
+        window.renderDesktopApps();
+      }
+    } catch (_) {}
+  }
+
+  window.DPPhoneRefreshUnreadBadge = refreshDesktopMessagesBadgeFromDb;
+
   function bumpChatToTop(chat, previewText, timeStr = "Ahora", { isUnread = false } = {}) {
     if (!chat) return;
     const maxTs = CHATS.reduce(
@@ -428,12 +471,16 @@
       if (loadVersion !== historyLoadVersion) return;
       const activeChat = CHATS.find((entry) => entry.id === chat.id);
       if (activeChat) {
-        const hadUnread = Number(activeChat.unread) > 0;
-        activeChat.messages = databaseList(rows, "mensajes").map((row) =>
+        const mappedMessages = databaseList(rows, "mensajes").map((row) =>
           mapDatabaseMessage(row, activeChat),
         );
+        const firstUnreadIdx = mappedMessages.findIndex(
+          (msg) => !msg.mine && !msg.read && msg.status !== "read",
+        );
+        activeChat.messages = mappedMessages;
+        activeChat.pendingUnreadScrollIdx = firstUnreadIdx >= 0 ? firstUnreadIdx : -1;
         activeChat.historyLoaded = true;
-        if (hadUnread) {
+        if (Number(activeChat.unread) > 0) {
           promoteReadChatToTopOfRecent(activeChat);
         } else {
           activeChat.unread = 0;
@@ -456,6 +503,7 @@
         if (loadingSucceeded) {
           renderMessagesApp();
           scrollMessagesToBottom();
+          syncDesktopMessagesBadge();
         }
       }
     }
@@ -486,6 +534,7 @@
   async function loadMessagesFromDatabase(selectNumber) {
     const loadVersion = ++databaseLoadVersion;
     renderMessagesApp();
+    syncDesktopMessagesBadge();
     try {
       if (typeof window.nui !== "function") {
         throw new Error("La conexión con la base de datos del teléfono no está disponible.");
@@ -554,6 +603,7 @@
       msgState.activeChatId = activeChat?.id || null;
       msgState.notice = "";
       renderMessagesApp();
+      syncDesktopMessagesBadge();
       return activeChat;
     } catch (error) {
       console.error("[Mensajes] No se pudieron sincronizar chats y mensajes con SQL.", error);
@@ -647,7 +697,9 @@
     bumpChatToTop(chat, optimisticPreview, "Ahora", { isUnread: false });
     msgState.resetListScroll = true;
     renderMessagesApp();
-    scrollMessagesToBottom();
+    const activeChatRef = getActiveChat();
+    if (activeChatRef) activeChatRef.pendingUnreadScrollIdx = -1;
+    positionThreadScroll(true);
     try {
       const payload = {
         text: text || "",
@@ -1660,13 +1712,48 @@
     `;
   }
 
-  function scrollMessagesToBottom() {
-    requestAnimationFrame(() => {
+  function positionThreadScroll(forceBottom = false) {
+    const applyPosition = () => {
       const box = document.getElementById("m2-messages-scroll");
-      if (box) {
-        box.scrollTop = box.scrollHeight;
+      if (!box) return;
+
+      const activeChat = getActiveChat();
+      const unreadIdx = Number(activeChat?.pendingUnreadScrollIdx ?? -1);
+
+      if (
+        !forceBottom &&
+        activeChat &&
+        unreadIdx >= 0 &&
+        unreadIdx < activeChat.messages.length
+      ) {
+        const anchorMsg =
+          unreadIdx > 0 ? activeChat.messages[unreadIdx - 1] : activeChat.messages[unreadIdx];
+        if (anchorMsg) {
+          const targetEl = box.querySelector(
+            `[data-msg-id="${CSS.escape(String(anchorMsg.id))}"]`,
+          );
+          const targetRow = targetEl?.closest(".m2-group-msg-row") || targetEl;
+          if (targetRow) {
+            const boxRect = box.getBoundingClientRect();
+            const rowRect = targetRow.getBoundingClientRect();
+            const desiredTop = box.scrollTop + (rowRect.top - boxRect.top) - 12;
+            box.scrollTop = Math.max(0, desiredTop);
+            return;
+          }
+        }
       }
+
+      box.scrollTop = box.scrollHeight;
+    };
+
+    requestAnimationFrame(() => {
+      applyPosition();
+      setTimeout(applyPosition, 40);
     });
+  }
+
+  function scrollMessagesToBottom() {
+    positionThreadScroll(false);
   }
 
   let voiceMediaRecorder = null;
@@ -3180,6 +3267,23 @@
   }
 
   window.addEventListener("message", ({ data }) => {
+    if (data?.action === "openPhone") {
+      refreshDesktopMessagesBadgeFromDb();
+      return;
+    }
+    if (data?.action === "simChanged") {
+      cancelChatHistoryLoad();
+      databaseContacts = [];
+      CHATS.splice(0, CHATS.length);
+      msgState.activeChatId = null;
+      msgState.conversationsReady = false;
+      renderMessagesApp();
+      refreshDesktopMessagesBadgeFromDb();
+      if (!document.getElementById("messages-app")?.hidden) {
+        loadMessagesFromDatabase();
+      }
+      return;
+    }
     if (data?.action === "simChanged") {
       cancelChatHistoryLoad();
       databaseContacts = [];
@@ -3219,6 +3323,7 @@
           isUnread: !isCurrentlyOpen,
         });
         renderMessagesApp();
+        syncDesktopMessagesBadge();
       }
       loadMessagesFromDatabase().then(() => {
         const activeChat = getActiveChat();
@@ -3237,6 +3342,7 @@
         isUnread: !isDirectOpen,
       });
       renderMessagesApp();
+      syncDesktopMessagesBadge();
     }
     loadMessagesFromDatabase().then(() => {
       const activeChat = getActiveChat();

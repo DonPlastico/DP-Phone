@@ -1,5 +1,5 @@
 .store-app {
-    --store-card-radius: 10px;
+    --store-card-radius: 5px;
     --store-pill-radius: 4px;
     --store-open-color: #e6e6e6;
 }
@@ -1114,10 +1114,6 @@
     }
 }
 
-
-/* ================= APARTAR BOTONES DE ACCIÓN EN TARJETAS DE TIENDA (SE MANTIENEN EN CÓDIGO Y EN MODAL) ================= */
-
-
 #store-app .store-hero-card,
 #store-app .store-side-card,
 #store-app .store-pack-item-row,
@@ -1496,7 +1492,6 @@
     text-align: right;
 }
 
-
 /* ================= BOTONES Y DESCARGA MONOCROMOS (ABRIR CLARO · DESINSTALAR PELIGROSO · RADIUS <= 4PX) ================= */
 #store-app .store-pill,
 #store-app .store-btn,
@@ -1509,7 +1504,6 @@
     border-radius: 4px !important;
 }
 
-/* ABRIR (acción buena / principal): blanco luminoso con texto oscuro y sombra */
 #store-app .store-pill.open,
 #store-detail-modal .store-pill.open,
 #store-app .store-pill.install-cta,
@@ -1536,7 +1530,6 @@
     box-shadow: 0 7px 18px rgba(0, 0, 0, 0.88), inset 0 1px 0 rgba(255, 255, 255, 1) !important;
 }
 
-/* DESINSTALAR (acción peligrosa/destructiva en monocromo): negro profundo, borde gris marcado, texto gris claro y sombra fuerte */
 #store-app .store-pill.danger,
 #store-detail-modal .store-pill.danger {
     height: 30px !important;
@@ -1559,7 +1552,6 @@
     box-shadow: 0 7px 20px rgba(0, 0, 0, 0.96), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
 }
 
-/* Aprovechar bien el espacio en el modal al descargar */
 #store-detail-cta-row {
     width: 100% !important;
     display: flex !important;
@@ -1599,7 +1591,6 @@
     color: #101012 !important;
     border-color: #ffffff !important;
 }
-
 
 /* ================= DESTELLO E ICONO GRANDE A LA DERECHA EN TODAS LAS APPS DEL CATÁLOGO ================= */
 .store-app .store-row {
@@ -1663,7 +1654,6 @@
     z-index: 1;
 }
 
-
 /* ================= CORRECCIÓN PROPORCIÓN TARJETAS CATÁLOGO GENERAL (v10) ================= */
 .store-app .store-list {
     display: grid !important;
@@ -1690,7 +1680,6 @@
     height: 44px !important;
     opacity: 0.12 !important;
 }
-
 
 /* ================= FIJAR EXACTAMENTE 4 APPS POR FILA EN EL CATÁLOGO (v11) ================= */
 .store-app .store-list {
@@ -1727,7 +1716,6 @@
     height: 38px !important;
     opacity: 0.12 !important;
 }
-
 
 /* ================= DESTELLOS E ICONOS GRANDES A LA DERECHA EN RECOMENDACIONES Y PACKS (v13) ================= */
 #store-app .store-side-card,
@@ -1915,7 +1903,7 @@
 #store-app .store-side-card.vibe-comms,
 #store-app .store-pack-item-row.vibe-comms {
     background: linear-gradient(155deg, #2b2b30 0%, #141417 55%, #0c0c0e 100%) !important;
-    border-radius: 6px !important;
+    border-radius: 5px !important;
 }
 
 #store-app .store-row.vibe-media,
@@ -1929,7 +1917,7 @@
 #store-app .store-side-card.vibe-arcade,
 #store-app .store-pack-item-row.vibe-arcade {
     background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.025) 0px, rgba(255, 255, 255, 0.025) 6px, transparent 6px, transparent 12px), linear-gradient(160deg, #27272c 0%, #111114 100%) !important;
-    border-radius: 6px !important;
+    border-radius: 5px !important;
 }
 
 #store-app .store-row.vibe-finance,
@@ -1954,7 +1942,7 @@
 #store-app .store-side-card.vibe-health,
 #store-app .store-pack-item-row.vibe-health {
     background: radial-gradient(circle at 15% 15%, rgba(255, 255, 255, 0.09) 0%, transparent 50%), linear-gradient(165deg, #26262b 0%, #101013 100%) !important;
-    border-radius: 6px !important;
+    border-radius: 5px !important;
 }
 
 #store-app .store-row.vibe-prod,
@@ -2058,7 +2046,6 @@
     line-height: 1.35 !important;
 }
 
-
 /* ==========================================================================
    BOTONES MEJORADOS EN MODALES DE APP (ABRIR / DESINSTALAR APLICACIÓN)
    ========================================================================== */
@@ -2142,7 +2129,6 @@
     transform: translateY(0) scale(0.98) !important;
 }
 
-
 /* ==========================================================================
    REDISEÑO DE BOTONES DEL MODAL (ABRIR / DESCARGAR / DESINSTALAR) - v9
    ========================================================================== */
@@ -2176,7 +2162,6 @@
     flex-shrink: 0 !important;
 }
 
-/* Botón principal: ABRIR / DESCARGAR — compacto, nítido y con elevación suave */
 #store-detail-cta-row .store-pill.open,
 #store-detail-cta-row .store-pill.install-cta {
     height: 28px !important;
@@ -2212,7 +2197,6 @@
     height: 12px !important;
 }
 
-/* Botón secundario/destructivo: DESINSTALAR — más pequeño, discreto y bien separado */
 #store-detail-cta-row .store-pill.store-modal-uninstall-lg,
 #store-detail-cta-row .store-pill.danger {
     height: 28px !important;
@@ -2250,7 +2234,6 @@
     opacity: 0.85;
 }
 
-/* Barra de progreso al descargar dentro del modal */
 #store-detail-cta-row .store-progress {
     width: 96px !important;
     min-width: 96px !important;
@@ -2273,7 +2256,6 @@
     height: 28px !important;
     border-radius: 4px !important;
 }
-
 
 /* ================= BOTONES ABRIR / DESCARGAR Y BARRA DE DESCARGA COMPACTOS ABAJO A LA DERECHA ================= */
 #store-app .store-hero-card,
@@ -2437,10 +2419,10 @@
 }
 
 #store-detail-modal .store-detail-slide-media img {
-    width: 100% !important;
-    height: 100% !important;
-    object-fit: cover !important;
-    display: block !important;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
     filter: grayscale(1) contrast(1.08) brightness(0.76) !important;
     transition: transform 0.28s ease, filter 0.22s ease !important;
 }
@@ -2522,7 +2504,6 @@
     line-height: 1.38 !important;
     margin: 0 !important;
 }
-
 
 /* ================= BOTONES ABRIR / DESCARGAR Y BARRA DE DESCARGA COMPACTOS ABAJO A LA DERECHA ================= */
 #store-app .store-hero-card,
@@ -2690,10 +2671,10 @@
 }
 
 #store-detail-modal .store-detail-slide-media img {
-    width: 100% !important;
-    height: 100% !important;
-    object-fit: cover !important;
-    display: block !important;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
     filter: grayscale(1) contrast(1.08) brightness(0.76) !important;
     transition: transform 0.28s ease, filter 0.22s ease !important;
 }
@@ -2728,6 +2709,12 @@
     font-weight: 800 !important;
     letter-spacing: 0.08em !important;
     text-transform: uppercase !important;
+}
+
+#store-detail-modal .store-detail-slide-media-badge svg,
+#store-detail-modal .store-detail-slide-media-badge .ui-icon {
+    width: 11px !important;
+    height: 11px !important;
 }
 
 #store-detail-modal .store-detail-slide-num {
@@ -2769,5 +2756,3 @@
     line-height: 1.38 !important;
     margin: 0 !important;
 }
-
-

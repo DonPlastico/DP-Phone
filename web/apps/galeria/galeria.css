@@ -1540,7 +1540,6 @@
     display: -webkit-box;
     line-clamp: 2;
     -webkit-line-clamp: 2;
-    line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
 }
@@ -1910,7 +1909,7 @@
 .gallery-layout-btn.active,
 .gallery-view-btn.active {
     background: #ffffff !important;
-    color: #101010 !important;
+    color: #101012 !important;
     border-color: #ffffff !important;
 }
 
@@ -1956,7 +1955,7 @@
 .gallery-btn-primary {
     background: #ffffff !important;
     border-color: #ffffff !important;
-    color: #101010 !important;
+    color: #101012 !important;
 }
 
 /* Grid y tarjetas de Álbumes / Carpetas al estilo Ajustes & Tienda */
@@ -2140,11 +2139,40 @@
 .gallery-folder-collab-toggle.active {
     background: #ffffff !important;
     border-color: #ffffff !important;
-    color: #101010 !important;
+    color: #101012 !important;
+}
+
+.gallery-folder-mini-btns {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
 }
 
 .gallery-folder-mini-btn {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
     border-radius: 3px !important;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--palette-monochrome-text);
+    cursor: pointer;
+}
+
+.gallery-folder-mini-btn:hover {
+    background: rgba(255, 255, 255, 0.14);
+}
+
+.gallery-folder-mini-btn.danger:hover {
+    background: rgba(255, 90, 82, 0.22);
+    color: #ff5a52;
+}
+
+.gallery-folder-mini-btn .ui-icon {
+    width: 14px;
+    height: 14px;
 }
 
 .gallery-media-card {
@@ -2169,30 +2197,44 @@
 #phone [data-dp-style="dp-galeria-background-e5a93c"] {
     background: #e5a93c;
 }
+
 #phone [data-dp-style="dp-galeria-background-4b8bf5"] {
     background: #4b8bf5;
 }
+
 #phone [data-dp-style="dp-galeria-background-38b778"] {
     background: #38b778;
 }
+
 #phone [data-dp-style="dp-galeria-background-e05260"] {
     background: #e05260;
 }
+
 #phone [data-dp-style="dp-galeria-background-9b6dff"] {
     background: #9b6dff;
 }
+
 #phone [data-dp-style="dp-galeria-background-2bb3c0"] {
     background: #2bb3c0;
 }
+
 #phone [data-dp-style="dp-galeria-background-d0d0d0"] {
     background: #d0d0d0;
 }
+
 #phone [data-dp-style="dp-galeria-padding-12px"] {
-    padding:12px;
+    padding: 12px;
 }
+
 #phone [data-dp-style="dp-galeria-display-inline-flex-align-items-center-gap-8px-min-width-0"] {
-    display:inline-flex;align-items:center;gap:8px;min-width:0;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
 }
+
 #phone [data-dp-style="dp-galeria-overflow-hidden-text-overflow-ellipsis-white-space-nowrap"] {
-    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }

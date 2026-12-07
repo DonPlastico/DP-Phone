@@ -1,228 +1,226 @@
-
-
 /* HTML templates moved from index.html. */
-(()=>{
+(() => {
   const settings_app_root = document.getElementById("settings-app");
   if (!settings_app_root) throw new Error("Missing HTML root #settings-app");
   settings_app_root.innerHTML = [
-    "          <header class=\"settings-topbar\">",
-    "            <div class=\"settings-topbar-brand\">",
+    '          <header class="settings-topbar">',
+    '            <div class="settings-topbar-brand">',
     "              <div",
-    "                class=\"settings-brand-badge\"",
-    "                data-iconify=\"sliders\"",
-    "                aria-hidden=\"true\"></div>",
-    "              <div class=\"settings-brand-copy\">",
-    "                <span class=\"settings-eyebrow\">IFRUIT OS · SISTEMA</span>",
-    "                <div class=\"settings-title-line\">",
+    '                class="settings-brand-badge"',
+    '                data-iconify="sliders"',
+    '                aria-hidden="true"></div>',
+    '              <div class="settings-brand-copy">',
+    '                <span class="settings-eyebrow">IFRUIT OS · SISTEMA</span>',
+    '                <div class="settings-title-line">',
     "                  <h2>Ajustes</h2>",
-    "                  <span class=\"settings-active-pill\" id=\"settings-current-category\"",
+    '                  <span class="settings-active-pill" id="settings-current-category"',
     "                    >Inicio</span",
     "                  >",
     "                </div>",
     "              </div>",
     "            </div>",
     "",
-    "            <div class=\"settings-topbar-right\">",
-    "              <div class=\"settings-telemetry-strip\" aria-hidden=\"true\">",
-    "                <div class=\"settings-telemetry-cell\">",
-    "                  <span class=\"ui-icon\" data-iconify=\"device-tablet\"></span>",
+    '            <div class="settings-topbar-right">',
+    '              <div class="settings-telemetry-strip" aria-hidden="true">',
+    '                <div class="settings-telemetry-cell">',
+    '                  <span class="ui-icon" data-iconify="device-tablet"></span>',
     "                  <span>2SE TRI-FOLD</span>",
     "                </div>",
-    "                <div class=\"settings-telemetry-divider\"></div>",
-    "                <div class=\"settings-telemetry-cell\">",
-    "                  <span class=\"ui-icon\" data-iconify=\"database\"></span>",
-    "                  <span id=\"settings-topbar-storage\">512 GB</span>",
+    '                <div class="settings-telemetry-divider"></div>',
+    '                <div class="settings-telemetry-cell">',
+    '                  <span class="ui-icon" data-iconify="database"></span>',
+    '                  <span id="settings-topbar-storage">512 GB</span>',
     "                </div>",
     "              </div>",
     "",
     "              <div",
-    "                class=\"expandable-search settings-search-box\"",
-    "                id=\"settings-search-container\">",
-    "                <span class=\"ui-icon search-icon\" data-iconify=\"search\"></span>",
+    '                class="expandable-search settings-search-box"',
+    '                id="settings-search-container">',
+    '                <span class="ui-icon search-icon" data-iconify="search"></span>',
     "                <input",
-    "                  id=\"settings-search\"",
-    "                  type=\"text\"",
-    "                  placeholder=\"Buscar en ajustes…\"",
-    "                  autocomplete=\"off\" />",
+    '                  id="settings-search"',
+    '                  type="text"',
+    '                  placeholder="Buscar en ajustes…"',
+    '                  autocomplete="off" />',
     "                <button",
-    "                  type=\"button\"",
-    "                  class=\"clear-search-btn\"",
-    "                  tabindex=\"-1\"",
-    "                  title=\"Borrar\"",
-    "                  aria-label=\"Borrar búsqueda\">",
-    "                  <span class=\"ui-icon\" data-iconify=\"x\"></span>",
+    '                  type="button"',
+    '                  class="clear-search-btn"',
+    '                  tabindex="-1"',
+    '                  title="Borrar"',
+    '                  aria-label="Borrar búsqueda">',
+    '                  <span class="ui-icon" data-iconify="x"></span>',
     "                </button>",
     "              </div>",
     "            </div>",
     "          </header>",
     "",
-    "          <div class=\"settings-workspace\">",
-    "            <aside class=\"settings-nav-rail\">",
+    '          <div class="settings-workspace">',
+    '            <aside class="settings-nav-rail">',
     "              <article",
-    "                class=\"settings-identity-card\"",
-    "                data-keywords=\"perfil usuario cuenta nombre id ciudadano citizen telefono sim\">",
-    "                <div class=\"settings-identity-top\">",
+    '                class="settings-identity-card"',
+    '                data-keywords="perfil usuario cuenta nombre id ciudadano citizen telefono sim">',
+    '                <div class="settings-identity-top">',
     "                  <div",
-    "                    class=\"settings-avatar\"",
-    "                    data-iconify=\"user-filled\"",
-    "                    aria-hidden=\"true\"></div>",
-    "                  <div class=\"settings-user-info\">",
-    "                    <span class=\"settings-identity-tag\">CUENTA &amp; LÍNEA</span>",
-    "                    <div class=\"settings-name-row\">",
-    "                      <strong class=\"settings-name\" id=\"settings-username-display\"",
+    '                    class="settings-avatar"',
+    '                    data-iconify="user-filled"',
+    '                    aria-hidden="true"></div>',
+    '                  <div class="settings-user-info">',
+    '                    <span class="settings-identity-tag">CUENTA &amp; LÍNEA</span>',
+    '                    <div class="settings-name-row">',
+    '                      <strong class="settings-name" id="settings-username-display"',
     "                        >Usuario próximamente</strong",
     "                      >",
     "                    </div>",
-    "                    <div class=\"settings-user-details\">",
-    "                      <span class=\"settings-detail-item\">",
-    "                        <span class=\"ui-icon\" data-iconify=\"sim-card\"></span> 555-0173",
+    '                    <div class="settings-user-details">',
+    '                      <span class="settings-detail-item">',
+    '                        <span class="ui-icon" data-iconify="sim-card"></span> 555-0173',
     "                      </span>",
-    "                      <span class=\"settings-detail-separator\">·</span>",
-    "                      <span class=\"settings-detail-item\">",
-    "                        <span class=\"ui-icon\" data-iconify=\"hash\"></span>",
-    "                        <span id=\"settings-citizen\">—</span>",
+    '                      <span class="settings-detail-separator">·</span>',
+    '                      <span class="settings-detail-item">',
+    '                        <span class="ui-icon" data-iconify="hash"></span>',
+    '                        <span id="settings-citizen">—</span>',
     "                      </span>",
     "                    </div>",
     "                  </div>",
     "                  <button",
-    "                    class=\"settings-edit-btn\"",
-    "                    id=\"settings-edit-name-btn\"",
-    "                    title=\"Editar perfil y avatar\">",
-    "                    <span class=\"ui-icon\" data-iconify=\"edit\"></span>",
+    '                    class="settings-edit-btn"',
+    '                    id="settings-edit-name-btn"',
+    '                    title="Editar perfil y avatar">',
+    '                    <span class="ui-icon" data-iconify="edit"></span>',
     "                  </button>",
     "                </div>",
     "              </article>",
     "",
-    "              <div id=\"settings-list\" class=\"settings-nav-groups\">",
-    "                <div class=\"settings-nav-group\">",
-    "                  <span class=\"settings-group-label\">ESTILO Y PANTALLA</span>",
+    '              <div id="settings-list" class="settings-nav-groups">',
+    '                <div class="settings-nav-group">',
+    '                  <span class="settings-group-label">ESTILO Y PANTALLA</span>',
     "",
     "                  <button",
-    "                    class=\"setting-item\"",
-    "                    data-settings-tab=\"wallpaper\"",
-    "                    data-keywords=\"apariencia fondos pantalla personalizacion fundas carcasa\">",
-    "                    <span class=\"setting-icon\" data-iconify=\"palette\"></span>",
-    "                    <div class=\"setting-text\">",
+    '                    class="setting-item"',
+    '                    data-settings-tab="wallpaper"',
+    '                    data-keywords="apariencia fondos pantalla personalizacion fundas carcasa">',
+    '                    <span class="setting-icon" data-iconify="palette"></span>',
+    '                    <div class="setting-text">',
     "                      <strong>Apariencia y Fundas</strong>",
     "                      <span>Carcasa, bordes y fondo de escritorio</span>",
     "                    </div>",
-    "                    <span class=\"setting-arrow\" data-iconify=\"corner-down-right\"></span>",
+    '                    <span class="setting-arrow" data-iconify="corner-down-right"></span>',
     "                  </button>",
     "",
     "                  <button",
-    "                    class=\"setting-item\"",
-    "                    data-settings-tab=\"display\"",
-    "                    data-keywords=\"pantalla brillo escala texto interfaz\">",
-    "                    <span class=\"setting-icon\" data-iconify=\"brightness-up\"></span>",
-    "                    <div class=\"setting-text\">",
+    '                    class="setting-item"',
+    '                    data-settings-tab="display"',
+    '                    data-keywords="pantalla brillo escala texto interfaz">',
+    '                    <span class="setting-icon" data-iconify="brightness-up"></span>',
+    '                    <div class="setting-text">',
     "                      <strong>Pantalla y Brillo</strong>",
     "                      <span>Brillo, escala de pantalla y texto</span>",
     "                    </div>",
-    "                    <span class=\"setting-arrow\" data-iconify=\"corner-down-right\"></span>",
+    '                    <span class="setting-arrow" data-iconify="corner-down-right"></span>',
     "                  </button>",
     "                </div>",
     "",
-    "                <div class=\"settings-nav-group\">",
-    "                  <span class=\"settings-group-label\">AUDIO, ALERTAS Y ACCESO</span>",
+    '                <div class="settings-nav-group">',
+    '                  <span class="settings-group-label">AUDIO, ALERTAS Y ACCESO</span>',
     "",
     "                  <button",
-    "                    class=\"setting-item\"",
-    "                    data-settings-tab=\"sounds\"",
-    "                    data-keywords=\"sonidos volumen multimedia llamadas tonos silencio\">",
-    "                    <span class=\"setting-icon\" data-iconify=\"volume\"></span>",
-    "                    <div class=\"setting-text\">",
+    '                    class="setting-item"',
+    '                    data-settings-tab="sounds"',
+    '                    data-keywords="sonidos volumen multimedia llamadas tonos silencio">',
+    '                    <span class="setting-icon" data-iconify="volume"></span>',
+    '                    <div class="setting-text">',
     "                      <strong>Sonido y Vibración</strong>",
     "                      <span>Volúmenes, modo silencio y tonos</span>",
     "                    </div>",
-    "                    <span class=\"setting-arrow\" data-iconify=\"corner-down-right\"></span>",
+    '                    <span class="setting-arrow" data-iconify="corner-down-right"></span>',
     "                  </button>",
     "",
     "                  <button",
-    "                    class=\"setting-item\"",
-    "                    data-settings-tab=\"notifications\"",
-    "                    data-keywords=\"notificaciones alertas no molestar bloqueo\">",
-    "                    <span class=\"setting-icon\" data-iconify=\"bell-ringing\"></span>",
-    "                    <div class=\"setting-text\">",
+    '                    class="setting-item"',
+    '                    data-settings-tab="notifications"',
+    '                    data-keywords="notificaciones alertas no molestar bloqueo">',
+    '                    <span class="setting-icon" data-iconify="bell-ringing"></span>',
+    '                    <div class="setting-text">',
     "                      <strong>Notificaciones</strong>",
     "                      <span>No molestar, bloqueo y apps</span>",
     "                    </div>",
-    "                    <span class=\"setting-arrow\" data-iconify=\"corner-down-right\"></span>",
+    '                    <span class="setting-arrow" data-iconify="corner-down-right"></span>',
     "                  </button>",
     "",
     "                  <button",
-    "                    class=\"setting-item\"",
-    "                    data-settings-tab=\"blockednumbers\"",
-    "                    data-keywords=\"bloqueados numeros telefono llamadas spam\">",
-    "                    <span class=\"setting-icon\" data-iconify=\"shield-x\"></span>",
-    "                    <div class=\"setting-text\">",
+    '                    class="setting-item"',
+    '                    data-settings-tab="blockednumbers"',
+    '                    data-keywords="bloqueados numeros telefono llamadas spam">',
+    '                    <span class="setting-icon" data-iconify="shield-x"></span>',
+    '                    <div class="setting-text">',
     "                      <strong>Números Bloqueados</strong>",
     "                      <span>Lista de números restringidos</span>",
     "                    </div>",
-    "                    <span class=\"setting-arrow\" data-iconify=\"corner-down-right\"></span>",
+    '                    <span class="setting-arrow" data-iconify="corner-down-right"></span>',
     "                  </button>",
     "",
     "                  <button",
-    "                    class=\"setting-item\"",
-    "                    data-settings-tab=\"security\"",
-    "                    data-keywords=\"contraseña huella face id seguridad pin biometria\">",
-    "                    <span class=\"setting-icon\" data-iconify=\"shield-lock\"></span>",
-    "                    <div class=\"setting-text\">",
+    '                    class="setting-item"',
+    '                    data-settings-tab="security"',
+    '                    data-keywords="contraseña huella face id seguridad pin biometria">',
+    '                    <span class="setting-icon" data-iconify="shield-lock"></span>',
+    '                    <div class="setting-text">',
     "                      <strong>Contraseña, Huella, Face ID</strong>",
     "                      <span>PIN, contraseña y biometría</span>",
     "                    </div>",
-    "                    <span class=\"setting-arrow\" data-iconify=\"corner-down-right\"></span>",
+    '                    <span class="setting-arrow" data-iconify="corner-down-right"></span>',
     "                  </button>",
     "",
     "                  <button",
-    "                    class=\"setting-item\"",
-    "                    data-settings-tab=\"privacy\"",
-    "                    data-keywords=\"privacidad formatear reset zona peligro lectura numero\">",
-    "                    <span class=\"setting-icon\" data-iconify=\"eye-off\"></span>",
-    "                    <div class=\"setting-text\">",
+    '                    class="setting-item"',
+    '                    data-settings-tab="privacy"',
+    '                    data-keywords="privacidad formatear reset zona peligro lectura numero">',
+    '                    <span class="setting-icon" data-iconify="eye-off"></span>',
+    '                    <div class="setting-text">',
     "                      <strong>Privacidad y Datos</strong>",
     "                      <span>Identidad, lectura y borrado</span>",
     "                    </div>",
-    "                    <span class=\"setting-arrow\" data-iconify=\"corner-down-right\"></span>",
+    '                    <span class="setting-arrow" data-iconify="corner-down-right"></span>',
     "                  </button>",
     "                </div>",
     "",
-    "                <div class=\"settings-nav-group\">",
-    "                  <span class=\"settings-group-label\">SISTEMA</span>",
+    '                <div class="settings-nav-group">',
+    '                  <span class="settings-group-label">SISTEMA</span>',
     "                  <button",
-    "                    class=\"setting-item\"",
-    "                    data-settings-tab=\"pet\"",
-    "                    data-keywords=\"mascota virtual monedas tienda hambre cuidar\">",
-    "                    <span class=\"setting-icon\" data-iconify=\"heart\"></span>",
-    "                    <div class=\"setting-text\">",
+    '                    class="setting-item"',
+    '                    data-settings-tab="pet"',
+    '                    data-keywords="mascota virtual monedas tienda hambre cuidar">',
+    '                    <span class="setting-icon" data-iconify="heart"></span>',
+    '                    <div class="setting-text">',
     "                      <strong>Mascota Virtual</strong>",
     "                      <span>Nombre, alertas, monedas y tienda</span>",
     "                    </div>",
-    "                    <span class=\"setting-arrow\" data-iconify=\"corner-down-right\"></span>",
+    '                    <span class="setting-arrow" data-iconify="corner-down-right"></span>',
     "                  </button>",
     "",
     "                  <button",
-    "                    class=\"setting-item\"",
-    "                    data-settings-tab=\"phone\"",
-    "                    data-keywords=\"telefono informacion dispositivo almacenamiento imei hardware\">",
-    "                    <span class=\"setting-icon\" data-iconify=\"cpu\"></span>",
-    "                    <div class=\"setting-text\">",
+    '                    class="setting-item"',
+    '                    data-settings-tab="phone"',
+    '                    data-keywords="telefono informacion dispositivo almacenamiento imei hardware">',
+    '                    <span class="setting-icon" data-iconify="cpu"></span>',
+    '                    <div class="setting-text">',
     "                      <strong>Información del Dispositivo</strong>",
     "                      <span>Hardware, serie y almacenamiento</span>",
     "                    </div>",
-    "                    <span class=\"setting-arrow\" data-iconify=\"corner-down-right\"></span>",
+    '                    <span class="setting-arrow" data-iconify="corner-down-right"></span>',
     "                  </button>",
     "                </div>",
     "              </div>",
     "            </aside>",
     "",
-    "            <main class=\"settings-stage\" id=\"settings-content-panel\">",
-    "              <div class=\"settings-placeholder\" id=\"settings-default-placeholder\">",
-    "                <div class=\"settings-home-banner\">",
-    "                  <div class=\"settings-home-banner-badge\">",
-    "                    <span class=\"ui-icon\" data-iconify=\"device-mobile-cog\"></span>",
+    '            <main class="settings-stage" id="settings-content-panel">',
+    '              <div class="settings-placeholder" id="settings-default-placeholder">',
+    '                <div class="settings-home-banner">',
+    '                  <div class="settings-home-banner-badge">',
+    '                    <span class="ui-icon" data-iconify="device-mobile-cog"></span>',
     "                  </div>",
-    "                  <div class=\"settings-home-banner-copy\">",
-    "                    <span class=\"settings-eyebrow\">RESUMEN DEL SISTEMA</span>",
+    '                  <div class="settings-home-banner-copy">',
+    '                    <span class="settings-eyebrow">RESUMEN DEL SISTEMA</span>',
     "                    <h3>iFruit 2SE · iFruit OS v1.7</h3>",
     "                    <p>",
     "                      Selecciona un apartado en la columna izquierda o abre un acceso directo.",
@@ -230,38 +228,38 @@
     "                  </div>",
     "                </div>",
     "",
-    "                <div class=\"settings-home-cards\">",
-    "                  <button class=\"settings-quick-card\" type=\"button\" data-quick-tab=\"wallpaper\">",
-    "                    <div class=\"settings-quick-card-top\">",
-    "                      <span class=\"ui-icon\" data-iconify=\"palette\"></span>",
-    "                      <span class=\"settings-quick-tag\">VISUAL</span>",
+    '                <div class="settings-home-cards">',
+    '                  <button class="settings-quick-card" type="button" data-quick-tab="wallpaper">',
+    '                    <div class="settings-quick-card-top">',
+    '                      <span class="ui-icon" data-iconify="palette"></span>',
+    '                      <span class="settings-quick-tag">VISUAL</span>',
     "                    </div>",
     "                    <strong>Fundas y Fondo</strong>",
     "                    <span>Cambia la carcasa o el fondo del escritorio</span>",
     "                  </button>",
     "",
-    "                  <button class=\"settings-quick-card\" type=\"button\" data-quick-tab=\"sounds\">",
-    "                    <div class=\"settings-quick-card-top\">",
-    "                      <span class=\"ui-icon\" data-iconify=\"volume\"></span>",
-    "                      <span class=\"settings-quick-tag\">AUDIO</span>",
+    '                  <button class="settings-quick-card" type="button" data-quick-tab="sounds">',
+    '                    <div class="settings-quick-card-top">',
+    '                      <span class="ui-icon" data-iconify="volume"></span>',
+    '                      <span class="settings-quick-tag">AUDIO</span>',
     "                    </div>",
     "                    <strong>Niveles de Sonido</strong>",
     "                    <span>Ajusta multimedia, llamadas y alertas</span>",
     "                  </button>",
     "",
-    "                  <button class=\"settings-quick-card\" type=\"button\" data-quick-tab=\"security\">",
-    "                    <div class=\"settings-quick-card-top\">",
-    "                      <span class=\"ui-icon\" data-iconify=\"shield-lock\"></span>",
-    "                      <span class=\"settings-quick-tag\">ACCESO</span>",
+    '                  <button class="settings-quick-card" type="button" data-quick-tab="security">',
+    '                    <div class="settings-quick-card-top">',
+    '                      <span class="ui-icon" data-iconify="shield-lock"></span>',
+    '                      <span class="settings-quick-tag">ACCESO</span>',
     "                    </div>",
     "                    <strong>Seguridad y PIN</strong>",
     "                    <span>Gestiona el bloqueo y la biometría</span>",
     "                  </button>",
     "",
-    "                  <button class=\"settings-quick-card\" type=\"button\" data-quick-tab=\"phone\">",
-    "                    <div class=\"settings-quick-card-top\">",
-    "                      <span class=\"ui-icon\" data-iconify=\"hard-drive\"></span>",
-    "                      <span class=\"settings-quick-tag\">HARDWARE</span>",
+    '                  <button class="settings-quick-card" type="button" data-quick-tab="phone">',
+    '                    <div class="settings-quick-card-top">',
+    '                      <span class="ui-icon" data-iconify="hard-drive"></span>',
+    '                      <span class="settings-quick-tag">HARDWARE</span>',
     "                    </div>",
     "                    <strong>Almacenamiento</strong>",
     "                    <span>Revisa el espacio usado y libera caché</span>",
@@ -270,7 +268,7 @@
     "              </div>",
     "            </main>",
     "          </div>",
-    "          <p id=\"settings-empty\" class=\"store-empty\" hidden>No se han encontrado ajustes.</p>",
+    '          <p id="settings-empty" class="store-empty" hidden>No se han encontrado ajustes.</p>',
     "        ",
   ].join("\n");
 })();
@@ -297,6 +295,24 @@ const settingsList = document.querySelector("#settings-list");
 const settingsDefaultPlaceholder = document.getElementById("settings-default-placeholder");
 const settingsUsernameDisplay = document.getElementById("settings-username-display");
 const settingsEditBtn = document.getElementById("settings-edit-name-btn");
+
+function hydrateSettingsIcons(root = settingsScreen) {
+  if (!root || typeof window.iconifySvg !== "function") return;
+  root.querySelectorAll("[data-iconify]").forEach((el) => {
+    const iconName = el.dataset.iconify;
+    if (!iconName) return;
+    const svg = window.iconifySvg(iconName, "iconify-svg");
+    if (svg) {
+      el.innerHTML = svg;
+    }
+  });
+}
+
+hydrateSettingsIcons(settingsScreen);
+window.addEventListener("DOMContentLoaded", () => hydrateSettingsIcons(settingsScreen), {
+  once: true,
+});
+window.addEventListener("load", () => hydrateSettingsIcons(settingsScreen), { once: true });
 
 // ==========================================
 // DEFINICIÓN DE FUNDAS / DISEÑOS DE DISPOSITIVO
@@ -1402,14 +1418,9 @@ function renderSettings() {
           </span>
         `;
     }
-
-    // Re-inicializar los iconos SVG que acabamos de inyectar
-    if (window.iconifySvg) {
-      userDetailsContainer.querySelectorAll("[data-iconify]").forEach((el) => {
-        el.innerHTML = window.iconifySvg(el.dataset.iconify, "iconify-svg");
-      });
-    }
   }
+
+  hydrateSettingsIcons(settingsScreen);
 
   if (data.firstname || data.lastname) {
     settingsUsernameDisplay.textContent =
@@ -1431,11 +1442,7 @@ function setActiveSettingsTab(tabId) {
     if (settingsDefaultPlaceholder) settingsDefaultPlaceholder.hidden = true;
     settingsContentPanel.innerHTML = tab.content;
 
-    if (window.iconifySvg) {
-      settingsContentPanel.querySelectorAll("[data-iconify]").forEach((el) => {
-        el.innerHTML = window.iconifySvg(el.dataset.iconify, "iconify-svg");
-      });
-    }
+    hydrateSettingsIcons(settingsContentPanel);
 
     if (tabId === "blockednumbers" || tabId === "blocked-numbers") {
       setTimeout(renderBlockedList, 10);
@@ -1540,9 +1547,7 @@ function setActiveSettingsTab(tabId) {
       }
     }
 
-    settingsContentPanel.querySelectorAll("[data-iconify]").forEach((el) => {
-      el.innerHTML = window.iconifySvg(el.dataset.iconify, "iconify-svg");
-    });
+    hydrateSettingsIcons(settingsContentPanel);
 
     const formatBtn = document.getElementById("btn-format-device");
     if (formatBtn) {
@@ -1566,9 +1571,16 @@ function setActiveSettingsTab(tabId) {
       applyAudioSettings(hwAudio.multimedia, hwAudio.llamadas, hwAudio.notificaciones);
       const vibCheckbox = document.getElementById("toggle-vibrate-calls");
       if (vibCheckbox) vibCheckbox.checked = hwSettings.vibrate !== false;
-      const currentProfile = typeof getCurrentSoundProfile === "function"
-        ? getCurrentSoundProfile()
-        : (notificationSettings.doNotDisturb ? "dnd" : hwSettings.silentMode ? (hwSettings.vibrate !== false ? "vibrate" : "silent") : "sound");
+      const currentProfile =
+        typeof getCurrentSoundProfile === "function"
+          ? getCurrentSoundProfile()
+          : notificationSettings.doNotDisturb
+            ? "dnd"
+            : hwSettings.silentMode
+              ? hwSettings.vibrate !== false
+                ? "vibrate"
+                : "silent"
+              : "sound";
       if (typeof syncSoundProfileUI === "function") {
         syncSoundProfileUI(currentProfile);
       }
@@ -1577,15 +1589,16 @@ function setActiveSettingsTab(tabId) {
     if (tabId === "notifications") {
       const isDndActive = Boolean(
         notificationSettings?.doNotDisturb ||
-          window.PhoneData?.hardware?.settings?.notifications?.doNotDisturb ||
-          window.PhoneData?.hardware?.settings?.doNotDisturb ||
-          window.PhoneData?.hardware?.settings?.soundProfile === "dnd",
+        window.PhoneData?.hardware?.settings?.notifications?.doNotDisturb ||
+        window.PhoneData?.hardware?.settings?.doNotDisturb ||
+        window.PhoneData?.hardware?.settings?.soundProfile === "dnd",
       );
       notificationSettings.doNotDisturb = isDndActive;
       const dndEl = document.getElementById("toggle-do-not-disturb");
       if (dndEl) dndEl.checked = isDndActive;
       const statusBadge = document.getElementById("notif-master-status");
-      if (statusBadge) statusBadge.textContent = isDndActive ? "NO MOLESTAR" : "ALERTAS ACTIVAS";
+      if (statusBadge)
+        statusBadge.textContent = isDndActive ? "NO MOLESTAR" : "ALERTAS ACTIVAS";
       renderAppNotificationList();
     }
 
@@ -1646,9 +1659,7 @@ function setActiveSettingsTab(tabId) {
           </div>
         </div>
       `;
-    settingsContentPanel.querySelectorAll("[data-iconify]").forEach((el) => {
-      el.innerHTML = window.iconifySvg(el.dataset.iconify, "iconify-svg");
-    });
+    hydrateSettingsIcons(settingsContentPanel);
   }
 }
 
@@ -1840,10 +1851,12 @@ settingsContentPanel.addEventListener("click", (event) => {
     // Actualizar contador sobre el total real de aplicaciones (no solo claves en appSettings)
     const counter = document.getElementById("app-notif-counter");
     if (counter) {
-      const allAppsList = typeof allApps === "function"
-        ? allApps().filter((app) => app.id !== "settings" && app.id !== "store")
-        : [];
-      const total = allAppsList.length || document.querySelectorAll(".app-notif-toggle").length;
+      const allAppsList =
+        typeof allApps === "function"
+          ? allApps().filter((app) => app.id !== "settings" && app.id !== "store")
+          : [];
+      const total =
+        allAppsList.length || document.querySelectorAll(".app-notif-toggle").length;
       let active = 0;
       if (allAppsList.length > 0) {
         allAppsList.forEach((app) => {
@@ -1880,7 +1893,10 @@ settingsContentPanel.addEventListener("click", (event) => {
     if (!window.PhoneData.hardware.settings) window.PhoneData.hardware.settings = {};
     window.PhoneData.hardware.settings.vibrate = isVib;
 
-    if (typeof getCurrentSoundProfile === "function" && typeof syncSoundProfileUI === "function") {
+    if (
+      typeof getCurrentSoundProfile === "function" &&
+      typeof syncSoundProfileUI === "function"
+    ) {
       const nextProfile = getCurrentSoundProfile();
       window.PhoneData.hardware.settings.soundProfile = nextProfile;
       syncSoundProfileUI(nextProfile);
@@ -1949,7 +1965,11 @@ settingsContentPanel.addEventListener("click", (event) => {
     }
     applyAudioSettings(100, 100, 100);
     if (window.PhoneData?.hardware?.settings) {
-      window.PhoneData.hardware.settings.audio = { multimedia: 100, llamadas: 100, notificaciones: 100 };
+      window.PhoneData.hardware.settings.audio = {
+        multimedia: 100,
+        llamadas: 100,
+        notificaciones: 100,
+      };
       window.PhoneData.hardware.settings.vibrate = true;
       const vibCb = document.getElementById("toggle-vibrate-calls");
       if (vibCb) vibCb.checked = true;
@@ -2556,9 +2576,7 @@ function renderBlockedList() {
       })
       .join("");
   }
-  container.querySelectorAll("[data-iconify]").forEach((el) => {
-    el.innerHTML = window.iconifySvg(el.dataset.iconify, "iconify-svg");
-  });
+  hydrateSettingsIcons(container);
 }
 
 // Registro de la app en el escritorio (lo lee launchApp en script.js)
@@ -2629,9 +2647,7 @@ const profileModalHTML = `
 document.querySelector(".phone-screen").insertAdjacentHTML("beforeend", profileModalHTML);
 
 // Inicializar iconos dentro del modal
-document.querySelectorAll("#profile-modal-overlay [data-iconify]").forEach((el) => {
-  el.innerHTML = window.iconifySvg(el.dataset.iconify, "iconify-svg");
-});
+hydrateSettingsIcons(document.getElementById("profile-modal-overlay"));
 
 // --- GESTIÓN DE AVATARES (LocalStorage) ---
 const AVATARS_STORAGE_KEY = "dpPhone.avatarHistory";

@@ -1534,7 +1534,6 @@
     box-shadow: 0 0 0 1px #ffffff, 0 8px 22px rgba(0, 0, 0, 0.55);
 }
 
-/* Swatch con corte geométrico en esquina y franja inferior monocroma */
 .case-preview {
     width: 100%;
     height: 46px;
@@ -1744,7 +1743,6 @@
     color: #101010;
 }
 
-/* Fondos de pantalla compactos y con estilo de lámina técnica monocroma */
 #settings-content-panel .wallpaper-grid {
     display: grid;
     grid-template-columns: repeat(5, 1fr);
@@ -2084,7 +2082,7 @@
     justify-content: center;
     width: 60px;
     height: 60px;
-    border-radius: 50%;
+    border-radius: 4px;
     background: rgba(255, 255, 255, 0.1);
     color: #fff;
     font-size: calc(24px * var(--text-scale));
@@ -2111,7 +2109,7 @@
 .fingerprint-btn {
     width: 80px;
     height: 80px;
-    border-radius: 50% !important;
+    border-radius: 5px !important;
     border: 2px solid var(--border);
     background: transparent;
     color: var(--palette-monochrome-text);
@@ -2252,7 +2250,7 @@
     padding: 12px 20px;
     background: var(--panel-raised);
     border: 1px solid var(--border);
-    border-radius: 12px !important;
+    border-radius: 5px !important;
 }
 
 .brightness-icon-low {
@@ -2288,7 +2286,7 @@
     appearance: none;
     width: 18px;
     height: 18px;
-    border-radius: 50%;
+    border-radius: 2px;
     background: #fff;
     cursor: pointer;
     box-shadow: 0 0 4px rgba(0, 0, 0, 0.5);
@@ -2302,7 +2300,7 @@
 .brightness-slider::-moz-range-thumb {
     width: 18px;
     height: 18px;
-    border-radius: 50%;
+    border-radius: 2px;
     background: #fff;
     cursor: pointer;
     border: none;
@@ -2314,7 +2312,7 @@
     padding: 4px;
     background: var(--panel-raised);
     border: 1px solid var(--border);
-    border-radius: 12px !important;
+    border-radius: 5px !important;
 }
 
 .display-option-btn {
@@ -2322,7 +2320,7 @@
     padding: 10px 12px;
     background: transparent;
     border: 1px solid transparent;
-    border-radius: 8px !important;
+    border-radius: 4px !important;
     color: var(--muted);
     font-size: calc(13px * var(--text-scale));
     font-weight: 500;
@@ -2405,7 +2403,7 @@
     padding: 12px 16px;
     background: var(--panel-raised);
     border: 1px solid var(--border);
-    border-radius: 12px !important;
+    border-radius: 5px !important;
 }
 
 .sound-slider-icon {
@@ -2466,7 +2464,7 @@
     appearance: none;
     width: 18px;
     height: 18px;
-    border-radius: 50%;
+    border-radius: 2px;
     background: #fff;
     cursor: pointer;
     box-shadow: 0 0 4px rgba(0, 0, 0, 0.5);
@@ -2480,7 +2478,7 @@
 .sound-range::-moz-range-thumb {
     width: 18px;
     height: 18px;
-    border-radius: 50%;
+    border-radius: 2px;
     background: #fff;
     cursor: pointer;
     border: none;
@@ -2500,7 +2498,7 @@
     padding: 12px 16px;
     background: var(--panel-raised);
     border: 1px solid var(--border);
-    border-radius: 12px !important;
+    border-radius: 5px !important;
 }
 
 .sound-select-info {
@@ -2526,7 +2524,7 @@
     padding: 8px 12px;
     background: var(--panel-raised);
     border: 1px solid var(--border);
-    border-radius: 8px !important;
+    border-radius: 4px !important;
     color: var(--palette-monochrome-text);
     font-size: calc(12px * var(--text-scale));
     outline: none;
@@ -2566,7 +2564,7 @@
 }
 
 #app-notification-list .setting-item {
-    border-radius: 0px !important;
+    border-radius: 0 !important;
     border-left: none !important;
     border-right: none !important;
     border-top: none !important;
@@ -2606,7 +2604,7 @@
     box-shadow: none !important;
     border: 1px solid rgba(255, 255, 255, 0.15) !important;
     flex-shrink: 0;
-    border-radius: 8px !important;
+    border-radius: 4px !important;
 }
 
 #app-notification-list .app-icon svg {
@@ -2623,7 +2621,7 @@
 .terminal-data-box {
     background: rgba(0, 0, 0, 0.2);
     border: 1px solid var(--border);
-    border-radius: 12px !important;
+    border-radius: 5px !important;
     padding: 12px 16px !important;
     display: flex;
     flex-direction: column;
@@ -2646,7 +2644,7 @@
     background: rgba(255, 90, 82, 0.1) !important;
     border: 1px solid rgba(255, 90, 82, 0.3) !important;
     color: #ff5a52 !important;
-    border-radius: 8px !important;
+    border-radius: 4px !important;
     padding: 8px 12px !important;
     font-weight: 600;
     letter-spacing: 0.5px;
@@ -2673,7 +2671,7 @@
 .danger-zone {
     background: rgba(255, 90, 82, 0.03) !important;
     border: 1px solid rgba(255, 90, 82, 0.2) !important;
-    border-radius: 12px !important;
+    border-radius: 5px !important;
     padding: 16px !important;
     display: flex !important;
     flex-direction: column !important;
@@ -2704,7 +2702,7 @@
     background: rgba(255, 90, 82, 0.15) !important;
     border: 1px solid rgba(255, 90, 82, 0.4) !important;
     color: #ff5a52 !important;
-    border-radius: 8px !important;
+    border-radius: 4px !important;
     padding: 10px 12px !important;
     font-weight: 700;
     letter-spacing: 0.5px;
@@ -2729,7 +2727,7 @@
     line-height: 1.4 !important;
     color: var(--muted);
     background: rgba(0, 0, 0, 0.2);
-    border-radius: 6px;
+    border-radius: 4px;
 }
 
 .danger-zone .settings-warning-text strong {
@@ -2742,7 +2740,7 @@
     width: 100% !important;
     background: rgba(255, 255, 255, 0.03) !important;
     border: 1px solid var(--border) !important;
-    border-radius: 8px !important;
+    border-radius: 4px !important;
     margin-bottom: 24px !important;
     overflow: hidden !important;
 }
@@ -2776,7 +2774,7 @@
     width: 36px !important;
     height: 36px !important;
     background: var(--panel-raised) !important;
-    border-radius: 8px !important;
+    border-radius: 4px !important;
     color: var(--palette-monochrome-text) !important;
     flex-shrink: 0 !important;
 }
@@ -2847,7 +2845,7 @@
     height: 12px;
     width: 100%;
     background: #3a3a3c;
-    border-radius: 6px;
+    border-radius: 3px;
     overflow: hidden;
     margin-bottom: 24px;
     gap: 2px;
@@ -2897,7 +2895,7 @@
     padding: 12px 16px;
     background: var(--panel-raised);
     border: 1px solid var(--border);
-    border-radius: 8px !important;
+    border-radius: 4px !important;
 }
 
 .storage-list-item .ui-icon {
@@ -2929,7 +2927,7 @@
     padding: 12px;
     background: rgba(255, 255, 255, 0.05);
     border: 1px solid var(--border);
-    border-radius: 8px !important;
+    border-radius: 4px !important;
     color: var(--palette-monochrome-text);
     font-size: calc(13px * var(--text-scale));
     font-weight: 600;
@@ -2970,7 +2968,7 @@
 .profile-modal {
     background: var(--palette-monochrome-surface);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: 5px;
     width: 95%;
     max-width: 600px;
     padding: 24px;
@@ -2982,7 +2980,6 @@
     gap: 20px;
 }
 
-/* Forzar color oscuro en el botón Guardar del modal */
 #modal-save-btn {
     color: #101010 !important;
 }
@@ -3029,13 +3026,11 @@
     align-items: center;
 }
 
-/* Ajustes específicos para el input de URL del avatar en el modal */
 #modal-avatar-url {
     padding: 0 4px !important;
     height: 100%;
 }
 
-/* Forzar alineación vertical en los inputs del modal */
 .profile-modal .custom-wallpaper-input-wrapper {
     display: flex !important;
     align-items: center !important;
@@ -3054,7 +3049,6 @@
     justify-content: center !important;
 }
 
-/* Botón + del avatar perfectamente centrado */
 #modal-avatar-add-btn {
     width: 24px !important;
     height: 24px !important;
@@ -3066,13 +3060,11 @@
     flex-shrink: 0;
 }
 
-/* Ajuste del placeholder para que no se vea muy abajo */
 #modal-avatar-url::placeholder {
     font-size: 11px;
     line-height: normal;
 }
 
-/* Hacer que el historial de avatares no se desborde */
 .profile-avatar-history {
     margin-bottom: 4px;
     display: flex;
@@ -3090,7 +3082,7 @@
     flex-shrink: 0;
     width: 48px;
     height: 48px;
-    border-radius: 15%;
+    border-radius: 4px;
     border: 2px solid transparent;
     background: var(--panel-raised);
     cursor: pointer;
@@ -3101,7 +3093,6 @@
     color: var(--palette-monochrome-text);
 }
 
-/* Añade esto para que el icono SVG quepa bien dentro del cuadrado */
 .profile-avatar-item svg {
     width: 60%;
     height: 60%;
@@ -3118,7 +3109,7 @@
 .profile-modal-gallery-empty {
     background: rgba(255, 255, 255, 0.02);
     border: 1px dashed var(--border);
-    border-radius: 8px;
+    border-radius: 4px;
     padding: 24px;
     display: flex;
     flex-direction: column;
@@ -3169,7 +3160,7 @@
     padding: 6px;
     background: var(--panel-raised);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 4px;
     cursor: pointer;
     transition: border-color 120ms ease, transform 120ms ease;
 }
@@ -3184,13 +3175,10 @@
     box-shadow: 0 0 0 2px var(--palette-monochrome-accent);
 }
 
-/* Previsualización de la Funda - Más pequeña */
 .case-preview {
     width: 100%;
     height: 50px;
-    /* Reducido de 100px a 50px */
-    border-radius: 6px;
-    /* Un poco menos redondeado para que se vea bien en pequeño */
+    border-radius: 4px;
     border: 1px solid rgba(0, 0, 0, 0.5);
     position: relative;
     overflow: hidden;
@@ -3205,7 +3193,6 @@
 
 .case-label {
     font-size: calc(9px * var(--text-scale));
-    /* Letra un poco más pequeña */
     font-weight: 600;
     color: var(--palette-monochrome-text);
     text-align: center;
@@ -3222,11 +3209,10 @@
     background: var(--palette-monochrome-accent);
     color: #101010;
     width: 16px;
-    /* Check más pequeño */
     height: 16px;
     display: grid;
     place-items: center;
-    border-radius: 50%;
+    border-radius: 3px;
     font-size: calc(10px * var(--text-scale));
     font-weight: bold;
     z-index: 2;
@@ -3239,7 +3225,6 @@
     background: linear-gradient(135deg, rgba(255, 255, 255, 0.15) 0%, transparent 40%, rgba(0, 0, 0, 0.4) 100%);
 }
 
-/* Mapeo dinámico de colores a variables (Genera automáticamente --hw-border, etc.) */
 #phone.case-white {
     --hw-border: #ccc;
     --hw-dark: #999;
@@ -4863,7 +4848,7 @@
 .gallery-fullscreen-overlay *::-webkit-scrollbar-thumb {
     background: #9ea3ae !important;
     border: 2px solid #16161a !important;
-    border-radius: 999px !important;
+    border-radius: 5px !important;
     min-height: 28px !important;
 }
 
@@ -4919,21 +4904,30 @@
 #phone [data-dp-style="dp-ajustes-margin-bottom-0"] {
     margin-bottom: 0;
 }
+
 #phone [data-dp-style="dp-ajustes-width-100-max-width-none"] {
-    width: 100%;max-width: none;
+    width: 100%;
+    max-width: none;
 }
+
 #phone [data-dp-style="dp-ajustes-margin-left-auto"] {
-    margin-left:auto;
+    margin-left: auto;
 }
+
 #phone [data-dp-style="dp-ajustes-p-0-5"] {
     --p: 0.5;
 }
+
 #phone [data-dp-style="dp-ajustes-width-100-max-width-none-margin-top-auto"] {
-    width: 100%;max-width: none;margin-top: auto;
+    width: 100%;
+    max-width: none;
+    margin-top: auto;
 }
+
 #phone [data-dp-style="dp-ajustes-gap-14px"] {
     gap: 14px;
 }
+
 #phone [data-dp-style="dp-ajustes-gap-12px"] {
     gap: 12px;
 }
@@ -4941,60 +4935,110 @@
 #phone [data-dp-style="dp-ajustes-gap-10px"] {
     gap: 10px;
 }
+
 #phone [data-dp-style="dp-ajustes-width-0"] {
     width: 0%;
 }
+
 #phone [data-dp-style="dp-ajustes-color-rgba-255-255-255-0-4-font-weight-600"] {
-    color: rgba(255, 255, 255, 0.4);font-weight: 600;
+    color: rgba(255, 255, 255, 0.4);
+    font-weight: 600;
 }
+
 #phone [data-dp-style="dp-ajustes-color-rgba-255-255-255-0-4"] {
     color: rgba(255, 255, 255, 0.4);
 }
+
 #phone [data-dp-style="dp-ajustes-color-var-muted"] {
     color: var(--muted);
 }
+
 #phone [data-dp-style="dp-ajustes-width-100"] {
     width: 100%;
 }
+
 #phone [data-dp-style="dp-ajustes-background-rgba-255-255-255-0-03-padding-16px-bor-172b53b3"] {
-    background: rgba(255,255,255,0.03);padding: 16px;border-radius: 4px;border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.03);
+    padding: 16px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
 }
+
 #phone [data-dp-style="dp-ajustes-display-flex-align-items-center-justify-content-s-4a88ad87"] {
-    display: flex;align-items: center;justify-content: space-between;gap: 16px;margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 12px;
 }
+
 #phone [data-dp-style="dp-ajustes-margin-0"] {
     margin: 0;
 }
+
 #phone [data-dp-style="dp-ajustes-width-60-height-36px-padding-0-8px-display-flex-a-57f7bc97"] {
-    width: 60%;height: 36px;padding: 0 8px;display: flex;align-items: center;
+    width: 60%;
+    height: 36px;
+    padding: 0 8px;
+    display: flex;
+    align-items: center;
 }
+
 #phone [data-dp-style="dp-ajustes-width-14px-height-14px-margin-top-1px"] {
-    width: 14px;height: 14px;margin-top: 1px;
+    width: 14px;
+    height: 14px;
+    margin-top: 1px;
 }
+
 #phone [data-dp-style="dp-ajustes-font-size-12px-height-100-padding-0-4px-line-height-36px"] {
-    font-size: 12px;height: 100%;padding: 0 4px;line-height: 36px;
+    font-size: 12px;
+    height: 100%;
+    padding: 0 4px;
+    line-height: 36px;
 }
+
 #phone [data-dp-style="dp-ajustes-width-24px-height-24px-margin-0-padding-0-display-71877a05"] {
-    width: 24px;height: 24px;margin: 0;padding: 0;display: flex;align-items: center;justify-content: center;flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
 }
+
 #phone [data-dp-style="dp-ajustes-width-14px-height-14px"] {
-    width: 14px;height: 14px;
+    width: 14px;
+    height: 14px;
 }
+
 #phone [data-dp-style="dp-ajustes-margin-top-16px-margin-bottom-8px"] {
-    margin-top: 16px;margin-bottom: 8px;
+    margin-top: 16px;
+    margin-bottom: 8px;
 }
+
 #phone [data-dp-style="dp-ajustes-padding-16px"] {
     padding: 16px;
 }
+
 #phone [data-dp-style="dp-ajustes-width-24px-height-24px"] {
-    width: 24px;height: 24px;
+    width: 24px;
+    height: 24px;
 }
+
 #phone [data-dp-style="dp-ajustes-font-size-11px"] {
     font-size: 11px;
 }
+
 #phone [data-dp-style="dp-ajustes-color-101010-font-weight-bold"] {
-    color: #101010;font-weight: bold;
+    color: #101010;
+    font-weight: bold;
 }
+
 #phone [data-dp-style="dp-ajustes-width-100-height-100-object-fit-cover-border-radius-15"] {
-    width: 100%;height: 100%;object-fit: cover;border-radius: 4px;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 4px;
 }
