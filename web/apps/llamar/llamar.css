@@ -1,501 +1,1183 @@
-/* Llamadas (maqueta) */
-.call-layout-grid {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    padding: 12px 16px;
+/* ================= APP TELÉFONO Y CONTACTOS (MONOCROMO · RADIUS <= 5PX) ================= */
+#dialer-app {
+    position: absolute;
+    inset: var(--desktop-status-height) 0 0 0;
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    color: #f4f4f6;
+    background:
+        radial-gradient(ellipse at 16% 0%, rgba(255, 255, 255, 0.075), transparent 42%),
+        radial-gradient(ellipse at 92% 18%, rgba(255, 255, 255, 0.035), transparent 35%),
+        linear-gradient(155deg, #17171b 0%, #0c0c10 58%, #09090c 100%);
+}
+
+#dialer-app .ui-icon,
+#dialer-app .ui-icon svg {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+}
+
+#dialer-app .msg-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 68px;
+    padding: 10px 18px;
+    background: rgba(13, 13, 16, 0.9);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    flex-wrap: wrap;
+    flex-shrink: 0;
+}
+
+#dialer-app .tel-topbar-3col {
     display: grid;
-    grid-template-columns: minmax(220px, 0.9fr) minmax(0, 1.45fr);
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
     gap: 12px;
 }
 
-@media (max-width: 780px) {
-    .call-layout-grid {
-        grid-template-columns: 1fr;
-    }
+#dialer-app .tel-keypad-active {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
 }
 
-.call-stage-card,
-.call-list-card {
-    padding: 11px;
-    border-radius: 5px;
-    background: linear-gradient(180deg, rgba(28, 28, 34, 0.9) 0%, rgba(14, 14, 18, 0.97) 100%);
-    border: 1px solid rgba(255, 255, 255, 0.11);
+#dialer-app .tel-center-tabs,
+#dialer-app .tel-keypad-active .tel-center-tabs {
+    justify-self: center;
+}
+
+#dialer-app .tel-top-right-search {
+    justify-self: end;
+    width: 100%;
+    max-width: 260px;
+}
+
+#dialer-app .tel-top-right-search .tel-search-wrap {
+    width: 100%;
+}
+
+#dialer-app .msg-title-wrap {
     display: flex;
     flex-direction: column;
+    gap: 3px;
+}
+
+#dialer-app .hub-kicker {
+    display: block;
+    font-size: calc(8.5px * var(--text-scale, 1));
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.48);
+}
+
+#dialer-app .msg-title-row {
+    display: flex;
+    align-items: center;
     gap: 8px;
 }
 
-.call-target-box {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-    padding: 10px;
-    border-radius: 4px;
-    background: rgba(0, 0, 0, 0.32);
+#dialer-app .msg-title-row h2 {
+    margin: 0;
+    font-size: calc(18px * var(--text-scale, 1));
+    font-weight: 800;
+    color: #ffffff;
 }
 
-.call-target-box input {
+#dialer-app .hub-tag {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 8px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: rgba(255, 255, 255, 0.85);
+    font-size: calc(9px * var(--text-scale, 1));
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+}
+
+#dialer-app .msg-tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 5px;
+    background: rgba(0, 0, 0, 0.52);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    flex-wrap: wrap;
+}
+
+#dialer-app .hub-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 28px;
+    padding: 0 11px;
+    border-radius: 4px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.68);
+    font-size: calc(10.5px * var(--text-scale, 1));
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+#dialer-app .hub-chip:hover {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.07);
+}
+
+#dialer-app .hub-chip.active {
+    background: #ffffff;
+    color: #101012;
+    border-color: #ffffff;
+}
+
+#dialer-app .hub-btn-xs {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
     height: 28px;
     padding: 0 9px;
     border-radius: 4px;
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.06);
+    color: #ffffff;
+    font-size: calc(10px * var(--text-scale, 1));
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+#dialer-app .hub-btn-xs:hover {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+#dialer-app .hub-btn-xs.light,
+#dialer-app .hub-btn-xs.active {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #101012;
+}
+
+#dialer-app .hub-btn-xs.danger {
+    background: rgba(220, 38, 38, 0.2);
+    border-color: rgba(248, 113, 113, 0.45);
+    color: #fecaca;
+}
+
+#dialer-app .msg-chat-btns {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+}
+
+.tel-home-3sections {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(270px, 0.95fr) minmax(350px, 1.18fr) minmax(250px, 0.87fr);
+    gap: 12px;
+    padding: 14px 16px;
+    overflow: hidden;
+}
+
+.tel-home-col {
+    padding: 12px;
+    border-radius: 5px;
+    background: linear-gradient(145deg, rgba(33, 33, 39, 0.82), rgba(15, 15, 19, 0.94));
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+}
+
+.tel-favorites-block,
+.tel-history-block,
+.tel-contacts-block,
+.tel-blocked-block {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-height: 0;
+}
+
+.tel-history-block,
+.tel-contacts-block,
+.tel-blocked-block {
+    flex: 1;
+}
+
+.tel-favorites-block {
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    flex-shrink: 0;
+}
+
+.tel-favorites-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 120px;
+    overflow-y: auto;
+}
+
+.tel-pane-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 7px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    flex-shrink: 0;
+}
+
+#dialer-app .tel-history-head {
+    align-items: flex-start;
+}
+
+.tel-history-title-group {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+}
+
+.tel-history-title-row,
+.tel-section-heading {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.tel-history-title-row {
+    justify-content: space-between;
+}
+
+.tel-search-wrap,
+.tel-block-form {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.tel-search-wrap {
+    padding: 0 10px;
+    height: 32px;
+    border-radius: 5px;
+    background: rgba(0, 0, 0, 0.36);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: rgba(255, 255, 255, 0.58);
+}
+
+.tel-search-wrap input,
+.tel-block-form input,
+.tel-field input {
+    flex: 1;
+    min-width: 0;
+    height: 32px;
+    padding: 0 9px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
     background: rgba(0, 0, 0, 0.38);
     color: #ffffff;
     font-size: calc(11.5px * var(--text-scale, 1));
     outline: none;
 }
 
-.call-controls-grid {
+.tel-search-wrap input {
+    border: none;
+    background: transparent;
+    padding: 0;
+}
+
+.tel-history-filters {
     display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
+    gap: 4px;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
 }
 
-.call-pad {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
-}
-
-.call-pad-key {
-    height: 32px;
+.tel-filter-btn {
+    flex: 0 0 auto;
+    height: 25px;
+    padding: 0 8px;
     border-radius: 4px;
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    background: rgba(255, 255, 255, 0.05);
-    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.045);
+    color: rgba(255, 255, 255, 0.68);
+    font-size: calc(9.5px * var(--text-scale, 1));
     font-weight: 700;
     cursor: pointer;
+    white-space: nowrap;
+}
+
+.tel-filter-btn.active {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #101012;
+}
+
+.tel-self-section {
+    padding-bottom: 10px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    flex-shrink: 0;
+}
+
+.tel-contacts-groups-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.tel-letter-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px;
+    margin-bottom: 4px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.09);
 }
 
 .hub-stack {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    overflow-y: auto;
+    gap: 7px;
 }
 
 .hub-card-row {
     display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 9px 10px;
+    border-radius: 5px;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: rgba(0, 0, 0, 0.28);
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.tel-contact-row:hover {
+    border-color: rgba(255, 255, 255, 0.24);
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.tel-contact-row button {
+    cursor: pointer;
+}
+
+.tel-row-top-line {
+    display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 9px;
-    padding: 8px 10px;
-    border-radius: 4px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    background: rgba(0, 0, 0, 0.28);
-}
-
-.hub-card-row span {
-    display: block;
-    font-size: calc(10px * var(--text-scale, 1));
-    color: rgba(255, 255, 255, 0.52);
-}
-
-.m2-date-chip {
-    display: flex;
-    justify-content: center;
-    margin: 4px 0;
-    pointer-events: none;
-}
-
-.m2-date-chip span {
-    padding: 3px 9px;
-    border-radius: 4px;
-    background: rgba(24, 24, 29, 0.94);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    color: rgba(255, 255, 255, 0.68);
-    font-size: calc(9.5px * var(--text-scale, 1));
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
-}
-
-.m2-group-sender-row {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 10px;
-    margin-bottom: 1px;
-}
-
-.m2-sender {
-    font-size: calc(10.5px * var(--text-scale, 1));
-    font-weight: 800;
-    line-height: 1.2;
-}
-
-.m2-sender-num {
-    font-size: calc(9.5px * var(--text-scale, 1));
-    font-weight: 700;
-    line-height: 1.2;
-    font-variant-numeric: tabular-nums;
-    opacity: 0.9;
-    white-space: nowrap;
-}
-
-.m2-group-msg-row {
-    display: flex;
-    align-items: flex-start;
     gap: 8px;
-    align-self: flex-start;
-    max-width: min(82%, 480px);
+    width: 100%;
+    min-width: 0;
 }
 
-.m2-group-msg-row .m2-bubble {
-    max-width: 100%;
+.tel-top-edit-btn {
+    flex-shrink: 0;
+    height: 25px;
+    padding: 0 8px;
+    font-size: calc(9.5px * var(--text-scale, 1));
 }
 
-.m2-msg-member-avatar {
+.tel-row-main {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    flex: 1;
+}
+
+.tel-row-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.tel-row-copy strong {
+    font-size: calc(12.5px * var(--text-scale, 1));
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tel-row-copy span {
+    font-size: calc(10px * var(--text-scale, 1));
+    color: rgba(255, 255, 255, 0.56);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tel-call-dir-row,
+.tel-sub-line {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: calc(9.5px * var(--text-scale, 1));
+    color: rgba(255, 255, 255, 0.6);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tel-call-dir-row.is-missed {
+    color: #fca5a5;
+}
+
+.tel-avatar {
+    position: relative;
     display: grid;
     place-items: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 4px;
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    font-size: calc(10px * var(--text-scale, 1));
+    width: 36px;
+    height: 36px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+    font-size: calc(11.5px * var(--text-scale, 1));
     font-weight: 800;
-    letter-spacing: 0.03em;
     flex-shrink: 0;
     overflow: hidden;
-    margin-top: 1px;
 }
 
-.m2-msg-member-avatar img {
+.tel-avatar.lg {
+    width: 46px;
+    height: 46px;
+    font-size: calc(14px * var(--text-scale, 1));
+}
+
+.tel-avatar img {
+    position: relative;
+    z-index: 2;
     width: 100%;
     height: 100%;
     object-fit: cover;
     display: block;
 }
 
-.m2-sender-num {
-    font-size: calc(9.5px * var(--text-scale, 1));
-    font-weight: 600;
-    line-height: 1.2;
-    color: rgba(255, 255, 255, 0.45);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
+.tel-avatar-fallback {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: grid;
+    place-items: center;
 }
 
-.m2-avatar.is-initials {
-    letter-spacing: 0.03em;
-    color: rgba(255, 255, 255, 0.88);
+#dialer-app .tel-entry-controls {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
 }
 
-.m2-msg-member-spacer {
-    width: 28px;
-    height: 1px;
+#dialer-app .tel-entry-controls .tel-entry-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 5px;
+    width: 100%;
+    padding-top: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+#dialer-app .tel-entry-controls .tel-entry-icon-action {
+    flex: 1 1 28px;
+    min-width: 28px;
+    height: 28px;
+    padding: 0;
+    border-radius: 4px;
+}
+
+#dialer-app .tel-entry-icon-action {
+    width: 34px;
+    min-width: 34px;
+    height: 28px;
+    padding: 0;
+    border-radius: 4px;
+}
+
+#dialer-app .tel-actions-menu {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 7px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 5px;
+    background: rgba(12, 12, 16, 0.96);
+}
+
+#dialer-app .tel-actions-menu[hidden] {
+    display: none;
+}
+
+#dialer-app .tel-actions-menu button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    width: 100%;
+    min-height: 30px;
+    padding: 0 8px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.045);
+    color: #f4f4f6;
+    font-size: calc(10px * var(--text-scale, 1));
+    text-align: left;
+    cursor: pointer;
+}
+
+#dialer-app .tel-actions-menu button:hover {
+    border-color: rgba(255, 255, 255, 0.28);
+    background: rgba(255, 255, 255, 0.12);
+}
+
+#dialer-app .tel-own-profile-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 54px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.06);
+    color: #ffffff;
+    cursor: pointer;
+}
+
+#dialer-app .tel-own-profile-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: rgba(255, 255, 255, 0.65);
+    font-size: calc(9px * var(--text-scale, 1));
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.tel-editor-card {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 11px;
+    border-radius: 5px;
+    background: rgba(0, 0, 0, 0.34);
+    border: 1px solid rgba(255, 255, 255, 0.12);
     flex-shrink: 0;
 }
 
-/* Asegúrate de que .m2-thread-col tenga position: relative para anclar el panel encima */
-.m2-thread-col {
-    position: relative;
+.tel-editor-avatar-preview,
+.tel-editor-head,
+.tel-editor-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
 }
 
-/* Picker multimedia flotante sobre el chat sin mover el historial */
-.m2-media-sheet {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 41px;
-    width: 96.5%;
-    height: 300px;
-    max-height: 64%;
+.tel-editor-avatar-preview {
+    justify-content: flex-start;
+}
+
+.tel-editor-preview-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.tel-editor-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.tel-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: calc(10px * var(--text-scale, 1));
+    color: rgba(255, 255, 255, 0.68);
+}
+
+.tel-empty-note {
+    padding: 14px 10px;
+    border: 1px dashed rgba(255, 255, 255, 0.14);
+    border-radius: 5px;
+    text-align: center;
+    font-size: calc(11px * var(--text-scale, 1));
+    color: rgba(255, 255, 255, 0.54);
+}
+
+/* Teclado + Sugerencias */
+.tel-fullpage-wrap {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 14px 16px;
+    overflow: hidden;
+}
+
+.tel-keypad-split {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(250px, 0.85fr);
+    gap: 12px;
+    overflow: hidden;
+}
+
+.tel-keypad-main,
+.tel-keypad-suggestions {
+    min-height: 0;
+    padding: 14px;
+    border-radius: 5px;
+    background: linear-gradient(145deg, rgba(33, 33, 39, 0.82), rgba(15, 15, 19, 0.96));
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.tel-keypad-main {
+    justify-content: flex-start;
+    gap: 8px;
+    overflow-y: auto;
+}
+
+.tel-keypad-screen-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 54px;
+    padding: 6px 12px;
+    border-radius: 5px;
+    background: rgba(0, 0, 0, 0.42);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.tel-keypad-display-input {
+    flex: 1;
+    min-width: 0;
+    height: 38px;
+    border: none;
+    background: transparent;
+    color: #ffffff;
+    font-size: calc(20px * var(--text-scale, 1));
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    outline: none;
+}
+
+.tel-keypad-grid-full {
+    flex: 1 1 auto;
+    min-height: 240px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(4, minmax(56px, 1fr));
+    gap: 8px;
+}
+
+.call-pad-key.tel-keypad-key-lg {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    width: 100%;
+    height: 100%;
+    min-height: 56px;
+    border-radius: 5px;
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    background: rgba(255, 255, 255, 0.05);
+    color: #ffffff;
+    font-size: calc(21px * var(--text-scale, 1));
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.tel-keypad-info-panel {
+    margin-top: 0;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.tel-pad-separator {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 6px 0 4px;
+    flex-shrink: 0;
+}
+
+.tel-pad-separator::before,
+.tel-pad-separator::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.tel-pad-separator span {
+    font-size: calc(8.5px * var(--text-scale, 1));
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    color: rgba(255, 255, 255, 0.45);
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.tel-pad-recent-four-wrap {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.tel-pad-recent-four-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 5px;
+    background: rgba(0, 0, 0, 0.34);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    color: #ffffff;
+    text-align: left;
+    cursor: pointer;
+    min-width: 0;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.tel-pad-recent-four-card:hover {
+    border-color: rgba(255, 255, 255, 0.3);
+    background: rgba(255, 255, 255, 0.07);
+}
+
+.tel-pad-recent-four-main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+}
+
+.tel-pad-recent-four-main strong {
+    font-size: calc(12px * var(--text-scale, 1));
+    font-weight: 700;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tel-pad-recent-four-main span {
+    font-size: calc(10px * var(--text-scale, 1));
+    color: rgba(255, 255, 255, 0.54);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tel-pad-recent-four-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+.tel-pad-recent-four-meta small {
+    font-size: calc(9px * var(--text-scale, 1));
+    color: rgba(255, 255, 255, 0.45);
+    white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+    .tel-pad-recent-four-wrap {
+        grid-template-columns: 1fr;
+    }
+}
+
+.call-pad-key.tel-keypad-key-lg small {
+    color: rgba(255, 255, 255, 0.48);
+    font-size: calc(8px * var(--text-scale, 1));
+    font-weight: 800;
+    letter-spacing: 0.14em;
+}
+
+.call-pad-key.tel-keypad-key-lg:hover {
+    background: rgba(255, 255, 255, 0.13);
+}
+
+.tel-keypad-group-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.tel-keypad-group-row input {
+    flex: 1;
+    min-width: 0;
+    height: 34px;
+    padding: 0 9px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(0, 0, 0, 0.38);
+    color: #ffffff;
+    font-size: calc(11px * var(--text-scale, 1));
+    outline: none;
+}
+
+.tel-keypad-actions-full {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.tel-suggestion-row {
+    cursor: pointer;
+}
+
+@media (max-width: 900px) {
+
+    .tel-home-3sections,
+    .tel-keypad-split {
+        grid-template-columns: 1fr;
+        overflow-y: auto;
+    }
+}
+
+.tel-after-self-search {
+    margin-top: 4px;
+    margin-bottom: 4px;
+    border-radius: 5px;
+}
+
+.blocked-v18-wrapper {
+    gap: 10px;
+}
+
+.blocked-v18-add-card {
+    padding: 8px 10px;
+    background: linear-gradient(180deg, rgba(28, 28, 33, 0.8) 0%, rgba(15, 15, 19, 0.94) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    border-radius: 5px;
+    flex-shrink: 0;
+}
+
+.blocked-v18-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+}
+
+.blocked-v18-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 11px;
+    background: linear-gradient(180deg, rgba(28, 28, 33, 0.8) 0%, rgba(15, 15, 19, 0.94) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    border-radius: 5px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
+    flex-shrink: 0;
+}
+
+.blocked-v18-photo-box {
+    width: 38px;
+    height: 38px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.06);
+    overflow: hidden;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+}
+
+.blocked-v18-photo-box img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    border-radius: 0px;
+}
+
+.blocked-v18-photo-box.is-placeholder span {
+    font-size: calc(12px * var(--text-scale, 1));
+    font-weight: 800;
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.blocked-v18-info {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    gap: 2px;
+}
+
+.blocked-v18-info strong {
+    font-size: calc(12px * var(--text-scale, 1));
+    font-weight: 700;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.blocked-v18-info span {
+    font-size: calc(10px * var(--text-scale, 1));
+    color: rgba(255, 255, 255, 0.5);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.blocked-v18-unblock-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 26px;
+    padding: 0 8px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: #ffffff;
+    font-size: calc(10px * var(--text-scale, 1));
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.blocked-v18-unblock-btn:hover {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #101010;
+}
+
+.blocked-v18-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 6px;
+    padding: 24px 14px;
+    background: linear-gradient(180deg, rgba(28, 28, 33, 0.8) 0%, rgba(15, 15, 19, 0.94) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    border-radius: 5px;
+}
+
+.blocked-v18-empty-icon {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+}
+
+.blocked-v18-empty strong {
+    font-size: calc(12.5px * var(--text-scale, 1));
+    font-weight: 700;
+    color: #ffffff;
+}
+
+.blocked-v18-empty span {
+    font-size: calc(10.5px * var(--text-scale, 1));
+    color: rgba(255, 255, 255, 0.5);
+    line-height: 1.35;
+}
+
+
+
+.tel-keypad-status-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 5px;
+    background: rgba(0, 0, 0, 0.36);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+}
+
+.tel-keypad-status-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.tel-keypad-status-copy strong {
+    font-size: calc(13px * var(--text-scale, 1));
+    font-weight: 800;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tel-keypad-status-copy span:last-child {
+    font-size: calc(10.5px * var(--text-scale, 1));
+    color: rgba(255, 255, 255, 0.56);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tel-keypad-metrics-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+}
+
+.tel-keypad-metric-box {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.tel-keypad-metric-box strong {
+    font-size: calc(14px * var(--text-scale, 1));
+    font-weight: 800;
+    color: #ffffff;
+    font-variant-numeric: tabular-nums;
+}
+
+.tel-keypad-shortcuts-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.28);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: calc(10px * var(--text-scale, 1));
+    color: rgba(255, 255, 255, 0.54);
+}
+
+.tel-keypad-shortcuts-strip kbd {
+    display: inline-block;
+    padding: 1px 5px;
+    margin-right: 4px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+    font-family: inherit;
+    font-size: calc(9.5px * var(--text-scale, 1));
+    font-weight: 700;
+}
+
+#dialer-app .tel-group-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-height: 30px;
+    padding: 5px 9px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: linear-gradient(180deg, rgba(36, 36, 43, 0.92) 0%, rgba(22, 22, 27, 0.96) 100%);
+    color: #f4f4f6;
+    font-family: inherit;
+    cursor: pointer;
+    transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+#dialer-app .tel-group-header:hover {
+    border-color: rgba(255, 255, 255, 0.28);
+    background: rgba(255, 255, 255, 0.08);
+}
+
+#dialer-app .tel-group-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+}
+
+#dialer-app .tel-group-bucket {
+    font-size: calc(11.5px * var(--text-scale, 1));
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: #ffffff;
+}
+
+#dialer-app .tel-group-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 17px;
+    padding: 0 5px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.09);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: rgba(255, 255, 255, 0.78);
+    font-size: calc(9.5px * var(--text-scale, 1));
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+#dialer-app .tel-group-caret {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(255, 255, 255, 0.72);
+    flex-shrink: 0;
+}
+
+#dialer-app .tel-group-items {
     display: flex;
     flex-direction: column;
     gap: 7px;
-    padding: 10px 12px;
-    margin: 10px;
-    border-radius: 5px;
-    background: rgba(16, 16, 20, 0.98);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.82);
-    overflow: hidden;
-    z-index: 20;
-}
-
-.m2-media-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
-    gap: 7px;
-    overflow-y: auto;
-    flex: 1;
-    min-height: 0;
-    padding-right: 3px;
-}
-
-.m2-media-sheet-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: calc(9.5px * var(--text-scale));
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    color: rgba(255, 255, 255, 0.68);
-}
-
-.m2-media-camera-top {
-    display: flex;
-    width: 100%;
-}
-
-.m2-media-cam-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    width: 100%;
-    padding: 6px 10px;
-    border-radius: 4px;
-    background: rgba(255, 255, 255, 0.07);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    color: #ffffff;
-    font-size: calc(11px * var(--text-scale));
-    font-weight: 700;
-    cursor: pointer;
-    transition: background 0.14s ease, border-color 0.14s ease;
-}
-
-.m2-media-cam-btn:hover {
-    background: rgba(255, 255, 255, 0.14);
-    border-color: rgba(255, 255, 255, 0.28);
-}
-
-.m2-media-cam-btn .ui-icon {
-    width: 15px;
-    height: 15px;
-}
-
-.m2-media-gal-label {
-    font-size: calc(9px * var(--text-scale));
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    color: rgba(255, 255, 255, 0.5);
-}
-
-.m2-media-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
-    gap: 6px;
-    overflow-y: auto;
-    flex: 1;
-    min-height: 0;
-    padding-right: 2px;
-}
-
-.m2-media-thumb {
-    position: relative;
-    aspect-ratio: 4 / 3;
-    padding: 0;
-    border-radius: 4px;
-    overflow: hidden;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    background: #101014;
-    cursor: pointer;
-    transition: transform 0.12s ease, border-color 0.12s ease;
-}
-
-.m2-media-thumb:hover {
-    transform: scale(1.03);
-    border-color: #ffffff;
-}
-
-.m2-media-thumb img,
-.m2-media-thumb video {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-}
-
-.m2-media-vid-badge {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 3px;
-    background: rgba(0, 0, 0, 0.42);
-    color: #ffffff;
-    font-size: 8px;
-    font-weight: 800;
-}
-
-.m2-media-vid-badge .ui-icon {
-    width: 11px;
-    height: 11px;
-}
-
-.m2-media-msg-box {
-    max-width: 240px;
-    border-radius: 4px;
-    overflow: hidden;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    background: #0b0b0e;
-}
-
-.m2-media-msg-box img,
-.m2-media-msg-box video {
-    display: block;
-    max-width: 100%;
-    max-height: 180px;
-    object-fit: cover;
-}
-
-.m2-media-empty {
-    grid-column: 1 / -1;
-    padding: 12px;
-    text-align: center;
-    font-size: calc(11px * var(--text-scale));
-    color: rgba(255, 255, 255, 0.5);
-}
-
-.m2-media-head-actions {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.m2-media-clear-sel {
-    padding: 2px 7px;
-    border-radius: 3px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    background: rgba(255, 255, 255, 0.06);
-    color: #ffffff;
-    font-size: calc(9px * var(--text-scale));
-    font-weight: 700;
-    cursor: pointer;
-}
-
-.m2-media-clear-sel:hover {
-    background: #ffffff;
-    color: #101012;
-}
-
-.m2-media-thumb.is-selected {
-    border-color: #ffffff;
-    box-shadow: 0 0 0 1.5px #ffffff;
-}
-
-.m2-media-pick-num {
-    position: absolute;
-    top: 4px;
-    right: 4px;
-    min-width: 16px;
-    height: 16px;
-    padding: 0 4px;
-    border-radius: 2px;
-    background: #ffffff;
-    color: #101012;
-    font-size: 9px;
-    font-weight: 900;
-    display: grid;
-    place-items: center;
-    z-index: 2;
-}
-
-/* Paquete de 1 a 5 fotos/vídeos dentro de un único bubble */
-.m2-media-bundle-grid {
-    display: grid;
-    gap: 4px;
-    width: 256px;
-    max-width: 100%;
-    border-radius: 4px;
-    overflow: hidden;
-}
-
-.m2-media-bundle-grid.count-1 {
-    grid-template-columns: 1fr;
-}
-
-.m2-media-bundle-grid.count-2,
-.m2-media-bundle-grid.count-3,
-.m2-media-bundle-grid.count-4,
-.m2-media-bundle-grid.count-5 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.m2-media-bundle-cell {
-    position: relative;
-    width: 100%;
-    height: 82px;
-    overflow: hidden;
-    border-radius: 3px;
-    background: #0b0b0e;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.m2-media-bundle-grid.count-1 .m2-media-bundle-cell {
-    height: 155px;
-}
-
-/* El 5.º archivo ocupa el ancho completo abajo para no dejar hueco vacío */
-.m2-media-bundle-grid.count-5 .m2-media-bundle-cell:nth-child(5) {
-    grid-column: 1 / -1;
-    height: 92px;
-}
-
-.m2-media-bundle-cell img,
-.m2-media-bundle-cell video {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-}
-
-.m2-msg-flow {
-    margin: 0;
-    font-size: calc(11.5px * var(--text-scale, 1));
-    line-height: 1.35;
-    word-break: break-word;
-}
-
-.m2-bundle-caption {
-    margin-top: 4px !important;
-    max-width: 256px;
-}
-
-.m2-msg-meta-inline {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 3px;
-    margin-top: 3px;
-}
-
-.m2-media-bundle-cell {
-    position: relative;
-    aspect-ratio: 4 / 3;
-    overflow: hidden;
-    border-radius: 3px;
-    background: #0b0b0e;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.m2-media-bundle-grid.count-1 .m2-media-bundle-cell {
-    max-height: 210px;
-    width: 100%;
-}
-
-.m2-media-bundle-cell img,
-.m2-media-bundle-cell video {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-}
-
-.m2-bundle-caption {
-    margin-top: 4px !important;
-}
-
-/* Static markup styles moved from JavaScript templates. */
-#phone [data-dp-style="dp-llamar-margin-top-6px"] {
-    margin-top: 6px;
-}
-
-#phone [data-dp-style="dp-llamar-margin-top-10px"] {
-    margin-top: 10px;
 }

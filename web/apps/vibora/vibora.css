@@ -716,19 +716,6 @@
     scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
 }
 
-.snake-unlock-grid::-webkit-scrollbar {
-    width: 6px;
-}
-
-.snake-unlock-grid::-webkit-scrollbar-track {
-    background: transparent;
-}
-
-.snake-unlock-grid::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.2);
-    border-radius: 4px;
-}
-
 .snake-unlock-item {
     display: flex;
     flex-direction: column;
@@ -788,15 +775,6 @@
     flex-direction: column;
     gap: 8px;
     padding-right: 5px;
-}
-
-.snake-ranking-content::-webkit-scrollbar {
-    width: 4px;
-}
-
-.snake-ranking-content::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.2);
-    border-radius: 4px;
 }
 
 .snake-rank-item {

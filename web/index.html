@@ -8,7 +8,6 @@
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="apps/comms/comms.css" />
     <link rel="stylesheet" href="apps/ajustes/ajustes.css" />
-    <link rel="stylesheet" href="apps/mascota/mascota.css" />
     <link rel="stylesheet" href="apps/tienda/tienda.css" />
     <link rel="stylesheet" href="apps/mensajes/mensajes.css" />
     <link rel="stylesheet" href="apps/llamar/llamar.css" />
@@ -96,8 +95,7 @@
         </div>
 
         <!-- PANTALLA DE BLOQUEO -->
-        <section id="lock-screen" class="lock-screen" hidden>
-        </section>
+        <section id="lock-screen" class="lock-screen" hidden></section>
 
         <!-- LLAMADA EN CURSO / ENTRANTE -->
         <section id="call-screen" class="call-screen" hidden></section>
@@ -160,16 +158,14 @@
                 class="nc-dual-page qs-panel-top nc-v2-qs nc-v3-studio"
                 id="nc-page-controls"
                 role="tabpanel"
-                aria-label="Ajustes rápidos y sonido">
-              </section>
+                aria-label="Ajustes rápidos y sonido"></section>
 
               <section
                 class="nc-dual-page nc-panel-bottom nc-v2-alerts nc-v4-inbox"
                 id="nc-page-notifications"
                 role="tabpanel"
                 aria-label="Notificaciones"
-                hidden>
-              </section>
+                hidden></section>
             </div>
           </div>
           <span class="statusbar-home-indicator nc-v2-handle" aria-hidden="true"></span>
@@ -184,32 +180,33 @@
           id="desktop-screen"
           class="desktop-screen"
           aria-label="Escritorio iFruit OS"
-          hidden>
-        </section>
+          hidden></section>
 
         <!-- APP AJUSTES -->
-        <section id="settings-app" class="settings-app" aria-label="Ajustes" hidden>
-        </section>
+        <section id="settings-app" class="settings-app" aria-label="Ajustes" hidden></section>
 
         <!-- APP DEL TIEMPO (REDISEÑO COMPLETO METEO STUDIO · IFRUIT OS) -->
-        <section id="weather-app" class="weather-app weather-v2" aria-label="Tiempo" hidden>
-        </section>
+        <section
+          id="weather-app"
+          class="weather-app weather-v2"
+          aria-label="Tiempo"
+          hidden></section>
 
         <!-- APP LICENCIAS (REDISEÑO v5 · CARTERA LIMPIA + MODALES DE INSPECCIÓN + POR SACAR POR UBICACIÓN) -->
-        <section id="licenses-app" class="licenses-app lic-v5" aria-label="Licencias" hidden>
-        </section>
+        <section
+          id="licenses-app"
+          class="licenses-app lic-v5"
+          aria-label="Licencias"
+          hidden></section>
 
         <!-- TIENDA iFRUIT v4 -->
-        <section id="store-app" class="store-app" aria-label="Tienda iFruit" hidden>
-        </section>
+        <section id="store-app" class="store-app" aria-label="Tienda iFruit" hidden></section>
 
         <!-- APP VÍBORA -->
-        <section id="snake-app" class="snake-app" hidden>
-        </section>
+        <section id="snake-app" class="snake-app" hidden></section>
 
         <!-- APP NOTAS (STICKY NOTES CANVAS · SINERGIA IFRUIT OS) -->
-        <section id="notes-app" class="notes-app" aria-label="Notas" hidden>
-        </section>
+        <section id="notes-app" class="notes-app" aria-label="Notas" hidden></section>
 
         <!-- APP DARKCHAT (CHAT CIFRADO Y DIFUSIÓN SIN RASTRO) -->
         <section
@@ -224,19 +221,19 @@
         <section id="dialer-app" class="comms-app" hidden></section>
 
         <!-- APP CAMARA -->
-        <section id="camera-app" class="camera-app" hidden>
-        </section>
+        <section id="camera-app" class="camera-app" hidden></section>
 
         <!-- APP GALERÍA (TRI-FOLD STUDIO · MOSAICO EDITORIAL + BUSCADOR + ORDEN + FILMS/FOTOS) -->
-        <section id="gallery-app" class="gallery-app" aria-label="Galería" hidden>
-        </section>
+        <section id="gallery-app" class="gallery-app" aria-label="Galería" hidden></section>
 
-        <section id="merge-app" class="app-screen merge-app" hidden>
-        </section>
+        <section id="merge-app" class="app-screen merge-app" hidden></section>
 
         <!-- APP ARCHIVOS (GESTOR DE DOCUMENTOS, PDFs, CONTRATOS E IMPRESIÓN) -->
-        <section id="files-app" class="files-app files-v2" aria-label="Archivos" hidden>
-        </section>
+        <section
+          id="files-app"
+          class="files-app files-v2"
+          aria-label="Archivos"
+          hidden></section>
 
         <!-- PANTALLA DE ARRANQUE -->
         <section
@@ -245,12 +242,10 @@
           role="status"
           aria-live="polite"
           aria-label="Iniciando iFruit OS"
-          hidden>
-        </section>
+          hidden></section>
 
         <!-- PANTALLA DE CONFIGURACIÓN INICIAL (SETUP LIMPIO · IFRUIT OS) -->
-        <section id="setup-screen" class="setup-screen setup-clean" hidden>
-        </section>
+        <section id="setup-screen" class="setup-screen setup-clean" hidden></section>
 
         <!-- APP BAWSAQ (MAQUETA VISUAL · INVERTIR Y CRIPTOS) -->
         <section id="bawsaq-app" class="bawsaq-app" aria-label="Bawsaq" hidden></section>
@@ -270,18 +265,14 @@
           hidden></section>
 
         <!-- Mini Modal para el enlace -->
-        <div
-          id="notes-link-modal"
-          class="notes-link-modal"
-          hidden></div>
+        <div id="notes-link-modal" class="notes-link-modal" hidden></div>
 
         <!-- GESTOR / CARRUSEL DE APPS EN SEGUNDO PLANO (ESTILO MÓVIL) -->
         <section
           id="recents-switcher"
           class="recents-switcher"
           aria-label="Apps en segundo plano"
-          hidden>
-        </section>
+          hidden></section>
 
         <!-- ZONA INFERIOR PARA DESLIZAR HACIA ARRIBA Y VER APPS EN SEGUNDO PLANO -->
         <div
@@ -296,9 +287,9 @@
           aria-label="Volver al escritorio"></button>
       </div>
 
-      <span id="dev-badge" class="dev-badge" hidden
-        >VISTA DE DESARROLLO · DATOS DE PRUEBA</span
-      >
+      <span id="dev-badge" class="dev-badge" hidden>
+        VISTA DE DESARROLLO · DATOS DE PRUEBA
+      </span>
     </div>
 
     <div class="gallery-fullscreen-overlay" id="gallery-fullscreen-overlay" hidden></div>
@@ -306,8 +297,8 @@
     <script src="iconify.js"></script>
     <script src="script.js"></script>
     <script src="apps/comms/comms.js"></script>
+    <script src="apps/comms/profile.js"></script>
     <script src="apps/ajustes/ajustes.js"></script>
-    <script src="apps/mascota/mascota.js"></script>
     <script src="apps/tienda/tienda.js"></script>
     <script src="apps/mensajes/mensajes.js"></script>
     <script type="module" src="apps/mensajes/emoji-picker-setup.js"></script>

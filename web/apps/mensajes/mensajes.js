@@ -13,6 +13,7 @@
 
 (() => {
   const APP_ID = "messages";
+  const messagesSection = document.getElementById("messages-app");
   const RECENT_EMOJIS_STORAGE_KEY = "dp-phone:mensajes:recent-emojis";
   const MAX_RECENT_EMOJIS = 8;
   const MAX_ATTACH_MEDIA = 1;
@@ -23,7 +24,6 @@
   const MONEY_LEDGER_STORAGE_KEY = "dp-phone:mensajes:money-ledger-v1";
   const QUICK_MONEY_PRESETS = [100, 250, 500, 1000, 2500];
 
-  // Asegura que el icono de carita de emoji exista en DPPhoneIconify desde este JS
   if (window.DPPhoneIconify && !window.DPPhoneIconify["mood-smile"]) {
     window.DPPhoneIconify["mood-smile"] = {
       body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01"/><path d="M9.5 15a3.5 3.5 0 0 0 5 0"/></g>',
@@ -149,10 +149,39 @@
   let databaseContacts = [];
 
   const myProfile = {
-    name: "Mi línea",
+    name: "Mi perfil",
     number: "",
     avatarUrl: "",
+    email: "",
+    address: "",
   };
+
+  function syncMyProfile(profile) {
+    if (!profile) return;
+    myProfile.name = profile.name || myProfile.name;
+    myProfile.number = profile.number || myProfile.number;
+    myProfile.avatarUrl = profile.avatarUrl || "";
+    myProfile.email = profile.email || "";
+    myProfile.address = profile.address || "";
+  }
+
+  window.addEventListener("dp-phone-profile-updated", (event) => {
+    syncMyProfile(event.detail);
+    if (!messagesSection?.hidden) renderMessagesApp();
+  });
+
+  window.addEventListener("dp-phone-contact-updated", () => {
+    if (!messagesSection?.hidden) loadMessagesFromDatabase();
+  });
+
+  window.addEventListener("dp-phone-location-shared", async (event) => {
+    const targetNumber = event.detail?.number;
+    if (!targetNumber) return;
+    const chat = await loadMessagesFromDatabase(targetNumber);
+    if (chat && (!messagesSection?.hidden || getActiveChat()?.number === targetNumber)) {
+      await loadMessagesForChat(chat, { showProgress: false });
+    }
+  });
 
   const msgState = {
     activeChatId: null,
@@ -170,8 +199,18 @@
     emojiTab: "emoji",
     recentEmojis: null,
     msgContext: null,
+    reactionPickerMsgId: null,
+    confirmDeleteMsgId: null,
     editingMsgId: null,
-    editingProfile: false,
+    groupModalOpen: false,
+    groupModalMode: "details", // "details" | "editor"
+    groupDraftName: "",
+    groupDraftAvatar: "",
+    groupAddNumber: "",
+    groupSelectedContact: "",
+    groupContactMenuOpen: false,
+    typingByChat: {}, // { [chatId]: [{ id, name, avatarUrl, timer }] }
+    botTestActiveChatId: null,
     voiceRecording: false,
     voicePaused: false,
     voiceSeconds: 0,
@@ -180,7 +219,9 @@
     liveTick: 1,
     listScrollTop: 0,
     resetListScroll: false,
+    shouldScrollThreadToBottom: false,
     keepDraftFocus: false,
+    draftFocused: false,
     notice: "",
     newChatOpen: false,
     conversationsReady: false,
@@ -457,6 +498,7 @@
     msgState.notice = "";
     msgState.loading = false;
     msgState.loadingProgress = 0;
+    msgState.shouldScrollThreadToBottom = true;
     renderMessagesApp();
     scrollMessagesToBottom();
 
@@ -540,11 +582,21 @@
         throw new Error("La conexión con la base de datos del teléfono no está disponible.");
       }
 
-      const [phoneData, conversations] = await Promise.all([
+      const [phoneData, conversations, sharedProfile] = await Promise.all([
         window.nui("getCommsData", {}),
         window.nui("getConversations", {}),
+        window.DP_PHONE_PROFILE?.load(),
       ]);
       if (loadVersion !== databaseLoadVersion) return;
+      syncMyProfile({
+        ...sharedProfile,
+        number:
+          phoneData?.number ||
+          sharedProfile?.number ||
+          (typeof comms !== "undefined" ? comms.number : "") ||
+          window.PhoneData?.sim_number ||
+          "",
+      });
       if (!phoneData || typeof phoneData !== "object") {
         throw new Error("No se pudieron cargar los datos de la SIM.");
       }
@@ -696,6 +748,7 @@
         : "Ubicación compartida");
     bumpChatToTop(chat, optimisticPreview, "Ahora", { isUnread: false });
     msgState.resetListScroll = true;
+    msgState.shouldScrollThreadToBottom = true;
     renderMessagesApp();
     const activeChatRef = getActiveChat();
     if (activeChatRef) activeChatRef.pendingUnreadScrollIdx = -1;
@@ -1030,9 +1083,302 @@
     return isWithinBurstWindow(prevMsg, currMsg, currDayLabel);
   }
 
+  const QUICK_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
+  const REACTIONS_STORAGE_KEY = "dp-phone:mensajes:reactions-v1";
+
+  function loadStoredReactionsMap() {
+    try {
+      const raw = localStorage.getItem(REACTIONS_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveStoredReactionsMap(map) {
+    try {
+      localStorage.setItem(REACTIONS_STORAGE_KEY, JSON.stringify(map));
+    } catch {}
+  }
+
+  function getMessageReactions(chat, msg) {
+    if (!msg) return [];
+    const map = loadStoredReactionsMap();
+    const key = `${chat?.id || "chat"}::${msg.id}`;
+    const stored = Array.isArray(map[key]) ? map[key] : [];
+    if (stored.length) return stored;
+    if (Array.isArray(msg.reactions)) return msg.reactions;
+    if (msg.reaction) {
+      return [
+        {
+          emoji: msg.reaction,
+          byId: "peer",
+          byName: chat?.name || "Contacto",
+          avatarUrl: chat?.avatarUrl || "",
+        },
+      ];
+    }
+    return [];
+  }
+
+  function toggleMessageReaction(chat, msg, emoji) {
+    if (!chat || !msg || !emoji) return;
+    const map = loadStoredReactionsMap();
+    const key = `${chat.id}::${msg.id}`;
+    const list = getMessageReactions(chat, msg).slice();
+
+    const actorId = myProfile.number || "me";
+    const actorName = myProfile.name || "Tú";
+    const actorAvatar = myProfile.avatarUrl || "";
+
+    const existingIdx = list.findIndex(
+      (r) => String(r.emoji) === String(emoji) && String(r.byId) === String(actorId),
+    );
+
+    if (existingIdx >= 0) {
+      list.splice(existingIdx, 1);
+    } else {
+      list.push({
+        emoji,
+        byId: actorId,
+        byName: actorName,
+        avatarUrl: actorAvatar,
+      });
+    }
+
+    map[key] = list;
+    msg.reactions = list;
+    saveStoredReactionsMap(map);
+
+    if (typeof window.nui === "function") {
+      window
+        .nui("saveMessageReaction", {
+          chatId: chat.id,
+          groupId: chat.isGroup ? chat.groupId : null,
+          number: chat.isGroup ? null : chat.number,
+          messageId: msg.id,
+          emoji,
+          reactions: list,
+        })
+        .catch(() => {});
+    }
+  }
+
+  function renderReactionsBar(chat, msg) {
+    const reactions = getMessageReactions(chat, msg);
+    if (!reactions.length) return "";
+
+    const grouped = new Map();
+    reactions.forEach((r) => {
+      if (!r?.emoji) return;
+      if (!grouped.has(r.emoji)) grouped.set(r.emoji, []);
+      grouped.get(r.emoji).push(r);
+    });
+
+    return `
+      <div class="m2-msg-reactions-row">
+        ${Array.from(grouped.entries())
+          .map(([emoji, entries]) => {
+            const avatarsHtml = chat?.isGroup
+              ? entries
+                  .map((ent) => {
+                    const memberInfo = resolveGroupMemberInfo(chat, ent.byName);
+                    const photo =
+                      ent.byId === (myProfile.number || "me")
+                        ? myProfile.avatarUrl || ""
+                        : ent.avatarUrl || memberInfo.avatarUrl || "";
+                    const ini = esc(
+                      ent.byId === (myProfile.number || "me")
+                        ? getInitials(myProfile.name || "Tú")
+                        : memberInfo.initials || getInitials(ent.byName || "U"),
+                    );
+                    return photo
+                      ? `<span class="m2-reaction-avatar"><img src="${esc(photo)}" alt="${esc(ent.byName)}" onerror="this.remove()" /></span>`
+                      : `<span class="m2-reaction-avatar is-ini">${ini}</span>`;
+                  })
+                  .join("")
+              : "";
+
+            return `
+              <button
+                type="button"
+                class="m2-reaction-pill"
+                data-m2-toggle-reaction="${esc(emoji)}"
+                data-m2-reaction-msg="${esc(msg.id)}"
+                title="${esc(
+                  entries
+                    .map((x) => x.byName)
+                    .filter(Boolean)
+                    .join(", "),
+                )}"
+              >
+                <span class="m2-reaction-emoji">${esc(emoji)}</span>
+                ${avatarsHtml ? `<span class="m2-reaction-avatars">${avatarsHtml}</span>` : ""}
+                ${entries.length > 1 ? `<span class="m2-reaction-count">${entries.length}</span>` : ""}
+              </button>
+            `;
+          })
+          .join("")}
+      </div>
+    `;
+  }
+
+  function renderQuickReactionPopover(msg) {
+    if (!msg || String(msgState.reactionPickerMsgId) !== String(msg.id)) return "";
+    return `
+      <div class="m2-quick-reaction-bar" role="dialog" aria-label="Reaccionar al mensaje">
+        ${QUICK_REACTIONS.map(
+          (emo) => `
+          <button
+            type="button"
+            class="m2-quick-reaction-btn"
+            data-m2-pick-reaction="${esc(emo)}"
+            data-m2-reaction-msg="${esc(msg.id)}"
+          >${esc(emo)}</button>
+        `,
+        ).join("")}
+      </div>
+    `;
+  }
+
+  const HIDDEN_FOR_ME_KEY = "dp-phone:mensajes:hidden-for-me-v1";
+  const DELETED_BY_AUTHOR_KEY = "dp-phone:mensajes:deleted-by-author-v1";
+  const THIRTY_MIN_MS = 30 * 60 * 1000;
+
+  function loadIdSetMap(storageKey) {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveIdSetMap(storageKey, map) {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(map));
+    } catch {}
+  }
+
+  function isHiddenForMe(chat, msg) {
+    if (!chat || !msg) return false;
+    const map = loadIdSetMap(HIDDEN_FOR_ME_KEY);
+    const arr = Array.isArray(map[chat.id]) ? map[chat.id] : [];
+    return arr.includes(String(msg.id));
+  }
+
+  function hideMessageForMe(chat, msg) {
+    if (!chat || !msg) return;
+    const map = loadIdSetMap(HIDDEN_FOR_ME_KEY);
+    const set = new Set(Array.isArray(map[chat.id]) ? map[chat.id] : []);
+    set.add(String(msg.id));
+    map[chat.id] = Array.from(set);
+    saveIdSetMap(HIDDEN_FOR_ME_KEY, map);
+  }
+
+  function isDeletedByAuthor(chat, msg) {
+    if (!chat || !msg) return false;
+    if (msg.deletedForEveryone || msg.deletedByAuthor) return true;
+    const map = loadIdSetMap(DELETED_BY_AUTHOR_KEY);
+    const arr = Array.isArray(map[chat.id]) ? map[chat.id] : [];
+    return arr.includes(String(msg.id));
+  }
+
+  function deleteMessageForEveryone(chat, msg) {
+    if (!chat || !msg) return;
+    msg.deletedForEveryone = true;
+    msg.text = "";
+    msg.mediaUrl = "";
+    msg.mediaItems = [];
+    const map = loadIdSetMap(DELETED_BY_AUTHOR_KEY);
+    const set = new Set(Array.isArray(map[chat.id]) ? map[chat.id] : []);
+    set.add(String(msg.id));
+    map[chat.id] = Array.from(set);
+    saveIdSetMap(DELETED_BY_AUTHOR_KEY, map);
+
+    if (typeof window.nui === "function") {
+      window
+        .nui("deleteMessageForEveryone", {
+          chatId: chat.id,
+          groupId: chat.isGroup ? chat.groupId : null,
+          number: chat.isGroup ? null : chat.number,
+          messageId: msg.id,
+        })
+        .catch(() => {});
+    }
+  }
+
+  function canEditOwnMessage(msg) {
+    if (!msg || !msg.mine) return false;
+    if (isDeletedByAuthor({ id: msgState.activeChatId }, msg)) return false;
+    const ts = Number(msg.timestamp || 0);
+    if (!ts) return true;
+    return Date.now() - ts <= THIRTY_MIN_MS;
+  }
+
+  let threadScrollBeforeMenu = null;
+
+  function openMessageMenuAt(sec, msgId, { clientX = null, clientY = null } = {}) {
+    const col = sec.querySelector(".m2-thread-col");
+    const scrollBox = sec.querySelector("#m2-messages-scroll");
+    const colRect = col
+      ? col.getBoundingClientRect()
+      : { left: 0, top: 0, width: 400, height: 400 };
+
+    const menuWidth = 185;
+    const menuHeight = 276;
+    const pad = 6;
+
+    const clickX = Number.isFinite(Number(clientX)) ? Number(clientX) : colRect.left + 20;
+    const clickY = Number.isFinite(Number(clientY)) ? Number(clientY) : colRect.top + 20;
+
+    let px = clickX - colRect.left;
+    let py = clickY - colRect.top;
+
+    if (px + menuWidth > colRect.width - pad) {
+      px = px - menuWidth;
+    }
+    if (px < pad) {
+      px = pad;
+    }
+
+    if (py + menuHeight > colRect.height - pad) {
+      const aboveY = py - menuHeight;
+      py = aboveY >= pad ? aboveY : Math.max(pad, colRect.height - menuHeight - pad);
+    }
+    if (py < pad) {
+      py = pad;
+    }
+
+    threadScrollBeforeMenu = scrollBox ? scrollBox.scrollTop : null;
+    msgState.msgContext = { msgId, x: Math.round(px), y: Math.round(py) };
+    msgState.reactionPickerMsgId = null;
+    msgState.plusMenuOpen = false;
+    msgState.subPicker = null;
+    renderMessagesApp();
+
+    if (threadScrollBeforeMenu !== null) {
+      const nextScrollBox = document.getElementById("m2-messages-scroll");
+      if (nextScrollBox) nextScrollBox.scrollTop = threadScrollBeforeMenu;
+      threadScrollBeforeMenu = null;
+    }
+  }
+
   function renderBubble(m, chat, isContinued = false, isDirectContinued = false) {
+    if (isHiddenForMe(chat, m)) return "";
+
+    const deletedByAuthor = isDeletedByAuthor(chat, m);
     let inner = "";
-    if (m.type === "live-location") {
+    if (deletedByAuthor) {
+      inner = `
+        <div class="m2-deleted-by-author">
+          ${icon("info-circle", "ui-icon")}
+          <span>Mensaje eliminado por el autor</span>
+        </div>
+      `;
+    } else if (m.type === "live-location") {
       inner = `
         <div class="m2-loc-box is-live">
           <div class="m2-loc-map-mock">
@@ -1271,16 +1617,36 @@
     const isSameAuthorBurst = isContinued || isDirectContinued;
     const burstCls = isSameAuthorBurst ? " is-burst-next" : "";
 
+    const hoverControlsHtml = `
+      <div class="m2-bubble-hover-actions ${m.mine ? "is-mine" : "is-theirs"}">
+        <button
+          type="button"
+          class="m2-hover-act-btn"
+          data-m2-open-reaction="${esc(m.id)}"
+          title="Reaccionar"
+          aria-label="Reaccionar"
+        >
+          ${icon("mood-smile", "ui-icon")}
+        </button>
+      </div>
+    `;
+
     const bubbleHtml = `
-      <div class="m2-bubble ${m.mine ? "mine" : "theirs"}${!isGroupOther ? burstCls : ""}" data-msg-id="${esc(m.id)}" data-msg-mine="${m.mine ? "1" : "0"}">
-        ${senderHeaderHtml}
-        ${inner}
-        ${flags ? `<span class="m2-msg-flags">${esc(flags)}</span>` : ""}
-        ${
-          isTextBubble
-            ? ""
-            : `<div class="m2-bubble-foot"><time>${esc(m.time)}</time>${renderDeliveryStatusIcon(m)}</div>`
-        }
+      <div class="m2-bubble-wrap ${m.mine ? "is-mine" : "is-theirs"}${!isGroupOther ? burstCls : ""}">
+        ${m.mine ? hoverControlsHtml : ""}
+        <div class="m2-bubble ${m.mine ? "mine" : "theirs"}" data-msg-id="${esc(m.id)}" data-msg-mine="${m.mine ? "1" : "0"}">
+          ${senderHeaderHtml}
+          ${inner}
+          ${flags ? `<span class="m2-msg-flags">${esc(flags)}</span>` : ""}
+          ${
+            isTextBubble
+              ? ""
+              : `<div class="m2-bubble-foot"><time>${esc(m.time)}</time>${renderDeliveryStatusIcon(m)}</div>`
+          }
+          ${renderQuickReactionPopover(m)}
+          ${renderReactionsBar(chat, m)}
+        </div>
+        ${!m.mine ? hoverControlsHtml : ""}
       </div>
     `;
 
@@ -1640,29 +2006,55 @@
   }
 
   function renderOwnMessageContextMenu(chat) {
-    if (!msgState.msgContext) return "";
+    if (!msgState.msgContext || !chat) return "";
     const targetMsg = chat.messages.find(
-      (x) => String(x.id) === String(msgState.msgContext.msgId) && x.mine,
+      (x) => String(x.id) === String(msgState.msgContext.msgId),
     );
     if (!targetMsg) return "";
 
-    const actions = [
+    const group1 = [
       { id: "reply", label: "Responder", icon: "corner-down-right" },
+      { id: "react", label: "Reaccionar", icon: "mood-smile" },
       { id: "copy", label: "Copiar", icon: "copy" },
+      { id: "forward", label: "Reenviar", icon: "share" },
     ];
 
-    return `
-      <div class="m2-wa-menu" style="--menu-left:${Math.max(10, msgState.msgContext.x)}px;--menu-top:${Math.max(54, msgState.msgContext.y)}px" role="menu">
-        ${actions
-          .map(
-            (a) => `
+    const group2 = [
+      { id: "pin", label: targetMsg.pinned ? "Desfijar" : "Fijar", icon: "pin" },
+      { id: "star", label: targetMsg.starred ? "Quitar destacado" : "Destacar", icon: "star" },
+    ];
+    if (canEditOwnMessage(targetMsg)) {
+      group2.push({ id: "edit", label: "Editar", icon: "edit" });
+    }
+
+    const group3 = [
+      {
+        id: "delete",
+        label: targetMsg.mine ? "Eliminar para todos" : "Eliminar",
+        icon: "trash",
+        danger: true,
+      },
+    ];
+
+    const renderGroupButtons = (list) =>
+      list
+        .map(
+          (a) => `
           <button type="button" class="m2-wa-item ${a.danger ? "is-danger" : ""}" data-wa-act="${esc(a.id)}" data-wa-msg="${esc(targetMsg.id)}">
             ${icon(a.icon, "ui-icon")}
             <span>${esc(a.label)}</span>
           </button>
         `,
-          )
-          .join("")}
+        )
+        .join("");
+
+    return `
+      <div class="m2-wa-menu" style="--menu-left:${Math.max(10, msgState.msgContext.x)}px;--menu-top:${Math.max(54, msgState.msgContext.y)}px" role="menu">
+        ${renderGroupButtons(group1)}
+        <div class="m2-wa-sep" role="separator"></div>
+        ${renderGroupButtons(group2)}
+        <div class="m2-wa-sep" role="separator"></div>
+        ${renderGroupButtons(group3)}
       </div>
     `;
   }
@@ -1671,17 +2063,17 @@
     const initial = esc((myProfile.name[0] || "M").toUpperCase());
     return `
       <div class="m2-my-profile-dock">
-        <div class="m2-my-profile-summary">
+        <div class="m2-my-profile-summary" data-open-self-profile role="button" tabindex="0">
           <div class="m2-avatar">
             ${
               myProfile.avatarUrl
-                ? `<img src="${esc(myProfile.avatarUrl)}" alt="Avatar" />`
+                ? `<img src="${esc(myProfile.avatarUrl)}" alt="Avatar" onerror="this.remove()" />`
                 : initial
             }
           </div>
           <div class="m2-my-profile-meta">
             <strong>${esc(myProfile.name)}</strong>
-            <small>${esc(myProfile.number)}</small>
+            <small>${esc(myProfile.number || "Sin SIM activa")}</small>
           </div>
           <button
             type="button"
@@ -1690,24 +2082,9 @@
             title="Editar mi perfil"
             aria-label="Editar mi perfil"
           >
-            ${icon(msgState.editingProfile ? "x" : "edit", "ui-icon")}
+            ${icon("edit", "ui-icon")}
           </button>
         </div>
-        ${
-          msgState.editingProfile
-            ? `
-          <div class="m2-my-profile-form">
-            <input id="m2-my-name-inp" type="text" maxlength="50" value="${esc(myProfile.name)}" placeholder="Nombre visible" aria-label="Nombre visible" />
-            <input id="m2-my-num-inp" type="text" value="${esc(myProfile.number)}" readonly aria-label="Número de la SIM activa" />
-            <input id="m2-my-av-inp" type="url" maxlength="255" value="${esc(myProfile.avatarUrl)}" placeholder="URL del avatar (opcional)" aria-label="URL del avatar" />
-            <div class="m2-my-profile-actions">
-              <button type="button" class="m2-btn-chip light" id="m2-cancel-my-profile">Cancelar</button>
-              <button type="button" class="m2-btn-chip" id="m2-save-my-profile">Guardar</button>
-            </div>
-          </div>
-        `
-            : ""
-        }
       </div>
     `;
   }
@@ -2113,6 +2490,404 @@
     renderMessagesApp();
   }
 
+  const typingTimersMap = new Map();
+
+  function getTypingListForChat(chatId) {
+    if (!chatId) return [];
+    const list = msgState.typingByChat?.[chatId];
+    return Array.isArray(list) ? list : [];
+  }
+
+  function clearTypingEntry(chatId, typistId) {
+    const key = `${chatId}::${typistId}`;
+    if (typingTimersMap.has(key)) {
+      clearTimeout(typingTimersMap.get(key));
+      typingTimersMap.delete(key);
+    }
+    const current = getTypingListForChat(chatId);
+    const next = current.filter((item) => String(item.id) !== String(typistId));
+    msgState.typingByChat = {
+      ...(msgState.typingByChat || {}),
+      [chatId]: next,
+    };
+    renderMessagesApp();
+    if (!msgState.msgContext) {
+      scrollMessagesToBottom();
+    }
+  }
+
+  function setTypistActive(chatId, { id, name, avatarUrl = "" }, durationMs = 4500) {
+    if (!chatId) return;
+    const typistId = String(id || name || "peer");
+    const key = `${chatId}::${typistId}`;
+    if (typingTimersMap.has(key)) {
+      clearTimeout(typingTimersMap.get(key));
+      typingTimersMap.delete(key);
+    }
+
+    const current = getTypingListForChat(chatId).filter(
+      (item) => String(item.id) !== typistId,
+    );
+    current.push({
+      id: typistId,
+      name: String(name || "Escribiendo").trim(),
+      avatarUrl: String(avatarUrl || "").trim(),
+    });
+
+    msgState.typingByChat = {
+      ...(msgState.typingByChat || {}),
+      [chatId]: current,
+    };
+    renderMessagesApp();
+    scrollMessagesToBottom();
+
+    const timer = setTimeout(() => {
+      clearTypingEntry(chatId, typistId);
+    }, durationMs);
+    typingTimersMap.set(key, timer);
+  }
+
+  function renderThreeSquaresLoader() {
+    return `
+      <span class="m2-typing-squares" aria-hidden="true">
+        <span class="m2-typing-sq"></span>
+        <span class="m2-typing-sq"></span>
+        <span class="m2-typing-sq"></span>
+      </span>
+    `;
+  }
+
+  function renderTypingIndicator(chat) {
+    if (!chat || !chat.number) return "";
+    const typists = getTypingListForChat(chat.id);
+    if (!typists.length) return "";
+
+    if (!chat.isGroup) {
+      return `
+        <div class="m2-typing-row is-single" aria-label="${esc(chat.name)} está escribiendo">
+          <div class="m2-typing-bubble">
+            ${renderThreeSquaresLoader()}
+          </div>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="m2-typing-group-wrap" aria-label="Miembros escribiendo">
+        ${typists
+          .map((t) => {
+            const info = resolveGroupMemberInfo(chat, t.name);
+            const photo = t.avatarUrl || info.avatarUrl || "";
+            const ini = esc(info.initials || getInitials(t.name));
+            const avatarHtml = photo
+              ? `<div class="m2-msg-member-avatar"><img src="${esc(photo)}" alt="${esc(t.name)}" onerror="this.remove()" /></div>`
+              : `<div class="m2-msg-member-avatar is-initials" style="--member-color:${esc(info.color)}">${ini}</div>`;
+
+            return `
+              <div class="m2-typing-group-chip">
+                ${avatarHtml}
+                <div class="m2-typing-bubble">
+                  <small class="m2-typing-name">${esc(t.name)}</small>
+                  ${renderThreeSquaresLoader()}
+                </div>
+              </div>
+            `;
+          })
+          .join("")}
+      </div>
+    `;
+  }
+
+  function scheduleBotReply(chat, userText = "") {
+    if (!chat || !chat.id) return;
+    const botName = chat.isGroup
+      ? chat.members?.[0]?.name || "Bot de Pruebas"
+      : chat.name || "Bot de Pruebas";
+    const botAvatar = chat.isGroup ? chat.members?.[0]?.avatarUrl || "" : chat.avatarUrl || "";
+
+    setTypistActive(
+      chat.id,
+      { id: `bot-${chat.id}`, name: botName, avatarUrl: botAvatar },
+      3200,
+    );
+
+    setTimeout(() => {
+      clearTypingEntry(chat.id, `bot-${chat.id}`);
+      const targetChat = CHATS.find((c) => c.id === chat.id);
+      if (!targetChat) return;
+
+      const replyText = userText
+        ? `Bot: recibido "${userText}". Todo listo por aquí.`
+        : "Bot: ¡Hola! Soy el bot de pruebas, aquí tienes una respuesta con retardo.";
+
+      const now = Date.now();
+      targetChat.messages.push({
+        id: `bot-msg-${now}`,
+        mine: false,
+        sender: botName,
+        text: replyText,
+        type: "text",
+        read: true,
+        status: "read",
+        timestamp: now,
+        time: new Date(now).toLocaleTimeString("es-ES", {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+      });
+      bumpChatToTop(targetChat, replyText, "Ahora", { isUnread: false });
+      renderMessagesApp();
+      scrollMessagesToBottom();
+    }, 2600);
+  }
+
+  function renderGroupEditorModal(chat) {
+    if (!msgState.groupModalOpen || !chat || !chat.isGroup) return "";
+
+    const isDetails = msgState.groupModalMode !== "editor";
+    const draftName = isDetails ? chat.name || "" : msgState.groupDraftName;
+    const draftAvatar = isDetails ? chat.avatarUrl || "" : msgState.groupDraftAvatar;
+    const initials = esc(getInitials(draftName || chat.name || "G"));
+    const members = Array.isArray(chat.members) ? chat.members : [];
+    const recentAvatars = loadRecentEmojis
+      ? JSON.parse(localStorage.getItem("dpPhone.avatarHistory") || "[]")
+      : [];
+
+    if (isDetails) {
+      const detailsMembersHtml = members.length
+        ? members
+            .map((m) => {
+              const mNum = String(m.number || "").trim();
+              const savedCt = databaseContacts.find((c) => c.number === mNum);
+              const mName = savedCt?.name || m.name || mNum || "Integrante";
+              const mAvatar = savedCt?.avatarUrl || m.avatarUrl || "";
+              const mIni = esc(getInitials(mName));
+              const isMe = mNum && mNum === myProfile.number;
+
+              return `
+                <div class="m2-group-member-row">
+                  <div class="dp-profile-avatar">
+                    ${
+                      mAvatar
+                        ? `<img src="${esc(mAvatar)}" alt="${esc(mName)}" onerror="this.remove()" />`
+                        : ""
+                    }
+                    <span>${mIni}</span>
+                  </div>
+                  <div class="m2-group-member-copy">
+                    <strong>${esc(mName)}${isMe ? " (Tú)" : ""}</strong>
+                    <span>${esc(mNum || "Sin número")}</span>
+                  </div>
+                  ${
+                    !isMe && mNum
+                      ? `<button type="button" class="m2-icon-sq" data-link-call-num="${esc(mNum)}" data-link-call-name="${esc(mName)}" title="Llamar a ${esc(mName)}">
+                          ${icon("phone", "ui-icon")}
+                        </button>`
+                      : ""
+                  }
+                </div>
+              `;
+            })
+            .join("")
+        : `<p class="m2-media-empty">No hay integrantes registrados en este grupo.</p>`;
+
+      return `
+        <div class="dp-profile-overlay active" id="m2-group-modal-overlay">
+          <div class="dp-profile-modal-card m2-group-modal-wide" role="dialog" aria-modal="true" aria-label="Detalles del grupo">
+            <header class="dp-profile-modal-header">
+              <button type="button" class="dp-profile-back" data-m2-group-close>
+                ${icon("chevron-left", "ui-icon")}<span>Volver</span>
+              </button>
+              <h2>Detalles</h2>
+              <button type="button" class="dp-profile-edit-top" id="m2-group-switch-edit">Editar</button>
+            </header>
+
+            <div class="dp-profile-details">
+              <div class="dp-profile-person">
+                <div class="dp-profile-avatar is-large">
+                  ${
+                    draftAvatar
+                      ? `<img src="${esc(draftAvatar)}" alt="${esc(draftName)}" onerror="this.remove()" />`
+                      : ""
+                  }
+                  <span>${initials}</span>
+                </div>
+                <h3>${esc(draftName || "Grupo")}</h3>
+                <p>${members.length} ${members.length === 1 ? "integrante" : "integrantes"}</p>
+              </div>
+
+              <div class="m2-group-members-section m2-group-details-members">
+                <span class="m2-kicker">MIEMBROS DEL GRUPO · ${members.length} ${members.length === 1 ? "INTEGRANTE" : "INTEGRANTES"}</span>
+                <div class="m2-group-members-list">
+                  ${detailsMembersHtml}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    const membersHtml = members.length
+      ? members
+          .map((m) => {
+            const mNum = String(m.number || "").trim();
+            const savedCt = databaseContacts.find((c) => c.number === mNum);
+            const mName = savedCt?.name || m.name || mNum || "Integrante";
+            const mAvatar = savedCt?.avatarUrl || m.avatarUrl || "";
+            const mIni = esc(getInitials(mName));
+            const isMe = mNum && mNum === myProfile.number;
+
+            return `
+              <div class="m2-group-member-row">
+                <div class="dp-profile-avatar">
+                  ${
+                    mAvatar
+                      ? `<img src="${esc(mAvatar)}" alt="${esc(mName)}" onerror="this.remove()" />`
+                      : ""
+                  }
+                  <span>${mIni}</span>
+                </div>
+                <div class="m2-group-member-copy">
+                  <strong>${esc(mName)}${isMe ? " (Tú)" : ""}</strong>
+                  <span>${esc(mNum)}</span>
+                </div>
+                ${
+                  isMe
+                    ? ""
+                    : `<button type="button" class="m2-icon-sq" data-m2-group-remove-member="${esc(mNum)}" title="Expulsar del grupo">
+                        ${icon("x", "ui-icon")}
+                      </button>`
+                }
+              </div>
+            `;
+          })
+          .join("")
+      : `<p class="m2-media-empty">No hay integrantes registrados en este grupo.</p>`;
+
+    const existingDigits = new Set(
+      members.map((m) => String(m.number || "").replace(/\D/g, "")),
+    );
+    const availableContacts = databaseContacts.filter((c) => {
+      const d = String(c.number || "").replace(/\D/g, "");
+      return d && !existingDigits.has(d) && c.number !== myProfile.number;
+    });
+
+    return `
+      <div class="dp-profile-overlay active" id="m2-group-modal-overlay">
+        <div class="dp-profile-modal-card m2-group-modal-wide" role="dialog" aria-modal="true" aria-label="Editar grupo">
+          <header class="dp-profile-modal-header">
+            <button type="button" class="dp-profile-back" id="m2-group-back-details">
+              ${icon("chevron-left", "ui-icon")}<span>Detalles</span>
+            </button>
+            <h2>Editar grupo</h2>
+            <span></span>
+          </header>
+
+          <form class="dp-profile-editor" id="m2-group-editor-form">
+            <div class="dp-profile-editor-avatar">
+              <div class="dp-profile-avatar is-large">
+                ${
+                  draftAvatar
+                    ? `<img src="${esc(draftAvatar)}" alt="Foto del grupo" onerror="this.remove()" />`
+                    : ""
+                }
+                <span>${initials}</span>
+              </div>
+              <label class="dp-profile-avatar-url">
+                <span>Foto del grupo (URL)</span>
+                <input type="text" id="m2-group-avatar-inp" value="${esc(draftAvatar)}" placeholder="https://..." autocomplete="off" />
+              </label>
+            </div>
+
+            ${
+              Array.isArray(recentAvatars) && recentAvatars.length
+                ? `<div class="dp-profile-avatar-history">
+                    ${recentAvatars
+                      .slice(0, 6)
+                      .map(
+                        (url) => `
+                        <button type="button" class="${draftAvatar === url ? "active" : ""}" data-m2-group-pick-avatar="${esc(url)}">
+                          <img src="${esc(url)}" alt="Avatar reciente" />
+                        </button>
+                      `,
+                      )
+                      .join("")}
+                  </div>`
+                : ""
+            }
+
+            <div class="dp-profile-fields">
+              <label class="dp-profile-wide">
+                <span>Nombre del grupo</span>
+                <input type="text" id="m2-group-name-inp" value="${esc(draftName)}" placeholder="Nombre del grupo..." autocomplete="off" />
+              </label>
+
+              <label class="dp-profile-wide">
+                <span>Añadir integrante (Número o desde tus contactos)</span>
+                <div class="m2-group-add-row">
+                  <input type="text" id="m2-group-add-inp" value="${esc(msgState.groupAddNumber)}" placeholder="555-0192-401" autocomplete="off" />
+                  <div class="custom-sound-select m2-group-custom-select" data-m2-group-contact-select>
+                    <button type="button" class="custom-sound-trigger ${msgState.groupContactMenuOpen ? "is-open" : ""}" id="m2-group-contact-trigger" aria-expanded="${msgState.groupContactMenuOpen ? "true" : "false"}">
+                      <span class="custom-sound-placeholder">${
+                        msgState.groupSelectedContact
+                          ? esc(
+                              availableContacts.find(
+                                (c) => c.number === msgState.groupSelectedContact,
+                              )?.name || msgState.groupSelectedContact,
+                            )
+                          : `Mis contactos (${availableContacts.length})...`
+                      }</span>
+                      <span class="custom-sound-chevron">${icon("chevron-down", "ui-icon")}</span>
+                    </button>
+                    <div class="custom-sound-menu m2-group-contact-menu" role="listbox" ${msgState.groupContactMenuOpen ? "" : "hidden"}>
+                      ${
+                        availableContacts.length
+                          ? availableContacts
+                              .map(
+                                (c) => `
+                            <button
+                              type="button"
+                              class="custom-sound-option ${msgState.groupSelectedContact === c.number ? "is-selected" : ""}"
+                              data-m2-pick-group-contact="${esc(c.number)}"
+                              data-m2-pick-group-contact-name="${esc(c.name)}"
+                            >
+                              <span>${esc(c.name)}</span>
+                              <small>${esc(c.number)}</small>
+                            </button>
+                          `,
+                              )
+                              .join("")
+                          : `<div class="custom-sound-option is-locked"><span>Sin contactos disponibles</span><small>0</small></div>`
+                      }
+                    </div>
+                  </div>
+                  <button type="button" class="m2-btn-chip light" id="m2-group-add-btn">
+                    ${icon("plus", "ui-icon")}<span>Añadir</span>
+                  </button>
+                </div>
+              </label>
+            </div>
+
+            <div class="m2-group-members-section">
+              <span class="m2-kicker">${members.length} INTEGRANTES</span>
+              <div class="m2-group-members-list">
+                ${membersHtml}
+              </div>
+            </div>
+
+            <footer class="dp-profile-editor-footer">
+              <button type="button" class="dp-profile-delete" id="m2-group-leave-btn">Salir del grupo</button>
+              <span></span>
+              <button type="button" data-m2-group-close>Cancelar</button>
+              <button type="submit" class="dp-profile-save">Guardar</button>
+            </footer>
+          </form>
+        </div>
+      </div>
+    `;
+  }
+
   function renderMessagesApp() {
     const sec = document.getElementById("messages-app");
     if (!sec) return;
@@ -2165,6 +2940,15 @@
             </button>
           </div>
         `;
+
+    const domThreadEl = sec.querySelector("#m2-messages-scroll");
+    const prevThreadScrollTop =
+      typeof domThreadEl?.scrollTop === "number"
+        ? domThreadEl.scrollTop
+        : (msgState.threadScrollTop ?? null);
+    if (typeof domThreadEl?.scrollTop === "number") {
+      msgState.threadScrollTop = domThreadEl.scrollTop;
+    }
 
     sec.innerHTML = `
       <header class="m2-header">
@@ -2251,7 +3035,7 @@
           ${
             activeChat.number
               ? `<div class="m2-peer-bar">
-            <div class="m2-peer-left-group">
+            <button type="button" class="m2-peer-left-group is-clickable" ${activeChat.isGroup ? "data-open-group-details" : "data-open-peer-profile"}>
               <div class="m2-avatar">
                 ${
                   activeChat.avatarUrl
@@ -2263,10 +3047,12 @@
                 <strong>${esc(activeChat.name)}</strong>
                 <small>${activeChat.isGroup ? `${activeChat.members.length} integrantes` : esc(activeChat.number)}</small>
               </div>
-            </div>
+            </button>
             ${
               activeChat.isGroup
-                ? ""
+                ? `<button type="button" class="m2-btn-chip m2-peer-edit-right" data-open-group-quick-edit title="Editar grupo">
+                    ${icon("edit", "ui-icon")}<span>Editar</span>
+                  </button>`
                 : `<button type="button" class="m2-btn-chip m2-peer-edit-right" data-link-contact-num="${esc(activeChat.number)}" data-link-contact-name="${esc(activeChat.name)}" title="Editar perfil">
                     ${icon("edit", "ui-icon")}<span>Editar</span>
                   </button>`
@@ -2284,11 +3070,12 @@
                     "CARGANDO MENSAJES",
                     "Sincronizando el historial de esta conversación…",
                   )
-                : activeChat.messages.length
+                : activeChat.messages.filter((msg) => !isHiddenForMe(activeChat, msg)).length
                   ? (() => {
                       let lastDayLabel = "";
                       let prevMsg = null;
                       return activeChat.messages
+                        .filter((msg) => !isHiddenForMe(activeChat, msg))
                         .map((msg) => {
                           const dayLabel = formatMessageDayLabel(msg);
                           const sepHtml =
@@ -2321,6 +3108,7 @@
             `
                     : ""
             }
+            ${renderTypingIndicator(activeChat)}
           </div>`
               : `
             <div class="m2-thread-empty">
@@ -2456,6 +3244,36 @@
       `
           : ""
       }
+
+      ${(() => {
+        if (!msgState.confirmDeleteMsgId || !activeChat) return "";
+        const target = activeChat.messages.find(
+          (x) => String(x.id) === String(msgState.confirmDeleteMsgId),
+        );
+        if (!target) return "";
+        return `
+          <div class="dp-profile-overlay active" id="m2-confirm-delete-overlay">
+            <div class="dp-profile-modal-card" role="dialog" aria-modal="true" aria-label="Eliminar mensaje">
+              <header class="dp-profile-modal-header">
+                <button type="button" class="dp-profile-back" id="m2-cancel-delete-everyone">
+                  ${icon("chevron-left", "ui-icon")}<span>Volver</span>
+                </button>
+                <h2>Eliminar mensaje</h2>
+                <span></span>
+              </header>
+              <div class="dp-profile-details">
+                <p class="m2-confirm-delete-copy">¿Quieres eliminar este mensaje para todo el mundo? Se mostrará como eliminado por el autor.</p>
+                <footer class="dp-profile-editor-footer">
+                  <span></span>
+                  <button type="button" id="m2-cancel-delete-everyone">Cancelar</button>
+                  <button type="button" class="dp-profile-save" id="m2-confirm-delete-everyone">Eliminar para todos</button>
+                </footer>
+              </div>
+            </div>
+          </div>
+        `;
+      })()}
+      ${renderGroupEditorModal(activeChat)}
     `;
 
     const immediateList = sec.querySelector(".m2-conv-stack");
@@ -2477,14 +3295,31 @@
       });
     }
 
-    const shouldKeepFocus = Boolean(msgState.keepDraftFocus);
+    const activeEl = document.activeElement;
+    if (activeEl && activeEl.id && activeEl.id !== "m2-draft-inp") {
+      msgState.draftFocused = false;
+    }
+    const shouldKeepFocus = Boolean(msgState.keepDraftFocus) || Boolean(msgState.draftFocused);
     msgState.keepDraftFocus = false;
+
+    const shouldForceBottom = Boolean(msgState.shouldScrollThreadToBottom);
+    msgState.shouldScrollThreadToBottom = false;
+
+    const syncThreadScrollNow = () => {
+      const nextThread = document.getElementById("m2-messages-scroll");
+      if (nextThread && !shouldForceBottom && typeof prevThreadScrollTop === "number") {
+        nextThread.scrollTop = prevThreadScrollTop;
+      }
+    };
+
+    syncThreadScrollNow();
 
     requestAnimationFrame(() => {
       const nextList = sec.querySelector(".m2-conv-stack");
       if (nextList && !msgState.resetListScroll) {
         nextList.scrollTop = msgState.listScrollTop;
       }
+      syncThreadScrollNow();
       if (shouldKeepFocus) {
         const draftEl = sec.querySelector("#m2-draft-inp");
         if (draftEl) {
@@ -2497,7 +3332,9 @@
       }
     });
 
-    scrollMessagesToBottom();
+    if (shouldForceBottom) {
+      scrollMessagesToBottom();
+    }
   }
 
   function submitMoneyOperation(mode, rawValue) {
@@ -2604,6 +3441,16 @@
         audioEl.muted = pct === 0;
       }
       syncAudioCardDom(cardEl);
+    });
+
+    sec.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey && e.target.id === "m2-draft-inp") {
+        e.preventDefault();
+        msgState.draft = e.target.value;
+        msgState.draftFocused = true;
+        msgState.keepDraftFocus = true;
+        sec.querySelector("#m2-send-btn")?.click();
+      }
     });
 
     sec.addEventListener("click", (e) => {
@@ -2782,24 +3629,39 @@
       true,
     );
 
+    async function copyTextToClipboard(text) {
+      const value = String(text ?? "");
+      if (!value) return false;
+      msgState.copiedText = value;
+
+      try {
+        const helper = document.createElement("textarea");
+        helper.value = value;
+        helper.setAttribute("readonly", "");
+        helper.style.position = "fixed";
+        helper.style.left = "-9999px";
+        helper.style.opacity = "0";
+        helper.style.pointerEvents = "none";
+        document.body.appendChild(helper);
+        helper.focus();
+        helper.select();
+        const ok = document.execCommand("copy");
+        document.body.removeChild(helper);
+        return Boolean(ok);
+      } catch (error) {
+        console.error("[Mensajes] No se pudo copiar al portapapeles.", error);
+        return false;
+      }
+    }
+
     sec.addEventListener("contextmenu", (e) => {
-      const bubble = e.target.closest('.m2-bubble[data-msg-mine="1"]');
+      const bubble = e.target.closest(".m2-bubble");
       if (!bubble) return;
       e.preventDefault();
-      const col = sec.querySelector(".m2-thread-col");
-      const rect = col
-        ? col.getBoundingClientRect()
-        : { left: 0, top: 0, width: 400, height: 400 };
-      const relX = Math.min(e.clientX - rect.left, Math.max(10, rect.width - 190));
-      const relY = Math.min(e.clientY - rect.top, Math.max(54, rect.height - 290));
-      msgState.msgContext = {
-        msgId: bubble.dataset.msgId,
-        x: relX,
-        y: relY,
-      };
-      msgState.plusMenuOpen = false;
-      msgState.subPicker = null;
-      renderMessagesApp();
+      openMessageMenuAt(sec, bubble.dataset.msgId, {
+        clientX: e.clientX,
+        clientY: e.clientY,
+      });
     });
 
     let dragBubble = null;
@@ -2859,23 +3721,86 @@
       if (e.target.id === "m2-draft-inp") msgState.draft = e.target.value;
       if (e.target.id === "m2-money-req-inp") msgState.requestAmountInput = e.target.value;
       if (e.target.id === "m2-money-send-inp") msgState.sendAmountInput = e.target.value;
-    });
-
-    sec.addEventListener("submit", (e) => {
-      if (e.target.id !== "m2-new-chat-form") return;
-      e.preventDefault();
-      const number = sec.querySelector("#m2-new-chat-number")?.value || "";
-      startChatWithNumber(number);
-    });
-
-    sec.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && !e.shiftKey && e.target.id === "m2-draft-inp") {
-        e.preventDefault();
-        msgState.draft = e.target.value;
-        msgState.keepDraftFocus = true;
-        sec.querySelector("#m2-send-btn")?.click();
+      if (e.target.id === "m2-group-name-inp") msgState.groupDraftName = e.target.value;
+      if (e.target.id === "m2-group-avatar-inp") msgState.groupDraftAvatar = e.target.value;
+      if (e.target.id === "m2-group-add-inp") {
+        msgState.groupAddNumber = e.target.value;
+        msgState.groupSelectedContact = "";
       }
     });
+
+    sec.addEventListener("change", (e) => {
+      if (e.target.id === "m2-group-contact-select") {
+        msgState.groupSelectedContact = e.target.value || "";
+        if (msgState.groupSelectedContact) {
+          msgState.groupAddNumber = msgState.groupSelectedContact;
+          const inp = sec.querySelector("#m2-group-add-inp");
+          if (inp) inp.value = msgState.groupAddNumber;
+        }
+      }
+    });
+
+    sec.addEventListener("submit", async (e) => {
+      if (e.target.id === "m2-new-chat-form") {
+        e.preventDefault();
+        const number = sec.querySelector("#m2-new-chat-number")?.value || "";
+        startChatWithNumber(number);
+        return;
+      }
+
+      if (e.target.id === "m2-group-editor-form") {
+        e.preventDefault();
+        const activeChat = getActiveChat();
+        if (!activeChat || !activeChat.isGroup) return;
+
+        const nextName = (msgState.groupDraftName || "").trim() || activeChat.name;
+        const nextAvatar = (msgState.groupDraftAvatar || "").trim();
+
+        activeChat.name = nextName;
+        activeChat.avatarUrl = nextAvatar;
+        msgState.groupModalOpen = false;
+        renderMessagesApp();
+
+        if (typeof window.nui === "function") {
+          window
+            .nui("updateGroupInfo", {
+              groupId: activeChat.groupId,
+              name: nextName,
+              avatarUrl: nextAvatar,
+            })
+            .catch(() => {});
+        }
+      }
+    });
+
+    sec.addEventListener(
+      "focusin",
+      (e) => {
+        if (e.target.id === "m2-draft-inp") {
+          msgState.draftFocused = true;
+          msgState.shouldScrollThreadToBottom = false;
+        } else if (e.target.closest("#messages-app")) {
+          msgState.draftFocused = false;
+        }
+      },
+      true,
+    );
+
+    document.addEventListener(
+      "pointerdown",
+      (e) => {
+        const draftInp = document.getElementById("m2-draft-inp");
+        if (!draftInp) return;
+        const clickedInsideDraft = Boolean(e.target.closest("#m2-draft-inp"));
+        const clickedSendOrMic = Boolean(
+          e.target.closest("#m2-send-btn, #m2-mic-btn, #m2-emoji-btn, #m2-plus-btn"),
+        );
+        if (!clickedInsideDraft && !clickedSendOrMic) {
+          msgState.draftFocused = false;
+        }
+      },
+      true,
+    );
 
     sec.addEventListener("click", (e) => {
       if (msgState.msgContext && !e.target.closest(".m2-wa-menu")) {
@@ -2900,13 +3825,39 @@
               text: mObj.text || mObj.place || mObj.amount || "Adjunto",
             };
           } else if (act === "copy") {
-            const text = mObj.text || mObj.place || "Mensaje";
-            if (navigator.clipboard?.writeText) {
-              navigator.clipboard
-                .writeText(text)
-                .catch((error) =>
-                  console.error("[Mensajes] No se pudo copiar el mensaje.", error),
-                );
+            const text = mObj.text || mObj.place || mObj.amount || "";
+            if (!text) {
+              msgState.notice = "Este mensaje no tiene texto para copiar.";
+              renderMessagesApp();
+              return;
+            }
+            copyTextToClipboard(text).then((copied) => {
+              msgState.notice = copied
+                ? "Mensaje copiado al portapapeles."
+                : "No se pudo copiar al portapapeles.";
+              renderMessagesApp();
+            });
+            return;
+          } else if (act === "react") {
+            msgState.reactionPickerMsgId = mObj.id;
+          } else if (act === "forward") {
+            msgState.draft = mObj.text || mObj.place || "Mensaje reenviado";
+            msgState.keepDraftFocus = true;
+          } else if (act === "pin") {
+            mObj.pinned = !mObj.pinned;
+          } else if (act === "star") {
+            mObj.starred = !mObj.starred;
+          } else if (act === "edit") {
+            if (canEditOwnMessage(mObj)) {
+              msgState.editingMsgId = mObj.id;
+              msgState.draft = mObj.text || "";
+              msgState.keepDraftFocus = true;
+            }
+          } else if (act === "delete") {
+            if (mObj.mine) {
+              msgState.confirmDeleteMsgId = mObj.id;
+            } else {
+              hideMessageForMe(activeChat, mObj);
             }
           }
         }
@@ -2914,27 +3865,185 @@
         return;
       }
 
+      const selfProfile = e.target.closest("[data-open-self-profile]");
+      if (selfProfile && !e.target.closest("button")) {
+        window.DP_PHONE_PROFILE?.openDetails(null, { isSelf: true });
+        return;
+      }
+
       if (e.target.closest("#m2-toggle-my-profile")) {
-        msgState.editingProfile = !msgState.editingProfile;
-        renderMessagesApp();
-        if (msgState.editingProfile) sec.querySelector("#m2-my-name-inp")?.focus();
+        window.DP_PHONE_PROFILE?.openEditor(null, { isSelf: true });
         return;
       }
 
-      if (e.target.closest("#m2-cancel-my-profile")) {
-        msgState.editingProfile = false;
+      const peerProfile = e.target.closest("[data-open-peer-profile]");
+      if (peerProfile) {
+        const chat = getActiveChat();
+        if (chat && !chat.isGroup) {
+          window.DP_PHONE_PROFILE?.openDetails({
+            name: chat.name,
+            number: chat.number,
+            avatarUrl: chat.avatarUrl,
+            ...(databaseContacts.find((contact) => contact.number === chat.number) || {}),
+          });
+        }
+        return;
+      }
+
+      if (e.target.closest("[data-open-group-details]")) {
+        const chat = getActiveChat();
+        if (chat && chat.isGroup) {
+          msgState.groupDraftName = chat.name || "";
+          msgState.groupDraftAvatar = chat.avatarUrl || "";
+          msgState.groupAddNumber = "";
+          msgState.groupSelectedContact = "";
+          msgState.groupContactMenuOpen = false;
+          msgState.groupModalMode = "details";
+          msgState.groupModalOpen = true;
+          renderMessagesApp();
+        }
+        return;
+      }
+
+      if (e.target.closest("[data-open-group-quick-edit]")) {
+        const chat = getActiveChat();
+        if (chat && chat.isGroup) {
+          msgState.groupDraftName = chat.name || "";
+          msgState.groupDraftAvatar = chat.avatarUrl || "";
+          msgState.groupAddNumber = "";
+          msgState.groupSelectedContact = "";
+          msgState.groupContactMenuOpen = false;
+          msgState.groupModalMode = "editor";
+          msgState.groupModalOpen = true;
+          renderMessagesApp();
+        }
+        return;
+      }
+
+      if (e.target.closest("#m2-group-switch-edit")) {
+        const chat = getActiveChat();
+        if (chat && chat.isGroup) {
+          msgState.groupDraftName = chat.name || "";
+          msgState.groupDraftAvatar = chat.avatarUrl || "";
+          msgState.groupModalMode = "editor";
+          renderMessagesApp();
+        }
+        return;
+      }
+
+      if (e.target.closest("#m2-group-back-details")) {
+        msgState.groupModalMode = "details";
+        msgState.groupContactMenuOpen = false;
         renderMessagesApp();
         return;
       }
 
-      if (e.target.closest("#m2-save-my-profile")) {
-        const nVal = sec.querySelector("#m2-my-name-inp")?.value.trim();
-        const avVal = sec.querySelector("#m2-my-av-inp")?.value.trim();
-        if (nVal) myProfile.name = nVal;
-        myProfile.avatarUrl = avVal || "";
-        msgState.editingProfile = false;
-        msgState.notice = "Perfil actualizado en esta sesión.";
+      if (e.target.closest("#m2-group-contact-trigger")) {
+        msgState.groupContactMenuOpen = !msgState.groupContactMenuOpen;
         renderMessagesApp();
+        return;
+      }
+
+      const pickGroupContactBtn = e.target.closest("[data-m2-pick-group-contact]");
+      if (pickGroupContactBtn) {
+        const pickedNum = pickGroupContactBtn.dataset.m2PickGroupContact || "";
+        msgState.groupSelectedContact = pickedNum;
+        msgState.groupAddNumber = pickedNum;
+        msgState.groupContactMenuOpen = false;
+        renderMessagesApp();
+        return;
+      }
+
+      if (
+        msgState.groupContactMenuOpen &&
+        !e.target.closest("[data-m2-group-contact-select]")
+      ) {
+        msgState.groupContactMenuOpen = false;
+        renderMessagesApp();
+        return;
+      }
+
+      if (
+        e.target.closest("[data-m2-group-close]") ||
+        e.target.id === "m2-group-modal-overlay"
+      ) {
+        msgState.groupModalOpen = false;
+        renderMessagesApp();
+        return;
+      }
+
+      const pickGroupAvatar = e.target.closest("[data-m2-group-pick-avatar]");
+      if (pickGroupAvatar) {
+        msgState.groupDraftAvatar = pickGroupAvatar.dataset.m2GroupPickAvatar || "";
+        renderMessagesApp();
+        return;
+      }
+
+      if (e.target.closest("#m2-group-add-btn")) {
+        const chat = getActiveChat();
+        if (!chat || !chat.isGroup) return;
+        const rawSource = msgState.groupAddNumber || msgState.groupSelectedContact || "";
+        const digits = String(rawSource).replace(/\D/g, "").slice(0, 10);
+        if (digits.length !== 10) {
+          msgState.notice = "Introduce un número válido de 10 dígitos para añadir al grupo.";
+          renderMessagesApp();
+          return;
+        }
+        const formatted = `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
+        if (!chat.members.some((m) => String(m.number || "").replace(/\D/g, "") === digits)) {
+          const ct = databaseContacts.find((c) => c.number === formatted);
+          chat.members.push({
+            name: ct?.name || formatted,
+            number: formatted,
+            avatarUrl: ct?.avatarUrl || "",
+          });
+          if (typeof window.nui === "function") {
+            window
+              .nui("addGroupMember", {
+                groupId: chat.groupId,
+                number: formatted,
+              })
+              .catch(() => {});
+          }
+        }
+        msgState.groupAddNumber = "";
+        msgState.groupSelectedContact = "";
+        msgState.groupContactMenuOpen = false;
+        renderMessagesApp();
+        return;
+      }
+
+      const removeMemberBtn = e.target.closest("[data-m2-group-remove-member]");
+      if (removeMemberBtn) {
+        const chat = getActiveChat();
+        const targetNum = removeMemberBtn.dataset.m2GroupRemoveMember || "";
+        if (chat && chat.isGroup && targetNum) {
+          chat.members = chat.members.filter((m) => m.number !== targetNum);
+          if (typeof window.nui === "function") {
+            window
+              .nui("removeGroupMember", {
+                groupId: chat.groupId,
+                number: targetNum,
+              })
+              .catch(() => {});
+          }
+          renderMessagesApp();
+        }
+        return;
+      }
+
+      if (e.target.closest("#m2-group-leave-btn")) {
+        const chat = getActiveChat();
+        if (chat && chat.isGroup) {
+          const idx = CHATS.findIndex((c) => c.id === chat.id);
+          if (idx >= 0) CHATS.splice(idx, 1);
+          msgState.activeChatId = null;
+          msgState.groupModalOpen = false;
+          if (typeof window.nui === "function") {
+            window.nui("leaveGroup", { groupId: chat.groupId }).catch(() => {});
+          }
+          renderMessagesApp();
+        }
         return;
       }
 
@@ -3000,6 +4109,7 @@
         msgState.plusMenuOpen = false;
         msgState.subPicker = null;
         msgState.resetListScroll = false;
+        msgState.shouldScrollThreadToBottom = true;
         renderMessagesApp();
         const afterPickList = sec.querySelector(".m2-conv-stack");
         if (afterPickList) {
@@ -3143,6 +4253,62 @@
         if (!rawDraft && !hasMedia) {
           return;
         }
+
+        if (rawDraft.toLowerCase() === "/bot" || rawDraft.toLowerCase() === "/testbot") {
+          msgState.draft = "";
+          msgState.botTestActiveChatId = activeChat.id;
+          renderMessagesApp();
+          scheduleBotReply(activeChat, "modo bot activado");
+          return;
+        }
+
+        if (rawDraft.toLowerCase() === "/typing") {
+          msgState.draft = "";
+          if (
+            activeChat.isGroup &&
+            Array.isArray(activeChat.members) &&
+            activeChat.members.length
+          ) {
+            activeChat.members.slice(0, 5).forEach((m, idx) => {
+              setTypistActive(
+                activeChat.id,
+                {
+                  id: m.number || idx,
+                  name: m.name || `Miembro ${idx + 1}`,
+                  avatarUrl: m.avatarUrl || "",
+                },
+                5500,
+              );
+            });
+          } else {
+            setTypistActive(
+              activeChat.id,
+              {
+                id: activeChat.number || "peer",
+                name: activeChat.name,
+                avatarUrl: activeChat.avatarUrl || "",
+              },
+              5500,
+            );
+          }
+          renderMessagesApp();
+          return;
+        }
+
+        if (msgState.editingMsgId) {
+          const targetEdit = activeChat.messages.find(
+            (x) => String(x.id) === String(msgState.editingMsgId),
+          );
+          if (targetEdit && canEditOwnMessage(targetEdit) && rawDraft) {
+            targetEdit.text = rawDraft;
+            targetEdit.edited = true;
+          }
+          msgState.editingMsgId = null;
+          msgState.draft = "";
+          renderMessagesApp();
+          return;
+        }
+
         const attachment = pickedMedia[0];
         sendChatMessage(
           activeChat,
@@ -3151,6 +4317,10 @@
           false,
           attachment?.video ? "video" : "image",
         );
+
+        if (msgState.botTestActiveChatId === activeChat.id && rawDraft) {
+          scheduleBotReply(activeChat, rawDraft);
+        }
         return;
       }
 
@@ -3263,12 +4433,97 @@
         cancelVoiceRecording();
         return;
       }
+
+      const openReactionBtn = e.target.closest("[data-m2-open-reaction]");
+      if (openReactionBtn) {
+        const mId = openReactionBtn.dataset.m2OpenReaction;
+        msgState.reactionPickerMsgId =
+          String(msgState.reactionPickerMsgId) === String(mId) ? null : mId;
+        msgState.msgContext = null;
+        renderMessagesApp();
+        return;
+      }
+
+      const pickReactionBtn = e.target.closest("[data-m2-pick-reaction]");
+      if (pickReactionBtn && activeChat) {
+        const mId = pickReactionBtn.dataset.m2ReactionMsg;
+        const emo = pickReactionBtn.dataset.m2PickReaction;
+        const mObj = activeChat.messages.find((x) => String(x.id) === String(mId));
+        if (mObj) toggleMessageReaction(activeChat, mObj, emo);
+        msgState.reactionPickerMsgId = null;
+        renderMessagesApp();
+        return;
+      }
+
+      const toggleReactionPill = e.target.closest("[data-m2-toggle-reaction]");
+      if (toggleReactionPill && activeChat) {
+        const mId = toggleReactionPill.dataset.m2ReactionMsg;
+        const emo = toggleReactionPill.dataset.m2ToggleReaction;
+        const mObj = activeChat.messages.find((x) => String(x.id) === String(mId));
+        if (mObj) toggleMessageReaction(activeChat, mObj, emo);
+        renderMessagesApp();
+        return;
+      }
+
+      if (
+        e.target.closest("#m2-cancel-delete-everyone") ||
+        e.target.id === "m2-confirm-delete-overlay"
+      ) {
+        msgState.confirmDeleteMsgId = null;
+        renderMessagesApp();
+        return;
+      }
+
+      if (e.target.closest("#m2-confirm-delete-everyone") && activeChat) {
+        const targetDel = activeChat.messages.find(
+          (x) => String(x.id) === String(msgState.confirmDeleteMsgId),
+        );
+        if (targetDel) {
+          deleteMessageForEveryone(activeChat, targetDel);
+        }
+        msgState.confirmDeleteMsgId = null;
+        renderMessagesApp();
+        return;
+      }
+
+      if (msgState.reactionPickerMsgId && !e.target.closest(".m2-quick-reaction-bar")) {
+        msgState.reactionPickerMsgId = null;
+        renderMessagesApp();
+      }
     });
   }
 
   window.addEventListener("message", ({ data }) => {
     if (data?.action === "openPhone") {
       refreshDesktopMessagesBadgeFromDb();
+      return;
+    }
+    if (
+      data?.action === "typing" ||
+      data?.action === "userTyping" ||
+      data?.action === "groupTyping"
+    ) {
+      const payload = data.data || {};
+      const isGrp = Boolean(payload.groupId != null || payload.isGroup);
+      const targetId = isGrp
+        ? `group:${Number(payload.groupId)}`
+        : String(payload.number || payload.from || "");
+      const chatObj = CHATS.find((c) => c.id === targetId || c.number === targetId);
+      if (!chatObj) return;
+
+      if (payload.typing === false || payload.stopped === true) {
+        clearTypingEntry(chatObj.id, payload.senderNumber || payload.sender || chatObj.number);
+        return;
+      }
+
+      const senderName = payload.senderName || payload.sender || chatObj.name || "Escribiendo";
+      const senderId = payload.senderNumber || payload.sender || senderName;
+      const senderAvatar = payload.avatarUrl || payload.avatar || "";
+      setTypistActive(
+        chatObj.id,
+        { id: senderId, name: senderName, avatarUrl: senderAvatar },
+        Number(payload.durationMs) || 4500,
+      );
       return;
     }
     if (data?.action === "simChanged") {

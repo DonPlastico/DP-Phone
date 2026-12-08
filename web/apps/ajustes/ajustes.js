@@ -58,6 +58,9 @@
     '            <aside class="settings-nav-rail">',
     "              <article",
     '                class="settings-identity-card"',
+    '                role="button"',
+    '                tabindex="0"',
+    '                aria-label="Ver detalles de mi perfil"',
     '                data-keywords="perfil usuario cuenta nombre id ciudadano citizen telefono sim">',
     '                <div class="settings-identity-top">',
     "                  <div",
@@ -73,7 +76,7 @@
     "                    </div>",
     '                    <div class="settings-user-details">',
     '                      <span class="settings-detail-item">',
-    '                        <span class="ui-icon" data-iconify="sim-card"></span> 555-0173',
+    '                        <span class="ui-icon" data-iconify="sim-card"></span> Sin SIM activa',
     "                      </span>",
     '                      <span class="settings-detail-separator">·</span>',
     '                      <span class="settings-detail-item">',
@@ -143,18 +146,6 @@
     '                    <div class="setting-text">',
     "                      <strong>Notificaciones</strong>",
     "                      <span>No molestar, bloqueo y apps</span>",
-    "                    </div>",
-    '                    <span class="setting-arrow" data-iconify="corner-down-right"></span>',
-    "                  </button>",
-    "",
-    "                  <button",
-    '                    class="setting-item"',
-    '                    data-settings-tab="blockednumbers"',
-    '                    data-keywords="bloqueados numeros telefono llamadas spam">',
-    '                    <span class="setting-icon" data-iconify="shield-x"></span>',
-    '                    <div class="setting-text">',
-    "                      <strong>Números Bloqueados</strong>",
-    "                      <span>Lista de números restringidos</span>",
     "                    </div>",
     '                    <span class="setting-arrow" data-iconify="corner-down-right"></span>',
     "                  </button>",
@@ -295,6 +286,7 @@ const settingsList = document.querySelector("#settings-list");
 const settingsDefaultPlaceholder = document.getElementById("settings-default-placeholder");
 const settingsUsernameDisplay = document.getElementById("settings-username-display");
 const settingsEditBtn = document.getElementById("settings-edit-name-btn");
+const settingsIdentityCard = document.querySelector(".settings-identity-card");
 
 function hydrateSettingsIcons(root = settingsScreen) {
   if (!root || typeof window.iconifySvg !== "function") return;
@@ -313,6 +305,56 @@ window.addEventListener("DOMContentLoaded", () => hydrateSettingsIcons(settingsS
   once: true,
 });
 window.addEventListener("load", () => hydrateSettingsIcons(settingsScreen), { once: true });
+
+function syncSettingsProfile(profile = window.DP_PHONE_PROFILE?.get()) {
+  if (!profile) return;
+  if (settingsUsernameDisplay) {
+    settingsUsernameDisplay.textContent = profile.name || "Mi perfil";
+  }
+  const phoneNumber =
+    profile.number ||
+    window.PhoneData?.sim_number ||
+    (typeof comms !== "undefined" ? comms.number : "");
+  const userDetails = settingsScreen?.querySelector(".settings-user-details");
+  if (phoneNumber && userDetails) {
+    const item = document.createElement("span");
+    item.className = "settings-detail-item";
+    const icon = document.createElement("span");
+    icon.className = "ui-icon";
+    icon.dataset.iconify = "sim-card";
+    item.append(icon, document.createTextNode(` ${phoneNumber}`));
+    userDetails.replaceChildren(item);
+    hydrateSettingsIcons(userDetails);
+  }
+  const avatar = settingsScreen?.querySelector(".settings-avatar");
+  if (!avatar) return;
+  avatar.replaceChildren();
+  if (profile.avatarUrl && /^https?:\/\//i.test(profile.avatarUrl)) {
+    const image = document.createElement("img");
+    image.src = profile.avatarUrl;
+    image.alt = "Avatar";
+    image.onerror = () => image.remove();
+    avatar.append(image);
+  } else {
+    avatar.innerHTML = window.iconifySvg?.("user-filled", "ui-icon") || "M";
+  }
+}
+
+window.addEventListener("dp-phone-profile-updated", (event) => {
+  syncSettingsProfile(event.detail);
+});
+
+settingsIdentityCard?.addEventListener("click", (event) => {
+  if (event.target.closest("button")) return;
+  window.DP_PHONE_PROFILE?.openDetails(null, { isSelf: true });
+});
+
+settingsIdentityCard?.addEventListener("keydown", (event) => {
+  if ((event.key === "Enter" || event.key === " ") && !event.target.closest("button")) {
+    event.preventDefault();
+    window.DP_PHONE_PROFILE?.openDetails(null, { isSelf: true });
+  }
+});
 
 // ==========================================
 // DEFINICIÓN DE FUNDAS / DISEÑOS DE DISPOSITIVO
@@ -522,35 +564,6 @@ const SETTINGS_TABS = {
               </p>
             </div>
           </div>
-        </div>
-      `,
-  },
-  blockednumbers: {
-    title: "Números Bloqueados",
-    content: `
-        <div class="blocked-v18-wrapper">
-          <div class="settings-section-banner" data-dp-style="dp-ajustes-margin-bottom-0">
-            <div class="settings-section-banner-left">
-              <span class="settings-section-banner-icon" data-iconify="shield-x"></span>
-              <div>
-                <h3 class="settings-submenu-title">Números Bloqueados</h3>
-                <p class="settings-submenu-desc">Lista de números restringidos para llamadas y mensajes.</p>
-              </div>
-            </div>
-            <span class="appearance-block-badge" id="blocked-count-badge">0 BLOQUEADOS</span>
-          </div>
-
-          <div class="blocked-v18-add-card">
-            <div class="custom-wallpaper-input-wrapper" data-dp-style="dp-ajustes-width-100-max-width-none">
-              <span class="ui-icon" data-iconify="shield-x"></span>
-              <input type="text" id="input-blocked-number" placeholder="Bloquear número o nombre (XXX-XXXX-XXX)..." autocomplete="off" />
-              <button id="btn-add-blocked" title="Bloquear número">
-                <span class="ui-icon" data-iconify="plus"></span>
-              </button>
-            </div>
-          </div>
-
-          <div class="blocked-v18-list" id="blocked-list-container"></div>
         </div>
       `,
   },
@@ -1400,7 +1413,10 @@ function renderSettings() {
   const userDetailsContainer = document.querySelector(".settings-user-details");
 
   if (userDetailsContainer) {
-    const phoneNumber = window.PhoneData?.sim_number;
+    const phoneNumber =
+      window.DP_PHONE_PROFILE?.get()?.number ||
+      window.PhoneData?.sim_number ||
+      (typeof comms !== "undefined" ? comms.number : null);
 
     // Si NO tiene SIM
     if (!phoneNumber) {
@@ -1422,7 +1438,10 @@ function renderSettings() {
 
   hydrateSettingsIcons(settingsScreen);
 
-  if (data.firstname || data.lastname) {
+  const sharedProfile = window.DP_PHONE_PROFILE?.get();
+  if (sharedProfile?.firstName || sharedProfile?.lastName) {
+    syncSettingsProfile(sharedProfile);
+  } else if (data.firstname || data.lastname) {
     settingsUsernameDisplay.textContent =
       `${data.firstname || ""} ${data.lastname || ""}`.trim();
   }
@@ -1443,10 +1462,6 @@ function setActiveSettingsTab(tabId) {
     settingsContentPanel.innerHTML = tab.content;
 
     hydrateSettingsIcons(settingsContentPanel);
-
-    if (tabId === "blockednumbers" || tabId === "blocked-numbers") {
-      setTimeout(renderBlockedList, 10);
-    }
 
     if (tabId === "display") {
       // Leer de la base de datos, si no existe, por defecto "normal"
@@ -1697,6 +1712,11 @@ function openSettings() {
   renderSettings();
   saveUiState();
   setActiveSettingsTab(null);
+  window.DP_PHONE_PROFILE?.load()
+    .then(syncSettingsProfile)
+    .catch((error) => {
+      console.error("[Ajustes] No se pudo cargar el perfil compartido.", error);
+    });
 }
 
 settingsList.addEventListener("click", (event) => {
@@ -1733,7 +1753,7 @@ settingsContentPanel.addEventListener("input", (event) => {
 
 if (settingsEditBtn) {
   settingsEditBtn.addEventListener("click", () => {
-    openProfileModal();
+    window.DP_PHONE_PROFILE?.openEditor(null, { isSelf: true });
   });
 }
 
@@ -2157,60 +2177,6 @@ settingsContentPanel.addEventListener("click", (event) => {
     savePhoneSettings();
     return;
   }
-
-  if (event.target.closest("[data-phone-tab='blocked']")) {
-    renderBlockedList();
-    return;
-  }
-
-  if (event.target.id === "btn-add-blocked") {
-    const input = document.getElementById("input-blocked-number");
-    if (!input) return;
-    const num = input.value.trim();
-    if (!num) {
-      showNotification({
-        appName: "Teléfono",
-        icon: "alert-triangle",
-        title: "Número inválido",
-        message: "Introduce un número de teléfono válido.",
-      });
-      return;
-    }
-    if (phoneSettings.blocked.includes(num)) {
-      showNotification({
-        appName: "Teléfono",
-        icon: "shield-star",
-        title: "Ya bloqueado",
-        message: "Este número ya se encuentra en tu lista de bloqueados.",
-      });
-      return;
-    }
-    phoneSettings.blocked.push(num);
-    savePhoneSettings();
-    input.value = "";
-    renderBlockedList();
-    showNotification({
-      appName: "Teléfono",
-      icon: "shield-star",
-      title: "Número bloqueado",
-      message: "El número se ha añadido a la lista de bloqueados.",
-    });
-    return;
-  }
-
-  if (event.target.closest("[data-remove-blocked]")) {
-    const numToRemove = event.target.closest("[data-remove-blocked]").dataset.removeBlocked;
-    phoneSettings.blocked = phoneSettings.blocked.filter((n) => n !== numToRemove);
-    savePhoneSettings();
-    renderBlockedList();
-    showNotification({
-      appName: "Teléfono",
-      icon: "check",
-      title: "Número desbloqueado",
-      message: "El número se ha eliminado de la lista de bloqueados.",
-    });
-    return;
-  }
 });
 
 function renderWallpaperGrid() {
@@ -2454,331 +2420,8 @@ setActiveSettingsTab = function (tabId) {
   }
 };
 
-const SAMPLE_BLOCKED_ENTRIES = [
-  {
-    number: "555-0192-481",
-    contactName: "Marco Rossi",
-    thingSvg: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 29h34l-3-7-9-2-5-6H17l-4 7-6 3z"/><circle cx="15" cy="30" r="3.5"/><circle cx="33" cy="30" r="3.5"/><path d="M5 35h38"/></svg>`,
-    isSavedContact: true,
-  },
-  {
-    number: "555-0843-119",
-    contactName: null,
-    thingSvg: null,
-    isSavedContact: false,
-  },
-  {
-    number: "555-0327-904",
-    contactName: "Elena Vance",
-    thingSvg: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="16"/><circle cx="24" cy="24" r="10" stroke-opacity="0.45"/><circle cx="24" cy="24" r="4"/><circle cx="24" cy="24" r="1.2" fill="currentColor"/></svg>`,
-    isSavedContact: true,
-  },
-  {
-    number: "555-0671-228",
-    contactName: null,
-    thingSvg: null,
-    isSavedContact: false,
-  },
-  {
-    number: "555-0915-732",
-    contactName: "Taller Benny's",
-    thingSvg: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 40V22l8-4v22"/><path d="M18 40V12h12v28"/><path d="M32 40V25l8-3v18"/><path d="M22 18h4M22 24h4M22 30h4"/></svg>`,
-    isSavedContact: true,
-  },
-  {
-    number: "555-0458-610",
-    contactName: null,
-    thingSvg: null,
-    isSavedContact: false,
-  },
-];
-
-function ensureSampleBlockedSeeded() {
-  if (!Array.isArray(phoneSettings.blocked)) {
-    phoneSettings.blocked = [];
-  }
-  if (!phoneSettings.blockedMeta || typeof phoneSettings.blockedMeta !== "object") {
-    phoneSettings.blockedMeta = {};
-  }
-  if (phoneSettings.blocked.length === 0) {
-    SAMPLE_BLOCKED_ENTRIES.forEach((item) => {
-      phoneSettings.blocked.push(item.number);
-      phoneSettings.blockedMeta[item.number] = {
-        contactName: item.contactName,
-        avatar: item.avatar || null,
-        thingSvg: item.thingSvg || null,
-      };
-    });
-    savePhoneSettings();
-  }
-}
-
-function renderBlockedList() {
-  const container = document.getElementById("blocked-list-container");
-  if (!container) return;
-
-  ensureSampleBlockedSeeded();
-
-  const badge = document.getElementById("blocked-count-badge");
-  if (badge) {
-    badge.textContent = `${phoneSettings.blocked.length} BLOQUEADOS`;
-  }
-
-  if (phoneSettings.blocked.length === 0) {
-    container.innerHTML = `
-        <div class="blocked-v18-empty">
-          <div class="blocked-v18-empty-icon">
-            <span class="ui-icon" data-iconify="shield-x"></span>
-          </div>
-          <strong>No tienes números bloqueados</strong>
-          <span>Los números que añadas aquí no podrán llamarte ni enviarte mensajes.</span>
-        </div>`;
-  } else {
-    container.innerHTML = phoneSettings.blocked
-      .map((num) => {
-        const meta = phoneSettings.blockedMeta?.[num] || {};
-        const savedName = meta.contactName || null;
-        const thingSvg = meta.thingSvg || null;
-        const photoUrl = meta.avatar || null;
-        const primaryLabel = savedName || num;
-        const secondaryLabel = savedName ? `${num} · Contacto guardado` : "Número no guardado";
-        const initialsText = savedName
-          ? savedName
-              .split(/\s+/)
-              .slice(0, 2)
-              .map((p) => p[0] || "")
-              .join("")
-              .toUpperCase()
-          : "#";
-
-        let photoFrameHtml;
-        if (thingSvg) {
-          photoFrameHtml = `<div class="blocked-v18-photo-box is-art">${thingSvg}</div>`;
-        } else if (photoUrl) {
-          photoFrameHtml = `<div class="blocked-v18-photo-box"><img src="${esc(photoUrl)}" alt="${esc(primaryLabel)}" /></div>`;
-        } else {
-          photoFrameHtml = `<div class="blocked-v18-photo-box is-placeholder"><span>${esc(initialsText)}</span></div>`;
-        }
-
-        return `
-            <div class="blocked-v18-card">
-              ${photoFrameHtml}
-              <div class="blocked-v18-info">
-                <strong>${esc(primaryLabel)}</strong>
-                <span>${esc(secondaryLabel)}</span>
-              </div>
-              <button type="button" class="blocked-v18-unblock-btn" data-remove-blocked="${esc(num)}">
-                <span class="ui-icon" data-iconify="x"></span>
-                <span>Desbloquear</span>
-              </button>
-            </div>
-          `;
-      })
-      .join("");
-  }
-  hydrateSettingsIcons(container);
-}
-
 // Registro de la app en el escritorio (lo lee launchApp en script.js)
 (window.DP_APP_HANDLERS ||= {}).settings = openSettings;
-
-// ================= MODAL DE PERFIL =================
-const profileModalHTML = `
-    <div id="profile-modal-overlay" class="profile-modal-overlay">
-        <div class="profile-modal">
-            <div class="profile-modal-header">
-                <span class="ui-icon" data-iconify="edit"></span>
-                <h3>Editar Perfil</h3>
-            </div>
-
-            <div class="profile-modal-section">
-                <div class="profile-modal-section-title">
-                    <span>Nombre de usuario</span>
-                </div>
-                <div class="custom-wallpaper-input-wrapper" data-dp-style="dp-ajustes-width-100">
-                    <!-- CAMBIO: Icono de lápiz para simular la acción de escribir -->
-                    <span class="ui-icon" data-iconify="edit" data-dp-style="dp-ajustes-color-var-muted"></span>
-                    <input type="text" id="modal-username-input" placeholder="Escribe tu nombre..." autocomplete="off" maxlength="20" />
-                </div>
-            </div>
-
-            <!-- BLOQUE AVATAR (Ahora incluye la galería dentro) -->
-            <div class="profile-modal-section" data-dp-style="dp-ajustes-background-rgba-255-255-255-0-03-padding-16px-bor-172b53b3">
-                
-                <!-- Título y Input en la misma línea -->
-                <div data-dp-style="dp-ajustes-display-flex-align-items-center-justify-content-s-4a88ad87">
-                    <div class="profile-modal-section-title" data-dp-style="dp-ajustes-margin-0">
-                        <span>Avatar</span>
-                    </div>
-                    <!-- CAMBIO: Forzamos altura y alineación para el input del avatar -->
-                    <div class="custom-wallpaper-input-wrapper" data-dp-style="dp-ajustes-width-60-height-36px-padding-0-8px-display-flex-a-57f7bc97">
-                        <span class="ui-icon" data-iconify="link" data-dp-style="dp-ajustes-width-14px-height-14px-margin-top-1px"></span>
-                        <input type="text" id="modal-avatar-url" placeholder="URL de imagen..." autocomplete="off" data-dp-style="dp-ajustes-font-size-12px-height-100-padding-0-4px-line-height-36px" />
-                        <button id="modal-avatar-add-btn" title="Añadir avatar" data-dp-style="dp-ajustes-width-24px-height-24px-margin-0-padding-0-display-71877a05">
-                            <span class="ui-icon" data-iconify="plus" data-dp-style="dp-ajustes-width-14px-height-14px"></span>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Historial de Avatares -->
-                <div class="profile-avatar-history" id="modal-avatar-history">
-                    <!-- Aquí se inyectan los avatares -->
-                </div>
-
-                <!-- GALERÍA DE FOTOS (Dentro del Avatar) -->
-                <div class="profile-modal-section-title" data-dp-style="dp-ajustes-margin-top-16px-margin-bottom-8px">
-                    <span>Galería de fotos</span>
-                </div>
-                <div class="profile-modal-gallery-empty" data-dp-style="dp-ajustes-padding-16px">
-                    <span class="ui-icon" data-iconify="photo" data-dp-style="dp-ajustes-width-24px-height-24px"></span>
-                    <p data-dp-style="dp-ajustes-font-size-11px">No tienes fotos guardadas en tu galería.</p>
-                </div>
-            </div>
-
-            <div class="profile-modal-actions">
-                <button class="button secondary" id="modal-cancel-btn">Cancelar</button>
-                <button class="button primary" id="modal-save-btn" data-dp-style="dp-ajustes-color-101010-font-weight-bold">Guardar</button>
-            </div>
-        </div>
-    </div>
-  `;
-
-// Inyectar el modal en el body (o dentro del phone-screen para que herede los filtros)
-document.querySelector(".phone-screen").insertAdjacentHTML("beforeend", profileModalHTML);
-
-// Inicializar iconos dentro del modal
-hydrateSettingsIcons(document.getElementById("profile-modal-overlay"));
-
-// --- GESTIÓN DE AVATARES (LocalStorage) ---
-const AVATARS_STORAGE_KEY = "dpPhone.avatarHistory";
-let avatarHistory = JSON.parse(localStorage.getItem(AVATARS_STORAGE_KEY) || "[]");
-
-// Limpiamos el historial si solo tiene la foto de prueba que se puso antes
-// (La foto de prueba era de pravatar.cc con el id 12, o cualquier foto de pravatar que se guardase por defecto)
-if (avatarHistory.length > 0 && avatarHistory[0].includes("pravatar.cc/150?img=12")) {
-  avatarHistory = []; // Vaciamos para forzar el icono nuevo
-}
-
-// Si está vacío o se ha vaciado, ponemos el ICONO por defecto
-if (avatarHistory.length === 0) {
-  avatarHistory = ["icon:user-filled"];
-  localStorage.setItem(AVATARS_STORAGE_KEY, JSON.stringify(avatarHistory));
-}
-
-let selectedAvatarUrl = avatarHistory[0]; // Por defecto el primero
-
-function renderAvatarHistory() {
-  const container = document.getElementById("modal-avatar-history");
-  if (!container) return;
-
-  container.innerHTML = avatarHistory
-    .map((url) => {
-      const isActive = url === selectedAvatarUrl ? "active" : "";
-
-      // Si es nuestro icono especial, pintamos el SVG
-      if (url.startsWith("icon:")) {
-        const iconName = url.replace("icon:", "");
-        return `<div class="profile-avatar-item ${isActive}" data-url="${url}" title="Avatar por defecto">
-                          ${window.iconifySvg(iconName, "ui-icon")}
-                      </div>`;
-      }
-
-      // Si es una URL normal, pintamos la imagen
-      return `<img src="${url}" class="profile-avatar-item ${isActive}" data-url="${url}" alt="Avatar" onerror="this.src='https://i.pravatar.cc/150?img=12'"/>`;
-    })
-    .join("");
-
-  // Listeners para seleccionar avatar
-  container.querySelectorAll(".profile-avatar-item").forEach((item) => {
-    item.addEventListener("click", () => {
-      selectedAvatarUrl = item.dataset.url;
-      renderAvatarHistory(); // Re-renderizar para actualizar la clase 'active'
-    });
-  });
-}
-
-function openProfileModal() {
-  const overlay = document.getElementById("profile-modal-overlay");
-  const inputName = document.getElementById("modal-username-input");
-  const inputUrl = document.getElementById("modal-avatar-url");
-
-  // Cargar datos actuales
-  const currentName = document.getElementById("settings-username-display").textContent;
-  inputName.value = currentName === "Usuario próximamente" ? "" : currentName;
-
-  // Si el primer avatar es el seleccionado, lo marcamos
-  if (!avatarHistory.includes(selectedAvatarUrl)) {
-    selectedAvatarUrl = avatarHistory[0];
-  }
-
-  inputUrl.value = "";
-  renderAvatarHistory();
-
-  overlay.classList.add("active");
-}
-
-function closeProfileModal() {
-  document.getElementById("profile-modal-overlay").classList.remove("active");
-}
-
-// Event Listeners del Modal
-document.getElementById("modal-cancel-btn")?.addEventListener("click", closeProfileModal);
-
-// Cerrar al hacer click fuera del modal
-document.getElementById("profile-modal-overlay")?.addEventListener("click", (e) => {
-  if (e.target.id === "profile-modal-overlay") closeProfileModal();
-});
-
-// Añadir nueva URL de Avatar
-document.getElementById("modal-avatar-add-btn")?.addEventListener("click", () => {
-  const input = document.getElementById("modal-avatar-url");
-  const url = input.value.trim();
-
-  if (!url) return;
-
-  if (!avatarHistory.includes(url)) {
-    avatarHistory.unshift(url); // Añadir al principio
-    if (avatarHistory.length > 10) avatarHistory.pop(); // Máximo 10
-    localStorage.setItem(AVATARS_STORAGE_KEY, JSON.stringify(avatarHistory));
-  }
-
-  selectedAvatarUrl = url;
-  input.value = "";
-  renderAvatarHistory();
-});
-
-// Guardar Perfil
-document.getElementById("modal-save-btn")?.addEventListener("click", () => {
-  const newName = document.getElementById("modal-username-input").value.trim();
-
-  // Actualizar UI visualmente
-  if (newName) {
-    document.getElementById("settings-username-display").textContent = newName;
-  } else {
-    document.getElementById("settings-username-display").textContent = "Usuario próximamente";
-  }
-
-  // Actualizar el avatar visual del perfil principal al iniciar
-  const mainAvatar = document.querySelector(".settings-avatar");
-  if (mainAvatar && selectedAvatarUrl) {
-    if (selectedAvatarUrl.startsWith("icon:")) {
-      const iconName = selectedAvatarUrl.replace("icon:", "");
-      mainAvatar.innerHTML = window.iconifySvg(iconName, "ui-icon");
-    } else {
-      mainAvatar.innerHTML = `<img src="${selectedAvatarUrl}" data-dp-style="dp-ajustes-width-100-height-100-object-fit-cover-border-radius-15" />`;
-    }
-  }
-
-  // NOTA: Aquí iría la llamada a la DB de SIM en un futuro.
-  showNotification({
-    appName: "Ajustes",
-    icon: "check",
-    title: "Perfil actualizado",
-    message: "Los cambios se han guardado correctamente (Simulado).",
-  });
-
-  closeProfileModal();
-});
 
 // --- FUNCION PARA BRILLO ---
 function applyBrightness(val) {

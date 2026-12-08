@@ -1347,7 +1347,8 @@ end)
 -- ==========================================================
 
 -- Callbacks que solo pasan la petición de la interfaz al servidor
-local COMMS_CALLBACKS = {'getCommsData', 'saveContact', 'deleteContact', 'getConversations', 'getMessages',
+local COMMS_CALLBACKS = {'getCommsData', 'getPhoneProfile', 'savePhoneProfile', 'saveContact', 'deleteContact',
+                         'getConversations', 'getMessages',
                          'getGroupMessages', 'getRecentCalls', 'startCall', 'answerCall', 'endCall', 'insertSimActive',
                          'extractSimActive'}
 

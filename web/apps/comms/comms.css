@@ -1,5 +1,5 @@
 /* ======================================================================
-   APPS DE COMUNICACIÓN: MENSAJES · TELÉFONO / CONTACTOS
+   APPS DE COMUNICACIÓN: MENSAJES · TELÉFONO / CONTACTOS (RADIUS <= 5PX)
    ====================================================================== */
 .comms-app {
     position: absolute;
@@ -24,7 +24,6 @@
     font-size: calc(13px * var(--text-scale));
 }
 
-/* --- Dos columnas (tablet) / una columna (móvil) --- */
 .comms-split {
     display: flex;
     flex: 1;
@@ -92,7 +91,6 @@
     height: 18px;
 }
 
-/* --- Cabecera y búsqueda --- */
 .comms-header {
     display: flex;
     flex-direction: column;
@@ -177,7 +175,6 @@
     height: 18px;
 }
 
-/* --- Listas --- */
 .comms-list {
     flex: 1;
     overflow-y: auto;
@@ -281,7 +278,6 @@
     text-align: center;
 }
 
-/* --- Avatares con iniciales --- */
 .comms-avatar {
     display: grid;
     place-items: center;
@@ -307,7 +303,6 @@
     font-size: calc(40px * var(--text-scale));
 }
 
-/* --- Estados vacíos / sin SIM --- */
 .comms-empty {
     display: flex;
     flex-direction: column;
@@ -342,7 +337,6 @@
     height: 100%;
 }
 
-/* --- Botones --- */
 .comms-btn {
     padding: 9px 18px;
     border: 1px solid var(--border);
@@ -365,7 +359,6 @@
     font-size: calc(12px * var(--text-scale));
 }
 
-/* --- Ficha de contacto y formulario --- */
 .comms-contact-card,
 .comms-form {
     display: flex;
@@ -464,7 +457,6 @@
     margin-top: 10px;
 }
 
-/* --- Chat --- */
 .chat-header {
     display: flex;
     align-items: center;
@@ -619,7 +611,6 @@
     color: #fff;
 }
 
-/* Selector de fotos */
 .comms-modal {
     position: absolute;
     inset: 0;
@@ -673,7 +664,6 @@
     object-fit: cover;
 }
 
-/* --- Teléfono: pestañas y teclado --- */
 .dialer-header .comms-title-row {
     align-items: baseline;
 }
@@ -760,6 +750,454 @@
     transition: background 0.12s;
 }
 
+.dp-profile-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 120;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    background: rgba(0, 0, 0, 0.72);
+    backdrop-filter: blur(18px);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.18s ease, visibility 0.18s ease;
+}
+
+.dp-profile-overlay[hidden] {
+    display: none;
+}
+
+.dp-profile-overlay.active {
+    opacity: 1;
+    visibility: visible;
+}
+
+.dp-profile-modal-card {
+    display: flex;
+    flex-direction: column;
+    width: min(520px, 100%);
+    max-height: min(760px, 100%);
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 5px;
+    background:
+        radial-gradient(ellipse at 50% 0, rgba(255, 255, 255, 0.07), transparent 44%),
+        linear-gradient(160deg, #1a1a1e, #0b0b0e 72%);
+    color: #f5f5f5;
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.58);
+}
+
+.dp-profile-modal-header {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 12px;
+    min-height: 54px;
+    padding: 0 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.dp-profile-modal-header h2 {
+    margin: 0;
+    color: #fff;
+    font-size: calc(15px * var(--text-scale, 1));
+    font-weight: 750;
+    text-align: center;
+}
+
+.dp-profile-modal-header button {
+    min-height: 34px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.82);
+    font: inherit;
+    font-size: calc(12px * var(--text-scale, 1));
+    cursor: pointer;
+}
+
+.dp-profile-back {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    gap: 4px;
+    padding: 0;
+}
+
+.dp-profile-back .ui-icon,
+.dp-profile-back svg {
+    width: 16px;
+    height: 16px;
+}
+
+.dp-profile-edit-top {
+    justify-self: end;
+    font-weight: 700 !important;
+}
+
+.dp-profile-modal-header button:hover,
+.dp-profile-modal-header button:focus-visible {
+    color: #fff;
+    outline: none;
+}
+
+.dp-profile-details,
+.dp-profile-editor {
+    min-height: 0;
+    padding: 18px;
+    overflow-y: auto;
+}
+
+.dp-profile-person {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 8px 0 16px;
+    text-align: center;
+}
+
+.dp-profile-avatar {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    flex: 0 0 auto;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.17);
+    border-radius: 5px;
+    background: linear-gradient(145deg, #55555a, #252529);
+    color: #fff;
+    font-size: calc(13px * var(--text-scale, 1));
+    font-weight: 800;
+}
+
+.dp-profile-avatar.is-large {
+    width: 92px;
+    height: 92px;
+    font-size: calc(25px * var(--text-scale, 1));
+}
+
+.dp-profile-avatar img {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.dp-profile-person h3 {
+    margin: 12px 0 3px;
+    color: #fff;
+    font-size: calc(21px * var(--text-scale, 1));
+    font-weight: 750;
+}
+
+.dp-profile-person p {
+    margin: 0;
+    color: rgba(255, 255, 255, 0.56);
+    font-size: calc(12px * var(--text-scale, 1));
+    font-variant-numeric: tabular-nums;
+}
+
+.dp-profile-shortcuts {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.dp-profile-shortcuts button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 68px;
+    border: 1px solid rgba(255, 255, 255, 0.085);
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.045);
+    color: rgba(255, 255, 255, 0.86);
+    font: inherit;
+    font-size: calc(10px * var(--text-scale, 1));
+    cursor: pointer;
+    transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+}
+
+.dp-profile-shortcuts button:hover,
+.dp-profile-shortcuts button:focus-visible {
+    transform: translateY(-1px);
+    border-color: rgba(255, 255, 255, 0.25);
+    background: rgba(255, 255, 255, 0.1);
+    outline: none;
+}
+
+.dp-profile-shortcuts .ui-icon,
+.dp-profile-shortcuts svg {
+    width: 19px;
+    height: 19px;
+}
+
+.dp-profile-information,
+.dp-profile-options {
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.085);
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.035);
+}
+
+.dp-profile-information>div {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 11px 13px;
+}
+
+.dp-profile-information>div+div,
+.dp-profile-options button+button {
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.dp-profile-information span {
+    color: rgba(255, 255, 255, 0.48);
+    font-size: calc(10px * var(--text-scale, 1));
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.dp-profile-information strong {
+    overflow-wrap: anywhere;
+    color: rgba(255, 255, 255, 0.9);
+    font-size: calc(12px * var(--text-scale, 1));
+    font-weight: 500;
+}
+
+.dp-profile-options {
+    margin-top: 12px;
+}
+
+.dp-profile-options button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 42px;
+    padding: 0 13px;
+    border: 0;
+    border-radius: 0px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.86);
+    font: inherit;
+    font-size: calc(12px * var(--text-scale, 1));
+    text-align: left;
+    cursor: pointer;
+}
+
+.dp-profile-options button:hover,
+.dp-profile-options button:focus-visible {
+    background: rgba(255, 255, 255, 0.075);
+    outline: none;
+}
+
+.dp-profile-options .ui-icon,
+.dp-profile-options svg {
+    width: 16px;
+    height: 16px;
+}
+
+.dp-profile-editor {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.dp-profile-editor[hidden] {
+    display: none;
+}
+
+.dp-profile-editor-avatar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.dp-profile-avatar-url {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    color: rgba(255, 255, 255, 0.6);
+    font-size: calc(10px * var(--text-scale, 1));
+}
+
+.dp-profile-avatar-url input,
+.dp-profile-fields input {
+    width: 100%;
+    min-width: 0;
+    height: 40px;
+    padding: 0 11px;
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    border-radius: 5px;
+    background: rgba(0, 0, 0, 0.32);
+    color: #fff;
+    font: inherit;
+    font-size: calc(12px * var(--text-scale, 1));
+    outline: none;
+}
+
+.dp-profile-avatar-url input:focus,
+.dp-profile-fields input:focus {
+    border-color: rgba(255, 255, 255, 0.38);
+    background: rgba(255, 255, 255, 0.045);
+}
+
+.dp-profile-avatar-history {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-width: 100%;
+    overflow: hidden;
+}
+
+.dp-profile-avatar-history button {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 4px;
+    background: transparent;
+    box-shadow: none;
+    outline: none;
+    overflow: hidden;
+}
+
+.dp-profile-avatar-history button.active {
+    border-color: #ffffff;
+    box-shadow: none;
+    outline: none;
+}
+
+.dp-profile-avatar-history img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    border: none;
+    border-radius: 0px;
+    box-shadow: none;
+    outline: none;
+}
+
+.dp-profile-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.dp-profile-fields label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    color: rgba(255, 255, 255, 0.58);
+    font-size: calc(10px * var(--text-scale, 1));
+}
+
+.dp-profile-fields .dp-profile-wide {
+    grid-column: 1 / -1;
+}
+
+.dp-profile-fields input[readonly] {
+    color: rgba(255, 255, 255, 0.48);
+}
+
+.dp-profile-editor-error {
+    padding: 9px 11px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+    font-size: calc(11px * var(--text-scale, 1));
+}
+
+.dp-profile-editor-footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-top: 4px;
+}
+
+.dp-profile-editor-footer>span {
+    flex: 1;
+}
+
+.dp-profile-editor-footer button {
+    min-height: 36px;
+    padding: 0 12px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.055);
+    color: #fff;
+    font: inherit;
+    font-size: calc(11px * var(--text-scale, 1));
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.dp-profile-editor-footer .dp-profile-save {
+    border-color: #f2f2f2;
+    background: #f2f2f2;
+    color: #111;
+}
+
+.dp-profile-editor-footer .dp-profile-delete {
+    background: transparent;
+}
+
+.dp-profile-editor-footer button:hover,
+.dp-profile-editor-footer button:focus-visible {
+    border-color: rgba(255, 255, 255, 0.4);
+    outline: none;
+}
+
+@media (max-width: 560px) {
+    .dp-profile-overlay {
+        align-items: flex-end;
+        padding: 0;
+    }
+
+    .dp-profile-modal-card {
+        width: 100%;
+        max-height: min(90%, 760px);
+        border-radius: 5px;
+    }
+
+    .dp-profile-details,
+    .dp-profile-editor {
+        padding: 15px;
+    }
+}
+
+@media (max-width: 360px) {
+    .dp-profile-shortcuts {
+        gap: 5px;
+    }
+
+    .dp-profile-shortcuts button {
+        min-height: 62px;
+        font-size: calc(9px * var(--text-scale, 1));
+    }
+
+    .dp-profile-editor-footer {
+        flex-wrap: wrap;
+    }
+}
+
 .dialer-key:hover {
     background: rgba(255, 255, 255, 0.2);
 }
@@ -827,7 +1265,6 @@
     height: 22px;
 }
 
-/* Tablet: el teclado más pequeño para que quepa en horizontal */
 .comms-app:not(.is-narrow) .dialer-keys {
     grid-template-columns: repeat(3, 54px);
     gap: 8px 26px;
@@ -844,9 +1281,6 @@
     gap: 26px;
 }
 
-/* ======================================================================
-   PANTALLA DE LLAMADA (por encima de todo, incluida la pantalla de bloqueo)
-   ====================================================================== */
 .call-screen {
     position: absolute;
     inset: 0;
@@ -960,7 +1394,6 @@
     background: rgba(255, 255, 255, 0.15);
 }
 
-/* Barra pequeña cuando la llamada está oculta */
 .call-pill {
     position: absolute;
     top: calc(var(--desktop-status-height) + 8px);
@@ -1004,8 +1437,6 @@
     }
 }
 
-
-/* ================= MENSAJES · LLAMADAS / CONTACTOS (ESTILO IFRUIT MONOCROMO) ================= */
 #messages-app,
 #dialer-app,
 #contacts-app {

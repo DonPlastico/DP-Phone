@@ -302,9 +302,47 @@ CreateThread(function()
             `sim_number` varchar(20) NOT NULL,
             `name` varchar(50) NOT NULL,
             `number` varchar(20) NOT NULL,
-            `avatar_url` varchar(255) DEFAULT NULL,
+            `avatar_url` varchar(512) DEFAULT NULL,
+            `email` varchar(120) DEFAULT NULL,
+            `address_text` varchar(255) DEFAULT NULL,
             PRIMARY KEY (`id`),
             KEY `idx_contacts_sim` (`sim_number`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ]])
+
+    local contactEmailColumn = MySQL.scalar.await([[
+        SELECT COUNT(*) FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dp_phone_contacts' AND COLUMN_NAME = 'email'
+    ]])
+    if tonumber(contactEmailColumn) == 0 then
+        MySQL.query.await('ALTER TABLE `dp_phone_contacts` ADD COLUMN `email` varchar(120) DEFAULT NULL')
+    end
+    local contactAddressColumn = MySQL.scalar.await([[
+        SELECT COUNT(*) FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dp_phone_contacts' AND COLUMN_NAME = 'address_text'
+    ]])
+    if tonumber(contactAddressColumn) == 0 then
+        MySQL.query.await('ALTER TABLE `dp_phone_contacts` ADD COLUMN `address_text` varchar(255) DEFAULT NULL')
+    end
+    local contactAvatarLength = MySQL.scalar.await([[
+        SELECT CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dp_phone_contacts' AND COLUMN_NAME = 'avatar_url'
+    ]])
+    if tonumber(contactAvatarLength) and tonumber(contactAvatarLength) < 512 then
+        MySQL.query.await('ALTER TABLE `dp_phone_contacts` MODIFY COLUMN `avatar_url` varchar(512) DEFAULT NULL')
+    end
+
+    -- Perfil compartido entre las apps, independiente de la SIM activa.
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_profiles` (
+            `citizenid` varchar(64) NOT NULL,
+            `first_name` varchar(50) DEFAULT NULL,
+            `last_name` varchar(50) DEFAULT NULL,
+            `avatar_url` varchar(512) DEFAULT NULL,
+            `email` varchar(120) DEFAULT NULL,
+            `address_text` varchar(255) DEFAULT NULL,
+            `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+            PRIMARY KEY (`citizenid`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
     ]])
 
@@ -1684,6 +1722,105 @@ local function cleanText(value, maxLen)
     return value:sub(1, maxLen)
 end
 
+local function loadPhoneProfile(src)
+    local Player = QBCore.Functions.GetPlayer(src)
+    local citizenid = Player and Player.PlayerData and Player.PlayerData.citizenid
+    if not citizenid then
+        return nil
+    end
+
+    local profile = MySQL.single.await(
+        'SELECT first_name, last_name, avatar_url, email, address_text FROM dp_phone_profiles WHERE citizenid = ? LIMIT 1',
+        {citizenid})
+    if not profile then
+        local charinfo = Player.PlayerData.charinfo or {}
+        MySQL.insert.await(
+            'INSERT IGNORE INTO dp_phone_profiles (citizenid, first_name, last_name) VALUES (?, ?, ?)',
+            {citizenid, cleanText(charinfo.firstname, 50), cleanText(charinfo.lastname, 50)})
+        profile = MySQL.single.await(
+            'SELECT first_name, last_name, avatar_url, email, address_text FROM dp_phone_profiles WHERE citizenid = ? LIMIT 1',
+            {citizenid})
+    end
+    if not profile then
+        return nil
+    end
+
+    local number = getActiveNumber(src)
+    return {
+        firstName = profile.first_name or '',
+        lastName = profile.last_name or '',
+        name = table.concat({profile.first_name or '', profile.last_name or ''}, ' '):match('^%s*(.-)%s*$'),
+        avatarUrl = profile.avatar_url or '',
+        email = profile.email or '',
+        address = profile.address_text or '',
+        number = number or ''
+    }
+end
+
+lib.callback.register('dp-phone:server:getPhoneProfile', function(src)
+    local profile = loadPhoneProfile(src)
+    if not profile then
+        return {
+            ok = false,
+            message = 'No se pudo cargar el perfil del personaje.'
+        }
+    end
+    return {
+        ok = true,
+        profile = profile
+    }
+end)
+
+lib.callback.register('dp-phone:server:savePhoneProfile', function(src, data)
+    local Player = QBCore.Functions.GetPlayer(src)
+    local citizenid = Player and Player.PlayerData and Player.PlayerData.citizenid
+    if not citizenid or type(data) ~= 'table' then
+        return {
+            ok = false,
+            message = 'No se pudo identificar al personaje.'
+        }
+    end
+    if rateLimited(src, 'profile', 300) then
+        return {
+            ok = false,
+            message = 'Espera un momento antes de volver a guardar el perfil.'
+        }
+    end
+
+    local firstName = cleanText(data.firstName, 50) or ''
+    local lastName = cleanText(data.lastName, 50) or ''
+    if firstName == '' and lastName == '' then
+        return {
+            ok = false,
+            message = 'Escribe al menos un nombre.'
+        }
+    end
+
+    local rawAvatar = cleanText(data.avatarUrl, 512)
+    local avatarUrl = rawAvatar and
+        (rawAvatar:match('^https://') or rawAvatar:match('^http://')) and rawAvatar or nil
+    local email = cleanText(data.email, 120)
+    local address = cleanText(data.address, 255)
+    MySQL.update.await([[
+        INSERT INTO dp_phone_profiles (citizenid, first_name, last_name, avatar_url, email, address_text)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE first_name = VALUES(first_name), last_name = VALUES(last_name),
+            avatar_url = VALUES(avatar_url), email = VALUES(email), address_text = VALUES(address_text)
+    ]], {citizenid, firstName, lastName, avatarUrl, email, address})
+
+    local profile = loadPhoneProfile(src)
+    if not profile then
+        return {
+            ok = false,
+            message = 'No se pudo confirmar el perfil guardado.'
+        }
+    end
+    return {
+        ok = true,
+        profile = profile
+    }
+end)
+
 -- ----------------------------------------------------------
 -- DATOS BÁSICOS (mi número + contactos)
 -- ----------------------------------------------------------
@@ -1703,7 +1840,7 @@ lib.callback.register('dp-phone:server:getCommsData', function(src)
         }
     end
     local contacts = MySQL.query.await(
-        'SELECT id, name, number, avatar_url FROM dp_phone_contacts WHERE sim_number = ? ORDER BY name ASC LIMIT ?',
+        'SELECT id, name, number, avatar_url, email, address_text FROM dp_phone_contacts WHERE sim_number = ? ORDER BY name ASC LIMIT ?',
         {number, MAX_CONTACTS}) or {}
     return {
         number = number,
@@ -1870,18 +2007,23 @@ lib.callback.register('dp-phone:server:saveContact', function(src, data)
             avatarUrl = rawAv
         end
     end
+    local email = cleanText(data.email, 120)
+    local address = cleanText(data.address, 255)
 
     local id = tonumber(data.id)
     if id then
-        local affected = MySQL.update.await(
-            'UPDATE dp_phone_contacts SET name = ?, number = ?, avatar_url = ? WHERE id = ? AND sim_number = ?',
-            {name, number, avatarUrl, id, myNumber})
-        if (affected or 0) == 0 then
+        local exists = MySQL.scalar.await(
+            'SELECT 1 FROM dp_phone_contacts WHERE id = ? AND sim_number = ? LIMIT 1',
+            {id, myNumber})
+        if not exists then
             return {
                 ok = false,
                 message = 'Ese contacto no existe.'
             }
         end
+        MySQL.update.await(
+            'UPDATE dp_phone_contacts SET name = ?, number = ?, avatar_url = ?, email = ?, address_text = ? WHERE id = ? AND sim_number = ?',
+            {name, number, avatarUrl, email, address, id, myNumber})
     else
         local count = MySQL.scalar.await('SELECT COUNT(*) FROM dp_phone_contacts WHERE sim_number = ?', {myNumber}) or 0
         if count >= MAX_CONTACTS then
@@ -1891,8 +2033,8 @@ lib.callback.register('dp-phone:server:saveContact', function(src, data)
             }
         end
         id = MySQL.insert.await(
-            'INSERT INTO dp_phone_contacts (sim_number, name, number, avatar_url) VALUES (?, ?, ?, ?)',
-            {myNumber, name, number, avatarUrl})
+            'INSERT INTO dp_phone_contacts (sim_number, name, number, avatar_url, email, address_text) VALUES (?, ?, ?, ?, ?, ?)',
+            {myNumber, name, number, avatarUrl, email, address})
     end
 
     return {
@@ -1902,7 +2044,9 @@ lib.callback.register('dp-phone:server:saveContact', function(src, data)
             name = name,
             number = number,
             avatarUrl = avatarUrl,
-            avatar_url = avatarUrl
+            avatar_url = avatarUrl,
+            email = email,
+            address = address
         }
     }
 end)

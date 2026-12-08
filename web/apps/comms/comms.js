@@ -52,6 +52,8 @@ const CALL_REASONS = {
   ended: "Llamada finalizada.",
 };
 
+const PROFILE_STORAGE_KEY = "dpPhone.profile.v1";
+
 // ---------- utilidades ----------
 const digitsOnly = (value) =>
   String(value ?? "")
@@ -125,6 +127,15 @@ function commsToast(title, message, icon = "alert-triangle", appName = "Teléfon
 // ---------- datos de prueba para el modo desarrollo (navegador) ----------
 const devData = {
   number: "555-1234-567",
+  profile: {
+    firstName: "Usuario",
+    lastName: "de prueba",
+    name: "Usuario de prueba",
+    avatarUrl: "",
+    email: "",
+    address: "",
+    number: "555-1234-567",
+  },
   contacts: [
     { id: 1, name: "Ane Etxeberria", number: "611-2233-445" },
     { id: 2, name: "Mikel", number: "622-3344-556" },
@@ -176,6 +187,18 @@ function devCommsCall(name, data = {}) {
   switch (name) {
     case "getCommsData":
       return { number: devData.number, contacts: devData.contacts.slice() };
+    case "getPhoneProfile": {
+      try {
+        const savedProfile = JSON.parse(localStorage.getItem(PROFILE_STORAGE_KEY) || "null");
+        return { ok: true, profile: savedProfile || devData.profile };
+      } catch (error) {
+        console.error("[DP-Phone] No se pudo leer el perfil de desarrollo.", error);
+        return { ok: true, profile: devData.profile };
+      }
+    }
+    case "savePhoneProfile":
+      devData.profile = { ...devData.profile, ...data, name: [data.firstName, data.lastName].filter(Boolean).join(" ") };
+      return { ok: true, profile: devData.profile };
     case "saveContact": {
       if (!data.name || !isFullNumber(data.number))
         return { ok: false, message: "Revisa el nombre y el número." };
@@ -183,6 +206,9 @@ function devCommsCall(name, data = {}) {
         id: data.id || ++devData.nextId,
         name: data.name,
         number: formatNumber(data.number),
+        avatarUrl: data.avatarUrl || "",
+        email: data.email || "",
+        address: data.address || "",
       };
       devData.contacts = devData.contacts.filter((c) => c.id !== contact.id).concat(contact);
       return { ok: true, contact };
