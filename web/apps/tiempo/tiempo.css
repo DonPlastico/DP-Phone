@@ -794,7 +794,7 @@
 
 .weather-app.weather-v2 .wv2-kpi-card {
     border-radius: 5px !important;
-    padding: 13px 14px !important;
+    padding: 5px 10px !important;
     background: linear-gradient(180deg, rgba(28, 28, 34, 0.88) 0%, rgba(14, 14, 18, 0.97) 100%) !important;
     border: 1px solid rgba(255, 255, 255, 0.11) !important;
     align-items: center !important;

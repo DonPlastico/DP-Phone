@@ -128,7 +128,19 @@
   let sending = false;
   let modalColor = GROUP_COLORS[0];
   let modalSelects = {};
-  let profileDraft = { stealthBadge: "MODO FANTASMA ACTIVO", ephemeralHours: 24 };
+  let modalCreateType = "group"; // "direct" | "group" | "broadcast"
+  let modalAccessType = "invite"; // "invite" | "open" | "pin"
+  let modalInitialAliases = [];
+  let revealProfileId = false;
+  let authScreen = "welcome"; // "welcome" | "register" | "login"
+  let requiresAliasSetup = false;
+  let profileDraft = {
+    stealthBadge: "MODO FANTASMA ACTIVO",
+    ephemeralHours: 24,
+    allowInvites: true,
+    showOnline: true,
+    notifications: true,
+  };
 
   // Limpia restos de la versión antigua que guardaba chats en el navegador
   try {
@@ -280,7 +292,19 @@
           return false;
         }
         lastBootstrapAt = Date.now();
-        state.profile = res.profile;
+        state.profile = res.profile || {
+          id: 0,
+          alias: "",
+          bio: "",
+          stealthBadge: "MODO FANTASMA ACTIVO",
+          ephemeralHours: 24,
+        };
+        requiresAliasSetup = Boolean(
+          res.needsAlias ||
+          res.requiresAlias ||
+          !state.profile?.alias ||
+          state.profile.alias === "…",
+        );
         state.chats = (res.chats || []).map((c) => {
           const fresh = normChat(c);
           const prev = state.chats.find((p) => sameId(p.id, c.id));
@@ -411,15 +435,31 @@
 
   function openModal(mode, targetChatId = null, targetMemberId = null) {
     openCustomDropdownId = null;
-    modalMode = mode;
+    if (mode === "create-direct" || mode === "create-group" || mode === "create-broadcast") {
+      modalMode = "new-chat";
+      modalCreateType =
+        mode === "create-direct"
+          ? "direct"
+          : mode === "create-broadcast"
+            ? "broadcast"
+            : "group";
+    } else {
+      modalMode = mode;
+    }
     modalTargetChatId = targetChatId;
     modalTargetMemberId = targetMemberId;
     modalSelects = {};
+    modalInitialAliases = [];
+    modalAccessType = modalCreateType === "broadcast" ? "open" : "invite";
     modalColor = GROUP_COLORS[0];
     if (mode === "profile") {
+      revealProfileId = false;
       profileDraft = {
-        stealthBadge: state.profile.stealthBadge,
+        stealthBadge: state.profile.stealthBadge || "MODO FANTASMA ACTIVO",
         ephemeralHours: Number(state.profile.ephemeralHours) || 24,
+        allowInvites: state.profile.allowInvites !== false,
+        showOnline: state.profile.showOnline !== false,
+        notifications: state.profile.notifications !== false,
       };
     }
     render();
@@ -492,6 +532,104 @@
     `;
   }
 
+  function renderOnboardingScreen() {
+    const imeiLabel = window.PhoneData?.imei
+      ? `IMEI · ${String(window.PhoneData.imei).slice(-6)}`
+      : "SIN RASTRO DE SIM";
+
+    return `
+      <header class="gn-topbar">
+        <div class="gn-brand">
+          <div class="gn-brand-badge">${window.iconifySvg("ghost-2", "ui-icon")}</div>
+          <div class="gn-brand-copy">
+            <div class="gn-title-line">
+              <h2>DarkChat</h2>
+              <span class="gn-alias-chip">${escHtml(imeiLabel)}</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="gn-auth-stage">
+        <div class="gn-auth-card">
+          <div class="gn-auth-icon-box">
+            ${window.iconifySvg("ghost-2", "ui-icon")}
+          </div>
+          <h3>Dark Chat</h3>
+          <p class="gn-auth-lead">
+            Canales, grupos y chats bajo un alias. Sin número de teléfono, sin nombre real.
+          </p>
+
+          ${
+            authScreen === "welcome"
+              ? `
+            <div class="gn-auth-actions-stack">
+              <button type="button" class="gn-auth-btn primary" id="gn-go-register">
+                Crear un alias
+              </button>
+              <button type="button" class="gn-auth-btn secondary" id="gn-go-login">
+                Iniciar sesión con un alias
+              </button>
+            </div>
+          `
+              : authScreen === "register"
+                ? `
+            <form class="gn-auth-form" id="gn-register-form">
+              <label class="gn-field">
+                <span>Nuevo alias</span>
+                <div class="gn-inline-input-row">
+                  <input type="text" id="gn-reg-alias" maxlength="20" placeholder="Ej: CIPHER_4092" required />
+                  <button type="button" class="gn-top-btn" id="gn-reg-random">Aleatorio</button>
+                </div>
+              </label>
+              <label class="gn-field">
+                <span>Nuevo alias</span>
+                <div class="gn-inline-input-row">
+                  <input type="text" id="gn-reg-alias" maxlength="20" placeholder="Ej: CIPHER_4092" autocomplete="off" required />
+                  <button type="button" class="gn-top-btn" id="gn-reg-random">Aleatorio</button>
+                </div>
+              </label>
+              <label class="gn-field">
+                <span>Contraseña</span>
+                <input type="password" id="gn-reg-pass" maxlength="32" placeholder="Crea una contraseña" autocomplete="new-password" required />
+              </label>
+              <label class="gn-field">
+                <span>Confirmar contraseña</span>
+                <input type="password" id="gn-reg-pass-confirm" maxlength="32" placeholder="Repite la contraseña" autocomplete="new-password" required />
+              </label>
+              <div class="gn-auth-form-foot">
+                <button type="button" class="gn-btn-cancel" id="gn-back-welcome">Volver</button>
+                <button type="submit" class="gn-top-btn primary">Crear cuenta</button>
+              </div>
+            </form>
+          `
+                : `
+            <form class="gn-auth-form" id="gn-login-form">
+              <label class="gn-field">
+                <span>Alias</span>
+                <input type="text" id="gn-login-alias" maxlength="20" placeholder="Tu alias" autocomplete="username" required />
+              </label>
+              <label class="gn-field">
+                <span>Contraseña</span>
+                <input type="password" id="gn-login-pass" maxlength="32" placeholder="Tu contraseña" autocomplete="current-password" required />
+              </label>
+              <div class="gn-auth-form-foot">
+                <button type="button" class="gn-btn-cancel" id="gn-back-welcome">Volver</button>
+                <button type="submit" class="gn-top-btn primary">Iniciar sesión</button>
+              </div>
+            </form>
+          `
+          }
+
+          <div class="gn-auth-footer-note">
+            ${window.iconifySvg("lock", "ui-icon")}
+            <span>Solo alias. Sin números, sin nombres.</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   function render() {
     const draft = captureDraft();
     if (state.loading || state.loadError) {
@@ -502,6 +640,12 @@
         render();
         loadAll();
       });
+      return;
+    }
+
+    if (requiresAliasSetup) {
+      appEl.innerHTML = renderOnboardingScreen();
+      bindEvents();
       return;
     }
     const joinedChats = getJoinedChats();
@@ -615,7 +759,16 @@
           ${
             !activeChat
               ? `<div class="gn-empty-stage">${window.iconifySvg("ghost-2", "ui-icon")}<strong>No tienes chats activos</strong><p>Crea un nuevo grupo, entra mediante código cifrado o únete a un canal público en Explorar Difusión.</p><div class="gn-empty-actions"><button type="button" class="gn-top-btn primary" data-gn-page="explore">Explorar Difusión</button><button type="button" class="gn-top-btn" data-gn-modal="create-group">Crear grupo</button></div></div>`
-              : `
+              : (() => {
+                  const canEditGroup = Boolean(
+                    activeChat.isOwner || canUser(activeChat, "canModify"),
+                  );
+                  const currentTab =
+                    !canEditGroup && state.rightInspectorTab === "settings"
+                      ? "chat"
+                      : state.rightInspectorTab;
+
+                  return `
                 <header class="gn-stage-header">
                   <div class="gn-stage-title-wrap">
                     ${renderAvatarBadge(activeChat, "md")}
@@ -629,24 +782,28 @@
                     </div>
                   </div>
                   <div class="gn-stage-header-tabs" role="tablist" aria-label="Secciones de la sala">
-                    <button type="button" class="gn-subtab ${state.rightInspectorTab === "chat" ? "active" : ""}" data-gn-inspector="chat">
+                    <button type="button" class="gn-subtab ${currentTab === "chat" ? "active" : ""}" data-gn-inspector="chat">
                       ${window.iconifySvg("message", "ui-icon")}<span>Chat (${activeChat.messageCount ?? (activeChat.messages || []).length})</span>
                     </button>
-                    <button type="button" class="gn-subtab ${state.rightInspectorTab === "members" ? "active" : ""}" data-gn-inspector="members">
+                    <button type="button" class="gn-subtab ${currentTab === "members" ? "active" : ""}" data-gn-inspector="members">
                       ${window.iconifySvg("users", "ui-icon")}<span>Integrantes (${activeChat.memberCount ?? (activeChat.members || []).length})</span>
                     </button>
-                    <button type="button" class="gn-subtab ${state.rightInspectorTab === "settings" ? "active" : ""}" data-gn-inspector="settings">
-                      ${window.iconifySvg("settings", "ui-icon")}<span>Ajustes del grupo</span>
-                    </button>
+                    ${
+                      canEditGroup
+                        ? `<button type="button" class="gn-subtab ${currentTab === "settings" ? "active" : ""}" data-gn-inspector="settings">
+                            ${window.iconifySvg("settings", "ui-icon")}<span>Ajustes del grupo</span>
+                          </button>`
+                        : ""
+                    }
                   </div>
                 </header>
                 ${
-                  state.rightInspectorTab === "chat"
+                  currentTab === "chat"
                     ? `
                       <div class="gn-messages-feed" id="gn-messages-feed">
                         ${
                           !(activeChat.messages || []).length
-                            ? `<div class="gn-empty-small">${activeChat.messages ? "Historial vacío en este chat cifrado." : "Cargando mensajes…"}</div>`
+                            ? `<div class="gn-empty-small">${activeChat.messages || (activeChat.messageCount || 0) === 0 ? "Historial vacío en este chat cifrado." : "Cargando mensajes…"}</div>`
                             : (activeChat.messages || [])
                                 .map(
                                   (m) =>
@@ -661,11 +818,12 @@
                           : `<div class="gn-readonly-bar">${window.iconifySvg("lock", "ui-icon")}<span>Modo solo lectura: tu rol actual no permite enviar mensajes.</span></div>`
                       }
                     `
-                    : state.rightInspectorTab === "members"
+                    : currentTab === "members"
                       ? renderMembersPanel(activeChat)
                       : renderGroupSettingsPanel(activeChat)
                 }
-              `
+              `;
+                })()
           }
         </main>
       </div>
@@ -858,86 +1016,246 @@
       const joinedCount = getJoinedChats().length;
       const ownedCount = state.chats.filter((c) => c.isOwner).length;
       const msgCount = state.chats.reduce((a, c) => a + (c.messageCount || 0), 0);
-      title = "Perfil anónimo · DarkChat";
+      const cleanAlias = String(state.profile.alias || "GHOST").toLowerCase();
+      const shareUrl = `dark.chat/@${cleanAlias}`;
+      const maskedId = revealProfileId
+        ? `DC-${String(state.profile.id || 1).padStart(6, "0")}.id`
+        : "••••••.id";
+
+      title = "Mi Perfil · Red Cifrada";
       submitLabel = "Guardar perfil";
       bodyHtml = `
-        <div class="gn-profile-stats-row">
-          <div class="gn-stat-box"><span>SALAS UNIDAS</span><strong>${joinedCount}</strong></div>
-          <div class="gn-stat-box"><span>CREACIONES</span><strong>${ownedCount}</strong></div>
-          <div class="gn-stat-box"><span>MENSAJES</span><strong>${msgCount}</strong></div>
-        </div>
-        <label class="gn-field">
-          <span>Alias anónimo</span>
-          <div class="gn-inline-input-row">
-            <input type="text" id="gn-p-alias" maxlength="20" value="${escHtml(state.profile.alias)}" placeholder="Ej: CIPHER_4092 o SHADOW_77" required />
-            <button type="button" class="gn-top-btn" id="gn-p-rotate">${window.iconifySvg("refresh", "ui-icon")}<span>Aleatorio</span></button>
-          </div>
-        </label>
-        <label class="gn-field">
-          <span>Estado / Firma cifrada (opcional)</span>
-          <textarea id="gn-p-bio" rows="2" maxlength="140" placeholder="Ej: Disponible en Vespucci · Sin rastro de SIM">${escHtml(state.profile.bio || "")}</textarea>
-        </label>
-        <div class="gn-field-grid">
-          <div class="gn-field">
-            <span>Etiqueta de red</span>
-            ${renderCustomSelect({ id: "gn-p-badge", value: profileDraft.stealthBadge, options: badgeOptions })}
-          </div>
-          <div class="gn-field">
-            <span>Rotación de clave</span>
-            ${renderCustomSelect({ id: "gn-p-ttl", value: String(Number(profileDraft.ephemeralHours) || 24), options: ttlOptions })}
-          </div>
-        </div>
-        <div class="gn-profile-danger-section">
-          <span class="gn-pane-eyebrow">LIMPIEZA GENERAL DEL NODO EN ESTE MÓVIL</span>
-          <div class="gn-global-danger-bar">
-            <button type="button" class="gn-muted-sm-btn" id="gn-profile-clear-history" title="Borrar mensajes de todos los chats">
-              ${window.iconifySvg("trash", "ui-icon")}<span>Borrar historial (${msgCount})</span>
-            </button>
-            <button type="button" class="gn-muted-sm-btn" id="gn-profile-delete-chats" title="Borrar todos los chats y abandonar salas">
-              ${window.iconifySvg("log-out", "ui-icon")}<span>Borrar chats (${joinedCount})</span>
+        <div class="gn-profile-hero-card is-full">
+          <div class="gn-profile-hero-top">
+            <div class="gn-profile-avatar-matrix" aria-hidden="true">
+              ${window.iconifySvg("ghost-2", "ui-icon")}
+            </div>
+            <div class="gn-profile-hero-id">
+              <strong>@${escHtml(cleanAlias)}</strong>
+              <span class="gn-online-pill"><i class="gn-dot online"></i> Conectado · Canal seguro</span>
+            </div>
+            <button type="button" class="gn-top-btn" id="gn-p-toggle-edit-alias">
+              ${window.iconifySvg("edit", "ui-icon")}<span>Alias</span>
             </button>
           </div>
+
+          <div class="gn-profile-link-grid">
+            <div class="gn-profile-link-cell">
+              <span class="gn-pane-eyebrow">MI ENLACE</span>
+              <strong>${escHtml(shareUrl)}</strong>
+            </div>
+            <div class="gn-profile-link-cell is-right">
+              <span class="gn-pane-eyebrow">IDENTIFICADOR</span>
+              <button type="button" class="gn-id-reveal-btn" id="gn-p-reveal-id" title="Mostrar / ocultar identificador">
+                <strong>${escHtml(maskedId)}</strong>
+                ${window.iconifySvg(revealProfileId ? "eye-off" : "eye", "ui-icon")}
+              </button>
+            </div>
+          </div>
+
+          <div class="gn-profile-hero-actions">
+            <button type="button" class="gn-top-btn primary" id="gn-p-copy-link" data-share-link="${escHtml(shareUrl)}">
+              ${window.iconifySvg("link", "ui-icon")}<span>Compartir enlace</span>
+            </button>
+            <button type="button" class="gn-top-btn" id="gn-p-rotate">
+              ${window.iconifySvg("refresh", "ui-icon")}<span>Rotar alias</span>
+            </button>
+          </div>
         </div>
-        <small class="gn-anon-note">Este perfil no está vinculado a tu número de SIM ni al IMEI del terminal.</small>
+
+        <div class="gn-profile-two-col">
+          <div class="gn-profile-col-left">
+            <div class="gn-zero-knowledge-banner">
+              <strong>Todo lo que sabemos de ti — <span>es nada</span></strong>
+              <small>Solo alias. Sin número de teléfono, sin nombre real, sin SIM ni IMEI.</small>
+            </div>
+
+            <div class="gn-profile-stats-row">
+              <div class="gn-stat-box"><span>SALAS UNIDAS</span><strong>${joinedCount}</strong></div>
+              <div class="gn-stat-box"><span>CREACIONES</span><strong>${ownedCount}</strong></div>
+              <div class="gn-stat-box"><span>MENSAJES</span><strong>${msgCount}</strong></div>
+            </div>
+
+            <div class="gn-privacy-switches">
+              <span class="gn-pane-eyebrow">PRIVACIDAD DEL NODO</span>
+              <button type="button" class="gn-switch-row ${profileDraft.allowInvites ? "is-on" : ""}" data-gn-p-switch="allowInvites">
+                <span>Permitir invitaciones a grupos</span>
+                <span class="gn-switch-pill"><i></i></span>
+              </button>
+              <button type="button" class="gn-switch-row ${profileDraft.showOnline ? "is-on" : ""}" data-gn-p-switch="showOnline">
+                <span>Mostrar estado en línea</span>
+                <span class="gn-switch-pill"><i></i></span>
+              </button>
+              <button type="button" class="gn-switch-row ${profileDraft.notifications ? "is-on" : ""}" data-gn-p-switch="notifications">
+                <span>Notificaciones cifradas</span>
+                <span class="gn-switch-pill"><i></i></span>
+              </button>
+            </div>
+          </div>
+
+          <div class="gn-profile-col-right">
+            <label class="gn-field">
+              <span>Alias anónimo</span>
+              <input type="text" id="gn-p-alias" maxlength="20" value="${escHtml(state.profile.alias)}" placeholder="Ej: CIPHER_4092" required />
+            </label>
+
+            <label class="gn-field">
+              <span>Firma cifrada (opcional)</span>
+              <textarea id="gn-p-bio" rows="2" maxlength="140" placeholder="Ej: Solo contacto cifrado · Sin rastros">${escHtml(state.profile.bio || "")}</textarea>
+            </label>
+
+            <div class="gn-field-grid">
+              <div class="gn-field">
+                <span>Etiqueta de red</span>
+                ${renderCustomSelect({ id: "gn-p-badge", value: profileDraft.stealthBadge, options: badgeOptions })}
+              </div>
+              <div class="gn-field">
+                <span>Rotación de clave</span>
+                ${renderCustomSelect({ id: "gn-p-ttl", value: String(Number(profileDraft.ephemeralHours) || 24), options: ttlOptions })}
+              </div>
+            </div>
+
+            <div class="gn-profile-danger-section">
+              <span class="gn-pane-eyebrow">SESIÓN Y LIMPIEZA DEL NODO EN ESTE IMEI</span>
+              <div class="gn-global-danger-bar">
+                <button type="button" class="gn-muted-sm-btn" id="gn-profile-clear-history">
+                  ${window.iconifySvg("trash", "ui-icon")}<span>Borrar historial (${msgCount})</span>
+                </button>
+                <button type="button" class="gn-muted-sm-btn" id="gn-profile-delete-chats">
+                  ${window.iconifySvg("log-out", "ui-icon")}<span>Borrar chats (${joinedCount})</span>
+                </button>
+              </div>
+              <button type="button" class="gn-top-btn" id="gn-p-logout">
+                ${window.iconifySvg("log-out", "ui-icon")}<span>Cerrar sesión de alias</span>
+              </button>
+            </div>
+          </div>
+        </div>
       `;
-    } else if (modalMode === "create-group" || modalMode === "create-broadcast") {
-      const isBroadcast = modalMode === "create-broadcast";
-      const accessCreateOptions = [
-        { value: "open", label: "Público (sin clave)" },
-        { value: "pin", label: "Privado con PIN / contraseña" },
-        { value: "invite", label: "Solo por invitación / código" },
-      ];
-      title = isBroadcast ? "Crear grupo público de difusión" : "Crear nuevo grupo cifrado";
-      submitLabel = isBroadcast ? "Publicar difusión" : "Crear grupo";
+    } else if (modalMode === "new-chat") {
+      const isDirect = modalCreateType === "direct";
+      const isGroup = modalCreateType === "group";
+      const isBroadcast = modalCreateType === "broadcast";
+
+      title = "Nuevo Chat";
+      submitLabel = isDirect ? "Iniciar" : "Crear";
+
+      const helperCopy = isDirect
+        ? "Escribe el alias de la persona con la que quieres hablar. Solo verá tu alias."
+        : isGroup
+          ? "Crea una sala cifrada. Se generará un código de 8 caracteres para compartir solo con gente de confianza."
+          : "Crea un canal cifrado. Solo tú y los administradores que añadas podréis publicar; los suscriptores permanecen anónimos.";
+
+      const chipsHtml = modalInitialAliases.length
+        ? `<div class="gn-added-aliases-list">
+            ${modalInitialAliases
+              .map(
+                (al) => `
+              <span class="gn-added-alias-chip">
+                <span>@${escHtml(al)}</span>
+                <button type="button" data-gn-remove-init-alias="${escHtml(al)}">×</button>
+              </span>
+            `,
+              )
+              .join("")}
+          </div>`
+        : "";
+
       bodyHtml = `
-        <label class="gn-field">
-          <span>Nombre</span>
-          <input type="text" id="gn-m-name" maxlength="40" placeholder="${isBroadcast ? "Ej: Alertas de Ruta 68" : "Ej: Celda Vinewood"}" required />
-        </label>
-        <label class="gn-field">
-          <span>Descripción (opcional)</span>
-          <textarea id="gn-m-desc" rows="2" maxlength="150" placeholder="${isBroadcast ? "Ej: Avisos de tráfico y movimiento en el condado" : "Ej: Coordinación privada sin registros"}"></textarea>
-        </label>
-        <div class="gn-field-grid">
-          <div class="gn-field">
-            <span>Seguridad / Acceso</span>
-            ${renderCustomSelect({ id: "gn-m-access", value: modalSelects["gn-m-access"] ?? (isBroadcast ? "open" : "invite"), options: accessCreateOptions })}
-          </div>
+        <div class="gn-newchat-type-grid">
+          <button type="button" class="gn-type-card ${isDirect ? "active" : ""}" data-gn-create-type="direct">
+            ${window.iconifySvg("user-filled", "ui-icon")}
+            <strong>Privado</strong>
+          </button>
+          <button type="button" class="gn-type-card ${isGroup ? "active" : ""}" data-gn-create-type="group">
+            ${window.iconifySvg("users-group", "ui-icon")}
+            <strong>Grupo</strong>
+          </button>
+          <button type="button" class="gn-type-card ${isBroadcast ? "active" : ""}" data-gn-create-type="broadcast">
+            ${window.iconifySvg("broadcast", "ui-icon")}
+            <strong>Difusión</strong>
+          </button>
+        </div>
+
+        <p class="gn-modal-desc">${helperCopy}</p>
+
+        ${
+          isDirect
+            ? `
           <label class="gn-field">
-            <span>PIN / Clave (si eliges PIN)</span>
-            <input type="text" id="gn-m-pin" maxlength="12" placeholder="Ej: 1337 o 9042" />
+            <span>Alias del destinatario</span>
+            <div class="gn-at-input-wrap">
+              <span class="gn-at-prefix">@</span>
+              <input type="text" id="gn-m-dm-alias" maxlength="20" placeholder="alias" required />
+            </div>
           </label>
-        </div>
-        <label class="gn-field">
-          <span>Foto del grupo (URL opcional)</span>
-          <input type="text" id="gn-m-photo" placeholder="Ej: https://i.imgur.com/icono-grupo.png" />
-        </label>
-        <div class="gn-field">
-          <span>Color</span>
-          <div class="gn-color-swatches">
-            ${GROUP_COLORS.map((hex, idx) => `<button type="button" class="gn-color-swatch ${hex === modalColor ? "active" : ""}" data-modal-color="${hex}" style="--swatch-color:${hex}"></button>`).join("")}
+          <label class="gn-field">
+            <span>Nota (opcional)</span>
+            <input type="text" id="gn-m-dm-desc" maxlength="120" placeholder="Ej: Contacto directo en el puerto" />
+          </label>
+        `
+            : `
+          <label class="gn-field">
+            <span>${isBroadcast ? "Nombre del canal" : "Nombre del grupo"}</span>
+            <div class="gn-named-icon-row">
+              <span class="gn-room-badge-preview" style="--swatch-color:${escHtml(modalColor)}">?</span>
+              <input type="text" id="gn-m-name" maxlength="40" placeholder="${isBroadcast ? "Nombre del canal" : "Nombre del grupo"}" required />
+            </div>
+          </label>
+
+          <label class="gn-field">
+            <span>Descripción</span>
+            <textarea id="gn-m-desc" rows="2" maxlength="150" placeholder="Descripción (opcional)"></textarea>
+          </label>
+
+          <div class="gn-privacy-radio-card">
+            <button type="button" class="gn-radio-option ${modalAccessType !== "open" ? "active" : ""}" data-gn-access-opt="invite">
+              <div>
+                <strong>Privado</strong>
+                <small>Solo las personas que invites o con código/PIN pueden unirse.</small>
+              </div>
+              <span class="gn-radio-dot"></span>
+            </button>
+            <button type="button" class="gn-radio-option ${modalAccessType === "open" ? "active" : ""}" data-gn-access-opt="open">
+              <div>
+                <strong>Público</strong>
+                <small>Cualquiera puede encontrarlo en Explorar y unirse con enlace.</small>
+              </div>
+              <span class="gn-radio-dot"></span>
+            </button>
           </div>
-        </div>
+
+          <div class="gn-field-grid">
+            <label class="gn-field">
+              <span>PIN (opcional)</span>
+              <input type="text" id="gn-m-pin" maxlength="12" placeholder="Ej: 1337" />
+            </label>
+            <label class="gn-field">
+              <span>Foto URL (opcional)</span>
+              <input type="text" id="gn-m-photo" placeholder="https://..." />
+            </label>
+          </div>
+
+          <div class="gn-field">
+            <span>Color</span>
+            <div class="gn-color-swatches">
+              ${GROUP_COLORS.map((hex) => `<button type="button" class="gn-color-swatch ${hex === modalColor ? "active" : ""}" data-modal-color="${hex}" style="--swatch-color:${hex}"></button>`).join("")}
+            </div>
+          </div>
+
+          <div class="gn-field">
+            <span>${isBroadcast ? "Administradores" : "Invitar miembros"}</span>
+            <div class="gn-at-add-row">
+              <div class="gn-at-input-wrap">
+                <span class="gn-at-prefix">@</span>
+                <input type="text" id="gn-m-init-alias" maxlength="20" placeholder="alias" />
+              </div>
+              <button type="button" class="gn-top-btn primary" id="gn-m-add-init-alias">Añadir</button>
+            </div>
+            ${chipsHtml}
+          </div>
+        `
+        }
       `;
     } else if (modalMode === "create-direct") {
       title = "Nuevo chat directo cifrado";
@@ -988,7 +1306,7 @@
         <p class="gn-modal-desc">Esta sala está protegida con PIN.</p>
         <label class="gn-field">
           <span>Introduce el PIN</span>
-          <input type="password" id="gn-m-unlock-pin" maxlength="12" placeholder="Ej: 1337" required />
+          <input type="password" id="gn-m-unlock-pin" maxlength="12" placeholder="Ej: 1337" autocomplete="new-password" required />
         </label>
       `;
     } else if (modalMode === "confirm-clear-chat") {
@@ -1024,7 +1342,7 @@
       bodyHtml = `<p class="gn-modal-desc">¿Seguro que deseas salir y borrar de tu lista todos los chats, grupos y canales de difusión en los que participas?</p>`;
     }
 
-    return `<div class="gn-modal-backdrop" id="gn-modal-backdrop"><form class="gn-modal-card" id="gn-modal-form"><header class="gn-modal-head"><h3>${escHtml(title)}</h3><button type="button" class="gn-modal-close" id="gn-modal-close">${window.iconifySvg("x", "ui-icon")}</button></header><div class="gn-modal-body">${bodyHtml}</div><footer class="gn-modal-foot"><button type="button" class="gn-btn-cancel" id="gn-modal-cancel">Cancelar</button><button type="submit" class="gn-top-btn ${isConfirmAction ? "confirm-mono" : "primary"}">${escHtml(submitLabel)}</button></footer></form></div>`;
+    return `<div class="gn-modal-backdrop" id="gn-modal-backdrop"><form class="gn-modal-card ${modalMode === "profile" ? "is-wide" : ""}" id="gn-modal-form"><header class="gn-modal-head"><h3>${escHtml(title)}</h3><button type="button" class="gn-modal-close" id="gn-modal-close">${window.iconifySvg("x", "ui-icon")}</button></header><div class="gn-modal-body">${bodyHtml}</div><footer class="gn-modal-foot"><button type="button" class="gn-btn-cancel" id="gn-modal-cancel">Cancelar</button><button type="submit" class="gn-top-btn ${isConfirmAction ? "confirm-mono" : "primary"}">${escHtml(submitLabel)}</button></footer></form></div>`;
   }
 
   function closeModal() {
@@ -1198,6 +1516,54 @@
         const inp = document.getElementById("gn-msg-input");
         const text = (inp?.value || "").trim();
         if (!text || !activeChat || !canUser(activeChat, "canPost")) return;
+
+        // Comando /bot para simular respuesta remota guardada en BD
+        if (text.toLowerCase() === "/bot" || text.toLowerCase().startsWith("/bot ")) {
+          const customPrompt = text.slice(4).trim();
+          const chatId = activeChat.id;
+          if (inp) inp.value = "";
+          notify("ghost-2", "Bot DarkChat", "Simulando nodo remoto cifrado...", 1800);
+
+          setTimeout(async () => {
+            const replyText = customPrompt
+              ? `Nodo remoto: recibido "${customPrompt}". Canal cifrado operativo.`
+              : "Nodo remoto: conexión cifrada verificada sin rastro de SIM ni IMEI.";
+            const res = await dc("dcBotReply", { chatId, text: replyText });
+            if (res?.ok && res.message) {
+              const chat = findChat(chatId);
+              if (chat) {
+                const msg = normMsg(res.message);
+                chat.messages = [...(chat.messages || []), msg];
+                chat.lastMessage = { text: msg.text, ts: msg.ts, time: msg.time };
+                chat.messageCount = (chat.messageCount || 0) + 1;
+                render();
+              }
+            } else {
+              // Fallback local en memoria si aún no has añadido el callback Lua dcBotReply
+              const chat = findChat(chatId);
+              if (chat) {
+                const nowTs = Math.floor(Date.now() / 1000);
+                const botMember = (chat.members || []).find(
+                  (m) => Number(m.id) !== Number(state.profile.id),
+                );
+                const fakeMsg = normMsg({
+                  id: `bot-${Date.now()}`,
+                  senderId: botMember?.id || 999999,
+                  senderAlias: botMember?.alias || "CIPHER_BOT",
+                  senderRole: botMember?.role || "Enlace",
+                  text: replyText,
+                  ts: nowTs,
+                });
+                chat.messages = [...(chat.messages || []), fakeMsg];
+                chat.lastMessage = { text: fakeMsg.text, ts: fakeMsg.ts, time: fakeMsg.time };
+                chat.messageCount = (chat.messageCount || 0) + 1;
+                render();
+              }
+            }
+          }, 1400);
+          return;
+        }
+
         const chatId = activeChat.id;
         sending = true;
         if (inp) inp.value = "";
@@ -1314,6 +1680,93 @@
       const inp = document.getElementById("gn-p-alias");
       if (inp)
         inp.value = `${RANDOM_PREFIXES[Math.floor(Math.random() * RANDOM_PREFIXES.length)]}_${Math.floor(1000 + Math.random() * 8999)}`;
+    });
+
+    document.getElementById("gn-go-register")?.addEventListener("click", () => {
+      authScreen = "register";
+      render();
+    });
+
+    document.getElementById("gn-go-login")?.addEventListener("click", () => {
+      authScreen = "login";
+      render();
+    });
+
+    document.getElementById("gn-back-welcome")?.addEventListener("click", () => {
+      authScreen = "welcome";
+      render();
+    });
+
+    document.getElementById("gn-reg-random")?.addEventListener("click", () => {
+      const inp = document.getElementById("gn-reg-alias");
+      if (inp)
+        inp.value = `${RANDOM_PREFIXES[Math.floor(Math.random() * RANDOM_PREFIXES.length)]}_${Math.floor(1000 + Math.random() * 8999)}`;
+    });
+
+    document.getElementById("gn-register-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (modalBusy) return;
+      const alias = cleanAliasInput("gn-reg-alias");
+      const password = fieldValue("gn-reg-pass");
+      const confirmPassword = fieldValue("gn-reg-pass-confirm");
+
+      if (password !== confirmPassword) {
+        notify("lock", "Contraseñas distintas", "Las dos contraseñas deben coincidir.");
+        return;
+      }
+
+      modalBusy = true;
+      try {
+        const res = await dc("dcRegisterAlias", {
+          alias,
+          password,
+          confirmPassword,
+          imei: window.PhoneData?.imei || "",
+        });
+        if (!res.ok) {
+          notify("lock", "No se pudo crear", res.message || "Revisa el alias o contraseña.");
+          return;
+        }
+        requiresAliasSetup = false;
+        authScreen = "welcome";
+        await loadAll(true);
+      } finally {
+        modalBusy = false;
+      }
+    });
+
+    document.getElementById("gn-login-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (modalBusy) return;
+      modalBusy = true;
+      const alias = cleanAliasInput("gn-login-alias");
+      const password = fieldValue("gn-login-pass");
+      try {
+        const res = await dc("dcLoginAlias", {
+          alias,
+          password,
+          imei: window.PhoneData?.imei || "",
+        });
+        if (!res.ok) {
+          notify("lock", "Acceso denegado", res.message || "Alias o contraseña incorrectos.");
+          return;
+        }
+        requiresAliasSetup = false;
+        authScreen = "welcome";
+        await loadAll(true);
+      } finally {
+        modalBusy = false;
+      }
+    });
+
+    document.getElementById("gn-p-logout")?.addEventListener("click", async () => {
+      await dc("dcLogoutAlias", { imei: window.PhoneData?.imei || "" });
+      modalMode = null;
+      requiresAliasSetup = true;
+      authScreen = "welcome";
+      state.chats = [];
+      state.activeChatId = null;
+      render();
     });
 
     document.getElementById("gn-modal-close")?.addEventListener("click", closeModal);

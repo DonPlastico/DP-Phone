@@ -1558,16 +1558,62 @@
         ${m.text ? `<p class="m2-msg-flow">${esc(m.text)}</p>` : ""}
       `;
     } else {
-      inner = `
-        ${m.quote ? `<div class="m2-quote-line"><small>${esc(m.quote)}</small></div>` : ""}
-        <p class="m2-msg-flow">
-          <span>${esc(m.text)}</span>
-          <span class="m2-msg-meta-inline">
-            <time class="m2-inline-time">${esc(m.time)}</time>
-            ${renderDeliveryStatusIcon(m)}
-          </span>
-        </p>
-      `;
+      const payMatch = typeof m.text === "string" && m.text.match(/^\[\[DP_PAY\|([^|\]]+)\|(send|request)\|(\d+)\|([01])\]\]$/);
+      const ibanMatch = typeof m.text === "string" && m.text.match(/^\[\[DP_IBAN\|([^|\]]+)\|([^|\]]+)\]\]$/);
+      if (payMatch) {
+        const [, payUid, payMode, payAmtStr, payIsGroup] = payMatch;
+        const payAmt = Number(payAmtStr) || 0;
+        const st = (window._dpChatPayStatus && window._dpChatPayStatus[payUid]) || { paidCount: 0, paidByMe: false };
+        const isSend = payMode === "send";
+        const alreadyDone = isSend || st.paidByMe || (payIsGroup === "0" && st.paidCount > 0);
+        const statusText = isSend
+          ? (m.mine ? "Enviado" : "Recibido")
+          : alreadyDone
+            ? (payIsGroup === "1" ? `Pagado ✓ (${st.paidCount})` : "Pagado ✓")
+            : (payIsGroup === "1" && st.paidCount > 0 ? `Solicitado · ${st.paidCount} pagaron` : "Solicitado");
+        inner = `
+          <div class="m2-pay-card" data-dp-pay-uid="${esc(payUid)}">
+            <div class="m2-pay-card-top">
+              <span>${icon("building-bank", "ui-icon")}</span>
+              <span>DP-BANKING</span>
+            </div>
+            <div class="m2-pay-amount">${formatMoneyUsd(payAmt)}</div>
+            <div class="m2-pay-status">${esc(statusText)}</div>
+            ${
+              !isSend && !m.mine
+                ? `<button type="button" class="m2-pay-btn" data-m2-pay-request="${esc(payUid)}" ${alreadyDone ? "disabled" : ""}>
+                    ${alreadyDone ? "Pagado ✓" : "Pagar"}
+                  </button>`
+                : ""
+            }
+          </div>
+        `;
+      } else if (ibanMatch) {
+        const [, accLabel, accIban] = ibanMatch;
+        inner = `
+          <div class="m2-iban-card" data-m2-copy-iban="${esc(accIban)}" title="Toca para copiar el número de cuenta">
+            <div class="m2-iban-head">
+              <div class="m2-iban-ico">${icon("credit-card", "ui-icon")}</div>
+              <div>
+                <div style="font-size:11px; color:rgba(255,255,255,0.52); font-weight:600;">Número de cuenta</div>
+                <div style="font-size:13.5px; font-weight:700; color:#fff;">${esc(accLabel)}</div>
+              </div>
+            </div>
+            <div class="m2-iban-num">${esc(accIban)}</div>
+          </div>
+        `;
+      } else {
+        inner = `
+          ${m.quote ? `<div class="m2-quote-line"><small>${esc(m.quote)}</small></div>` : ""}
+          <p class="m2-msg-flow">
+            <span>${esc(m.text)}</span>
+            <span class="m2-msg-meta-inline">
+              <time class="m2-inline-time">${esc(m.time)}</time>
+              ${renderDeliveryStatusIcon(m)}
+            </span>
+          </p>
+        `;
+      }
     }
 
     const flags = [
@@ -1896,13 +1942,13 @@
             </div>
           </div>
 
-          <div class="m2-money-two-cols">
+          <div class="m2-money-two-cols" ${activeChat?.isGroup ? 'style="grid-template-columns:1fr;"' : ""}>
             <div class="m2-money-col is-request">
               <div class="m2-money-col-title">
                 ${icon("coins", "ui-icon")}
                 <strong>SOLICITAR DINERO</strong>
               </div>
-              <p class="m2-money-col-hint">Pide un importe a ${esc(peerName)} (máximo ${formatMoneyUsd(MAX_MONEY_PER_TX)}).</p>
+              <p class="m2-money-col-hint">${activeChat?.isGroup ? "Pide este importe al grupo: cada persona podrá aceptarlo 1 única vez." : `Pide un importe a ${esc(peerName)} (máximo ${formatMoneyUsd(MAX_MONEY_PER_TX)}).`}</p>
               <div class="m2-money-input-row">
                 <span class="m2-money-prefix">$</span>
                 <input
@@ -1912,28 +1958,28 @@
                   min="1"
                   max="${MAX_MONEY_PER_TX}"
                   value="${esc(msgState.requestAmountInput)}"
-                  placeholder="Cantidad (máx. 2500)"
+                  placeholder="Cantidad"
                   autocomplete="off"
                 />
-                <button type="button" class="m2-money-submit-btn" id="m2-money-req-submit">
+                <button type="button" class="m2-money-submit-btn is-primary" id="m2-money-req-submit">
                   Solicitar
                 </button>
               </div>
               <div class="m2-money-presets" data-m2-money-target="request">
                 ${presetsHtml}
               </div>
-              <div class="m2-money-col-foot">
-                <span>Disponible hoy: ${formatMoneyUsd(remaining24h)}</span>
-                <span>Tope: ${formatMoneyUsd(MAX_MONEY_PER_TX)}</span>
-              </div>
             </div>
 
+            ${
+              activeChat?.isGroup
+                ? ""
+                : `
             <div class="m2-money-col is-send">
               <div class="m2-money-col-title">
                 ${icon("send", "ui-icon")}
                 <strong>ENVIAR DINERO</strong>
               </div>
-              <p class="m2-money-col-hint">Manda un importe directo a ${esc(peerName)} (máximo ${formatMoneyUsd(MAX_MONEY_PER_TX)}).</p>
+              <p class="m2-money-col-hint">Transfiere directo desde tu cuenta bancaria a ${esc(peerName)}.</p>
               <div class="m2-money-input-row">
                 <span class="m2-money-prefix">$</span>
                 <input
@@ -1943,7 +1989,7 @@
                   min="1"
                   max="${MAX_MONEY_PER_TX}"
                   value="${esc(msgState.sendAmountInput)}"
-                  placeholder="Cantidad (máx. 2500)"
+                  placeholder="Cantidad"
                   autocomplete="off"
                 />
                 <button type="button" class="m2-money-submit-btn is-primary" id="m2-money-send-submit">
@@ -1953,33 +1999,35 @@
               <div class="m2-money-presets" data-m2-money-target="send">
                 ${presetsHtml}
               </div>
-              <div class="m2-money-col-foot">
-                <span>Disponible hoy: ${formatMoneyUsd(remaining24h)}</span>
-                <span>Tope: ${formatMoneyUsd(MAX_MONEY_PER_TX)}</span>
-              </div>
-            </div>
+            </div>`
+            }
           </div>
 
           <div class="m2-money-sheet-footer">
-            <span>SOLO CHATS 1 A 1 · LÍMITE DIARIO DE ${formatMoneyUsd(DAILY_MONEY_LIMIT)} CADA 24H REALES</span>
-            <span>VISTA PREVIA DE CHAT (SIN BANCO REAL AÚN)</span>
+            <span>${activeChat?.isGroup ? "EN GRUPOS SOLO SE PERMITE SOLICITAR (1 PAGO POR PERSONA)" : "CONECTADO A TU CUENTA DE DP-BANKING"}</span>
+            <span>MÁX. ${formatMoneyUsd(MAX_MONEY_PER_TX)} POR OPERACIÓN</span>
           </div>
         </div>
       `;
     }
 
     if (msgState.subPicker === "account") {
+      const realAccs = Array.isArray(window._dpMyChatBankAccounts) && window._dpMyChatBankAccounts.length
+        ? window._dpMyChatBankAccounts
+        : BANK_ACCOUNTS_DEMO.map((a) => ({ label: a.alias, iban: a.iban }));
       return `
         <div class="m2-sub-sheet">
           <div class="m2-sub-stack">
-            ${BANK_ACCOUNTS_DEMO.map(
-              (acc) => `
-              <button type="button" class="m2-sub-row-btn" data-m2-insert-text="Cuenta (${acc.alias}): ${acc.iban}">
-                <strong>${esc(acc.alias)}</strong>
+            ${realAccs
+              .map(
+                (acc) => `
+              <button type="button" class="m2-sub-row-btn" data-m2-send-iban-label="${esc(acc.label)}" data-m2-send-iban-num="${esc(acc.iban)}">
+                <strong>${esc(acc.label)}</strong>
                 <span>${esc(acc.iban)}</span>
               </button>
             `,
-            ).join("")}
+              )
+              .join("")}
           </div>
         </div>
       `;
@@ -3337,10 +3385,46 @@
     }
   }
 
-  function submitMoneyOperation(mode, rawValue) {
-    msgState.subPicker = null;
-    msgState.notice = "Los pagos todavía no están conectados a la base de datos de mensajes.";
-    renderMessagesApp();
+  async function submitMoneyOperation(mode, rawValue) {
+    const activeChat = CHATS.find((c) => c.id === msgState.activeChatId);
+    if (!activeChat) return;
+    const amount = Math.floor(Number(rawValue) || 0);
+    if (amount <= 0) {
+      msgState.notice = "Introduce una cantidad válida.";
+      renderMessagesApp();
+      return;
+    }
+    if (activeChat.isGroup && mode === "send") {
+      msgState.notice = "En grupos solo está permitido solicitar dinero.";
+      renderMessagesApp();
+      return;
+    }
+    const resName = typeof GetParentResourceName === "function" ? GetParentResourceName() : "DP-Phone";
+    try {
+      const resp = await fetch(`https://${resName}/bankChatMoneyAction`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json; charset=UTF-8" },
+        body: JSON.stringify({
+          isGroup: Boolean(activeChat.isGroup),
+          chatKey: String(activeChat.id || activeChat.number || ""),
+          targetSim: activeChat.isGroup ? "" : String(activeChat.number || ""),
+          mode,
+          amount,
+        }),
+      });
+      const res = await resp.json();
+      if (!res || !res.ok) {
+        msgState.notice = res?.message || "No se pudo completar la operación bancaria.";
+        renderMessagesApp();
+        return;
+      }
+      msgState.subPicker = null;
+      const token = `[[DP_PAY|${res.paymentUid}|${mode}|${amount}|${activeChat.isGroup ? 1 : 0}]]`;
+      sendChatMessage(activeChat, token);
+    } catch {
+      msgState.notice = "Error de conexión con el banco.";
+      renderMessagesApp();
+    }
   }
 
   let activeAudioCardEl = null;
@@ -4178,13 +4262,6 @@
         msgState.plusMenuOpen = false;
 
         if (kind === "bank") {
-          if (activeChat.isGroup) {
-            msgState.subPicker = null;
-            msgState.notice =
-              "La opción de dinero solo está disponible en chats de 1 a 1 (no en grupos).";
-            renderMessagesApp();
-            return;
-          }
           msgState.mediaPickerOpen = false;
           msgState.msgContext = null;
           msgState.subPicker = "bank";
@@ -4192,7 +4269,27 @@
           return;
         }
 
-        if (kind === "account" || kind === "docs") {
+        if (kind === "account") {
+          msgState.subPicker = "account";
+          renderMessagesApp();
+          const resName = typeof GetParentResourceName === "function" ? GetParentResourceName() : "DP-Phone";
+          fetch(`https://${resName}/bankGetMyAccountsForChat`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json; charset=UTF-8" },
+            body: JSON.stringify({}),
+          })
+            .then((r) => r.json())
+            .then((res) => {
+              if (res && res.ok && Array.isArray(res.accounts)) {
+                window._dpMyChatBankAccounts = res.accounts;
+                renderMessagesApp();
+              }
+            })
+            .catch(() => {});
+          return;
+        }
+
+        if (kind === "docs") {
           msgState.subPicker = kind;
           renderMessagesApp();
           return;
@@ -4230,6 +4327,66 @@
           renderMessagesApp();
           return;
         }
+      }
+
+      const sendIbanBtn = e.target.closest("[data-m2-send-iban-num]");
+      if (sendIbanBtn && activeChat) {
+        const lbl = sendIbanBtn.dataset.m2SendIbanLabel || "Cuenta";
+        const num = sendIbanBtn.dataset.m2SendIbanNum || "";
+        msgState.subPicker = null;
+        sendChatMessage(activeChat, `[[DP_IBAN|${lbl}|${num}]]`);
+        return;
+      }
+
+      const copyIbanCard = e.target.closest("[data-m2-copy-iban]");
+      if (copyIbanCard) {
+        const iban = copyIbanCard.dataset.m2CopyIban || "";
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = iban;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+        } catch {}
+        msgState.notice = `Cuenta copiada: ${iban}`;
+        renderMessagesApp();
+        return;
+      }
+
+      const payReqBtn = e.target.closest("[data-m2-pay-request]");
+      if (payReqBtn && !payReqBtn.disabled) {
+        const uid = payReqBtn.dataset.m2PayRequest;
+        payReqBtn.disabled = true;
+        const resName = typeof GetParentResourceName === "function" ? GetParentResourceName() : "DP-Phone";
+        fetch(`https://${resName}/bankChatPayRequest`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json; charset=UTF-8" },
+          body: JSON.stringify({ paymentUid: uid }),
+        })
+          .then((r) => r.json())
+          .then((res) => {
+            if (res && res.ok) {
+              window._dpChatPayStatus = window._dpChatPayStatus || {};
+              window._dpChatPayStatus[uid] = { paidByMe: true, paidCount: res.paidCount || 1 };
+              msgState.notice = "Pago realizado correctamente.";
+            } else {
+              if (res?.alreadyPaid) {
+                window._dpChatPayStatus = window._dpChatPayStatus || {};
+                window._dpChatPayStatus[uid] = { paidByMe: true, paidCount: 1 };
+              }
+              msgState.notice = res?.message || "No se pudo realizar el pago.";
+            }
+            renderMessagesApp();
+          })
+          .catch(() => {
+            msgState.notice = "Error al conectar con el banco.";
+            renderMessagesApp();
+          });
+        return;
       }
 
       const insBtn = e.target.closest("[data-m2-insert-text]");

@@ -874,11 +874,8 @@ if Config.devCommands and Config.devCommands.testNotification then
                             if not isPhoneSilent() then
                                 PlaySoundFrontend(-1, 'Text_Arrive_Tone', 'Phone_SoundSet_Default', true)
                             end
-                            QBCore.Functions.Notify(
-                                ('Nuevo mensaje en %s'):format(res.groupName or 'un grupo'),
-                                'primary',
-                                5000
-                            )
+                            QBCore.Functions.Notify(('Nuevo mensaje en %s'):format(res.groupName or 'un grupo'),
+                                'primary', 5000)
                         end
                     else
                         SendNUIMessage({
@@ -889,11 +886,8 @@ if Config.devCommands and Config.devCommands.testNotification then
                             if not isPhoneSilent() then
                                 PlaySoundFrontend(-1, 'Text_Arrive_Tone', 'Phone_SoundSet_Default', true)
                             end
-                            QBCore.Functions.Notify(
-                                ('Nuevo mensaje de %s'):format(msg.from_name or msg.from or 'desconocido'),
-                                'primary',
-                                5000
-                            )
+                            QBCore.Functions.Notify(('Nuevo mensaje de %s'):format(msg.from_name or msg.from or
+                                                                                       'desconocido'), 'primary', 5000)
                         end
                     end
                 end
@@ -1348,9 +1342,8 @@ end)
 
 -- Callbacks que solo pasan la petición de la interfaz al servidor
 local COMMS_CALLBACKS = {'getCommsData', 'getPhoneProfile', 'savePhoneProfile', 'saveContact', 'deleteContact',
-                         'getConversations', 'getMessages',
-                         'getGroupMessages', 'getRecentCalls', 'startCall', 'answerCall', 'endCall', 'insertSimActive',
-                         'extractSimActive'}
+                         'getConversations', 'getMessages', 'getGroupMessages', 'getRecentCalls', 'startCall',
+                         'answerCall', 'endCall', 'insertSimActive', 'extractSimActive'}
 
 for _, name in ipairs(COMMS_CALLBACKS) do
     RegisterNUICallback(name, function(data, cb)
@@ -1362,7 +1355,8 @@ end
 local DARKCHAT_CALLBACKS = {'dcBootstrap', 'dcGetBroadcasts', 'dcGetChat', 'dcMarkRead', 'dcUpdateProfile',
                             'dcCreateChat', 'dcCreateDirect', 'dcJoinByCode', 'dcJoinBroadcast', 'dcLeaveChat',
                             'dcLeaveAll', 'dcSendMessage', 'dcClearChat', 'dcClearAll', 'dcUpdateChat', 'dcRegenCode',
-                            'dcSetRole', 'dcSetPerm', 'dcKick', 'dcAddMember'}
+                            'dcSetRole', 'dcSetPerm', 'dcKick', 'dcAddMember', 'dcRegisterAlias', 'dcLoginAlias',
+                            'dcLogoutAlias'}
 
 for _, name in ipairs(DARKCHAT_CALLBACKS) do
     RegisterNUICallback(name, function(data, cb)
@@ -1632,6 +1626,86 @@ RegisterNetEvent('dp-phone:client:messageStatus', function(data)
     SendNUIMessage({
         action = 'messageStatus',
         data = data
+    })
+end)
+
+-- ---------- Correo (DP-Mail · asociado al IMEI) ----------
+local MAIL_CALLBACKS = {
+    'mailBootstrap',
+    'mailRegister',
+    'mailLogin',
+    'mailSwitchAccount',
+    'mailLogout',
+    'mailSend',
+    'mailSaveDraft',
+    'mailMarkRead',
+    'mailToggleStar',
+    'mailMoveToTrash',
+    'mailRestore',
+    'mailDeletePermanent',
+    'mailSaveTemplate',
+    'mailDeleteTemplate'
+}
+
+for _, cbName in ipairs(MAIL_CALLBACKS) do
+    RegisterNUICallback(cbName, function(data, cb)
+        local payload = type(data) == 'table' and data or {}
+        if not payload.imei and PhoneData and PhoneData.imei then
+            payload.imei = PhoneData.imei
+        end
+        cb(lib.callback.await('dp-phone:server:' .. cbName, false, payload) or { ok = false, message = 'Error de conexión.' })
+    end)
+end
+
+RegisterNetEvent('dp-phone:client:newMail', function(mailData)
+    if type(mailData) ~= 'table' then
+        return
+    end
+    SendNUIMessage({
+        action = 'newMail',
+        data = mailData
+    })
+    if not isPhoneOpen then
+        if not isPhoneSilent() then
+            PlaySoundFrontend(-1, 'Text_Arrive_Tone', 'Phone_SoundSet_Default', true)
+        end
+        QBCore.Functions.Notify(('Nuevo correo de %s: %s'):format(
+            mailData.sender_email or 'desconocido',
+            mailData.subject or '(Sin asunto)'
+        ), 'primary', 6000)
+    end
+end)
+
+-- ---------- Banco (integrado con DP-Banking + pagos en Mensajes) ----------
+local BANK_CALLBACKS = {
+    'bankBootstrap',
+    'bankTransfer',
+    'bankRequestMoney',
+    'bankRespondRequest',
+    'bankPayInvoice',
+    'bankPostponeInvoice',
+    'bankCreateLoan',
+    'bankPayLoanInstallment',
+    'bankGetMyAccountsForChat',
+    'bankChatMoneyAction',
+    'bankChatPayRequest',
+    'bankChatPaymentsStatus'
+}
+
+for _, cbName in ipairs(BANK_CALLBACKS) do
+    RegisterNUICallback(cbName, function(data, cb)
+        local payload = type(data) == 'table' and data or {}
+        if not payload.imei and PhoneData and PhoneData.imei then
+            payload.imei = PhoneData.imei
+        end
+        cb(lib.callback.await('dp-phone:server:' .. cbName, false, payload) or { ok = false, message = 'Error de conexión con el banco.' })
+    end)
+end
+
+RegisterNetEvent('dp-phone:client:bankRefresh', function(data)
+    SendNUIMessage({
+        action = 'bankRefresh',
+        data = type(data) == 'table' and data or {}
     })
 end)
 

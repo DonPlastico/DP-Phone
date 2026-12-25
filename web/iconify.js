@@ -744,6 +744,59 @@
     },
   });
 
+  Object.assign(window.DPPhoneIconify, {
+    "arrow-left": {
+      body: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 12H5m0 0l6 6m-6-6l6-6"/>',
+      width: 24,
+      height: 24,
+    },
+    "log-in": {
+      body: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4m-5-4l5-5l-5-5m5 5H3"/>',
+      width: 24,
+      height: 24,
+    },
+    paperclip: {
+      body: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
+      width: 24,
+      height: 24,
+    },
+    "edit-3": {
+      body: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1l1-4L16.5 3.5z"/>',
+      width: 24,
+      height: 24,
+    },
+    "corner-up-left": {
+      body: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 14L4 9l5-5m11 16v-7a4 4 0 0 0-4-4H4"/>',
+      width: 24,
+      height: 24,
+    },
+    "corner-up-right": {
+      body: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m15 14l5-5l-5-5M4 20v-7a4 4 0 0 1 4-4h12"/>',
+      width: 24,
+      height: 24,
+    },
+    image: {
+      body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15l-5-5L5 21"/></g>',
+      width: 24,
+      height: 24,
+    },
+    inbox: {
+      body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></g>',
+      width: 24,
+      height: 24,
+    },
+    "arrow-down-left": {
+      body: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 7L7 17m0 0h10M7 17V7"/>',
+      width: 24,
+      height: 24,
+    },
+    "arrow-up-right": {
+      body: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 17L17 7m0 0H7m10 0v10"/>',
+      width: 24,
+      height: 24,
+    },
+  });
+
   const icons = window.DPPhoneIconify;
   const warned = new Set(); // Para no spamear advertencias repetidas
 
@@ -784,9 +837,13 @@
     return `<svg class="${safeClass}" data-icon="${name}" viewBox="0 0 ${width} ${height}" aria-hidden="true" focusable="false">${icon.body}</svg>`;
   };
 
+  window.renderIconifyIcons = (root = document) => {
+    (root || document).querySelectorAll("[data-iconify]").forEach((element) => {
+      element.innerHTML = window.iconifySvg(element.dataset.iconify, "iconify-svg");
+      element.removeAttribute("data-iconify");
+    });
+  };
+
   // Convertir todos los elementos con data-iconify en SVGs al cargar
-  document.querySelectorAll("[data-iconify]").forEach((element) => {
-    element.innerHTML = window.iconifySvg(element.dataset.iconify, "iconify-svg");
-    element.removeAttribute("data-iconify");
-  });
+  window.renderIconifyIcons(document);
 })();

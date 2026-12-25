@@ -1586,8 +1586,9 @@ lib.callback.register('dp-phone:server:getVoiceUploadUrl', function(source)
                 if #errorBody > 500 then
                     errorBody = errorBody:sub(1, 500) .. '...'
                 end
-                print(('^1[DP-Phone] Error pidiendo URL de subida de audio a Fivemanage (HTTP %s): %s^0'):format(
-                    tostring(status), errorBody))
+                print(
+                    ('^1[DP-Phone] Error pidiendo URL de subida de audio a Fivemanage (HTTP %s): %s^0'):format(
+                        tostring(status), errorBody))
                 return p:resolve({
                     success = false,
                     error = ('Fivemanage respondió HTTP %s al solicitar la subida.'):format(tostring(status))
@@ -1596,10 +1597,11 @@ lib.callback.register('dp-phone:server:getVoiceUploadUrl', function(source)
 
             local ok, response = pcall(json.decode, resBody)
             local uploadUrl = ok and type(response) == 'table' and type(response.data) == 'table' and
-                response.data.presignedUrl or nil
+                                  response.data.presignedUrl or nil
             if type(uploadUrl) ~= 'string' or uploadUrl:sub(1, 8) ~= 'https://' then
-                print(('^1[DP-Phone] Respuesta inválida al solicitar URL de subida de audio: %s^0'):format(
-                    resBody:sub(1, 500)))
+                print(
+                    ('^1[DP-Phone] Respuesta inválida al solicitar URL de subida de audio: %s^0'):format(resBody:sub(1,
+                        500)))
                 return p:resolve({
                     success = false,
                     error = 'Fivemanage devolvió una URL de subida no válida.'
@@ -1734,8 +1736,7 @@ local function loadPhoneProfile(src)
         {citizenid})
     if not profile then
         local charinfo = Player.PlayerData.charinfo or {}
-        MySQL.insert.await(
-            'INSERT IGNORE INTO dp_phone_profiles (citizenid, first_name, last_name) VALUES (?, ?, ?)',
+        MySQL.insert.await('INSERT IGNORE INTO dp_phone_profiles (citizenid, first_name, last_name) VALUES (?, ?, ?)',
             {citizenid, cleanText(charinfo.firstname, 50), cleanText(charinfo.lastname, 50)})
         profile = MySQL.single.await(
             'SELECT first_name, last_name, avatar_url, email, address_text FROM dp_phone_profiles WHERE citizenid = ? LIMIT 1',
@@ -1797,8 +1798,7 @@ lib.callback.register('dp-phone:server:savePhoneProfile', function(src, data)
     end
 
     local rawAvatar = cleanText(data.avatarUrl, 512)
-    local avatarUrl = rawAvatar and
-        (rawAvatar:match('^https://') or rawAvatar:match('^http://')) and rawAvatar or nil
+    local avatarUrl = rawAvatar and (rawAvatar:match('^https://') or rawAvatar:match('^http://')) and rawAvatar or nil
     local email = cleanText(data.email, 120)
     local address = cleanText(data.address, 255)
     MySQL.update.await([[
@@ -1849,26 +1849,34 @@ lib.callback.register('dp-phone:server:getCommsData', function(src)
     }
 end)
 
-local TEST_UNKNOWN_SENDERS = {
-    { number = '555-0199-104', name = '555-0199-104' },
-    { number = '555-0184-219', name = '555-0184-219' },
-    { number = '555-0172-883', name = '555-0172-883' },
-    { number = '555-0165-410', name = '555-0165-410' }
-}
+local TEST_UNKNOWN_SENDERS = {{
+    number = '555-0199-104',
+    name = '555-0199-104'
+}, {
+    number = '555-0184-219',
+    name = '555-0184-219'
+}, {
+    number = '555-0172-883',
+    name = '555-0172-883'
+}, {
+    number = '555-0165-410',
+    name = '555-0165-410'
+}}
 
-local TEST_RANDOM_MESSAGES = {
-    'Oye, ¿sigues disponible por la zona ahora mismo?',
-    'Acabo de pasar por el taller y me acordé de ti.',
-    '¿Me confirmas a qué hora quedamos al final?',
-    'Te dejé un aviso pendiente hace un rato, revísalo cuando puedas.',
-    '¡Qué locura de tarde por aquí! Todo en orden por ahora.',
-    '¿Tienes un momento para hablar rápido?'
-}
+local TEST_RANDOM_MESSAGES = {'Oye, ¿sigues disponible por la zona ahora mismo?',
+                              'Acabo de pasar por el taller y me acordé de ti.',
+                              '¿Me confirmas a qué hora quedamos al final?',
+                              'Te dejé un aviso pendiente hace un rato, revísalo cuando puedas.',
+                              '¡Qué locura de tarde por aquí! Todo en orden por ahora.',
+                              '¿Tienes un momento para hablar rápido?'}
 
 lib.callback.register('dp-phone:server:buildTestMessage', function(src, mode)
     local myNumber = getActiveNumber(src)
     if not myNumber then
-        return { ok = false, message = 'Necesitas una SIM activa.' }
+        return {
+            ok = false,
+            message = 'Necesitas una SIM activa.'
+        }
     end
 
     local text = TEST_RANDOM_MESSAGES[math.random(1, #TEST_RANDOM_MESSAGES)]
@@ -1881,20 +1889,23 @@ lib.callback.register('dp-phone:server:buildTestMessage', function(src, mode)
             JOIN dp_phone_message_group_members gm ON gm.group_id = g.id
             WHERE BINARY gm.member_number = BINARY ?
             ORDER BY RAND() LIMIT 1
-        ]], { myNumber })
+        ]], {myNumber})
 
         if groupRow then
             local senderRow = MySQL.single.await([[
                 SELECT member_number, name FROM dp_phone_message_group_members
                 WHERE group_id = ? AND BINARY member_number <> BINARY ?
                 ORDER BY RAND() LIMIT 1
-            ]], { groupRow.id, myNumber }) or { member_number = '555-0182-101', name = 'Sofía Ruiz' }
+            ]], {groupRow.id, myNumber}) or {
+                member_number = '555-0182-101',
+                name = 'Sofía Ruiz'
+            }
 
             local insertId = MySQL.insert.await([[
                 INSERT INTO dp_phone_message_group_messages
                     (group_id, sender_number, sender_name, message, delivery_status, created_at)
                 VALUES (?, ?, ?, ?, 'sent', NOW())
-            ]], { groupRow.id, senderRow.member_number, senderRow.name, text })
+            ]], {groupRow.id, senderRow.member_number, senderRow.name, text})
 
             if insertId then
                 return {
@@ -1922,10 +1933,8 @@ lib.callback.register('dp-phone:server:buildTestMessage', function(src, mode)
     end
 
     -- Chat privado 1 a 1: contacto guardado o número externo que exista como SIM
-    local contacts = MySQL.query.await(
-        'SELECT name, number FROM dp_phone_contacts WHERE sim_number = ? LIMIT 100',
-        { myNumber }
-    ) or {}
+    local contacts = MySQL.query.await('SELECT name, number FROM dp_phone_contacts WHERE sim_number = ? LIMIT 100',
+        {myNumber}) or {}
 
     local senderNumber
     local senderLabel
@@ -1944,10 +1953,13 @@ lib.callback.register('dp-phone:server:buildTestMessage', function(src, mode)
         INSERT INTO dp_phone_messages
             (sim_number, target_number, message, time, is_read, is_delivered)
         VALUES (?, ?, ?, NOW(), 0, 1)
-    ]], { senderNumber, myNumber, text })
+    ]], {senderNumber, myNumber, text})
 
     if not insertId then
-        return { ok = false, message = 'No se pudo guardar el mensaje en la base de datos.' }
+        return {
+            ok = false,
+            message = 'No se pudo guardar el mensaje en la base de datos.'
+        }
     end
 
     return {
@@ -2012,8 +2024,7 @@ lib.callback.register('dp-phone:server:saveContact', function(src, data)
 
     local id = tonumber(data.id)
     if id then
-        local exists = MySQL.scalar.await(
-            'SELECT 1 FROM dp_phone_contacts WHERE id = ? AND sim_number = ? LIMIT 1',
+        local exists = MySQL.scalar.await('SELECT 1 FROM dp_phone_contacts WHERE id = ? AND sim_number = ? LIMIT 1',
             {id, myNumber})
         if not exists then
             return {
@@ -2170,8 +2181,8 @@ lib.callback.register('dp-phone:server:getConversations', function(src)
     local membersByGroup = {}
     if #groupIds > 0 then
         local memberRows = MySQL.query.await(
-            ('SELECT group_id, member_number, name, role, avatar_url FROM dp_phone_message_group_members WHERE group_id IN (%s) AND is_owner = 0 ORDER BY id ASC')
-                :format(table.concat(placeholders, ',')), groupIds) or {}
+            ('SELECT group_id, member_number, name, role, avatar_url FROM dp_phone_message_group_members WHERE group_id IN (%s) AND is_owner = 0 ORDER BY id ASC'):format(
+                table.concat(placeholders, ',')), groupIds) or {}
         for _, member in ipairs(memberRows) do
             local groupId = tonumber(member.group_id)
             membersByGroup[groupId] = membersByGroup[groupId] or {}
@@ -2242,7 +2253,8 @@ lib.callback.register('dp-phone:server:getMessages', function(src, data)
     end
 
     -- Al abrir la conversación, lo recibido queda leído
-    MySQL.update.await('UPDATE dp_phone_messages SET is_read = 1, is_delivered = 1 WHERE sim_number = ? AND target_number = ? AND is_read = 0',
+    MySQL.update.await(
+        'UPDATE dp_phone_messages SET is_read = 1, is_delivered = 1 WHERE sim_number = ? AND target_number = ? AND is_read = 0',
         {other, myNumber})
 
     local senderSrc = #unreadIds > 0 and findOnlineByNumber(other) or nil
@@ -3347,16 +3359,33 @@ CreateThread(function()
             `id` int(11) NOT NULL AUTO_INCREMENT,
             `citizenid` varchar(60) NOT NULL,
             `alias` varchar(20) NOT NULL,
+            `password_hash` varchar(128) DEFAULT NULL,
+            `active_imei` varchar(50) DEFAULT NULL,
             `bio` varchar(140) NOT NULL DEFAULT '',
             `badge` varchar(40) NOT NULL DEFAULT 'MODO FANTASMA ACTIVO',
             `ephemeral_hours` int(11) NOT NULL DEFAULT 24,
             `created_at` timestamp NULL DEFAULT current_timestamp(),
-            `updated_at` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+            `updated_at` timestamp NULL DEFAULT current_timestamp() ON UPDATE CURRENT_TIMESTAMP,
             PRIMARY KEY (`id`),
             UNIQUE KEY `uq_dc_profile_citizen` (`citizenid`),
-            UNIQUE KEY `uq_dc_profile_alias` (`alias`)
+            UNIQUE KEY `uq_dc_profile_alias` (`alias`),
+            KEY `idx_dc_profile_imei` (`active_imei`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
     ]])
+
+    if not columnExists('dp_phone_darkchat_profiles', 'password_hash') then
+        MySQL.query.await(
+            'ALTER TABLE `dp_phone_darkchat_profiles` ADD COLUMN `password_hash` varchar(128) DEFAULT NULL')
+    end
+    if not columnExists('dp_phone_darkchat_profiles', 'active_imei') then
+        MySQL.query.await('ALTER TABLE `dp_phone_darkchat_profiles` ADD COLUMN `active_imei` varchar(50) DEFAULT NULL')
+    end
+    if (MySQL.scalar.await([[
+        SELECT COUNT(*) FROM information_schema.STATISTICS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dp_phone_darkchat_profiles' AND INDEX_NAME = 'uq_dc_profile_citizen'
+    ]]) or 0) > 0 then
+        MySQL.query.await('ALTER TABLE `dp_phone_darkchat_profiles` DROP INDEX `uq_dc_profile_citizen`')
+    end
 
     MySQL.query.await([[
         CREATE TABLE IF NOT EXISTS `dp_phone_darkchat_chats` (
@@ -3500,27 +3529,29 @@ local function dcGenerateAlias()
 end
 
 -- Perfil del jugador (se crea solo la primera vez). Exige tener el móvil abierto y desbloqueado.
-local function dcGetProfile(src)
-    if not getUsableActiveImei(src) then
-        return nil, 'Desbloquea el móvil para usar DarkChat.'
+local function dcGetSessionProfile(src)
+    local imei = getUsableActiveImei(src)
+    if not imei then
+        return nil, imei, 'Desbloquea el móvil para usar DarkChat.'
     end
     local Player = QBCore.Functions.GetPlayer(src)
     if not Player then
-        return nil, 'Jugador no válido.'
+        return nil, imei, 'Jugador no válido.'
     end
-    local citizenid = Player.PlayerData.citizenid
-    local profile = MySQL.single.await('SELECT * FROM dp_phone_darkchat_profiles WHERE citizenid = ? LIMIT 1',
-        {citizenid})
-    if profile then
-        return profile
-    end
-    MySQL.insert.await('INSERT IGNORE INTO dp_phone_darkchat_profiles (citizenid, alias) VALUES (?, ?)',
-        {citizenid, dcGenerateAlias()})
-    profile = MySQL.single.await('SELECT * FROM dp_phone_darkchat_profiles WHERE citizenid = ? LIMIT 1', {citizenid})
+
+    local profile = MySQL.single.await('SELECT * FROM dp_phone_darkchat_profiles WHERE active_imei = ? LIMIT 1', {imei})
     if not profile then
-        return nil, 'No se pudo crear tu perfil. Inténtalo de nuevo.'
+        return nil, imei, nil
     end
-    return profile
+    return profile, imei, nil
+end
+
+local function dcSimpleHash(text)
+    local h = 2166136261
+    for i = 1, #text do
+        h = ((h ~ string.byte(text, i)) * 16777619) % 4294967296
+    end
+    return tostring(h)
 end
 
 local function dcProfileToClient(profile)
@@ -3820,11 +3851,11 @@ end
 local function dcRegister(name, handler)
     lib.callback.register('dp-phone:server:' .. name, function(src, data)
         data = type(data) == 'table' and data or {}
-        local profile, err = dcGetProfile(src)
-        if not profile then
+        local profile, _, err = dcGetSessionProfile(src)
+        if not profile and name ~= 'dcBootstrap' then
             return {
                 ok = false,
-                message = err or 'No disponible.'
+                message = err or 'Inicia sesión con tu alias primero.'
             }
         end
         if rateLimited(src, 'dc_' .. name, DC_RATE[name] or 250) then
@@ -3848,7 +3879,31 @@ end
 -- ----------------------------------------------------------
 -- Callbacks (los llama la interfaz a través de cl_main.lua)
 -- ----------------------------------------------------------
-dcRegister('dcBootstrap', function(_, profile)
+dcRegister('dcBootstrap', function(src, _)
+    local imei = getUsableActiveImei(src)
+    if not imei then
+        return {
+            ok = false,
+            message = 'Desbloquea el móvil para usar DarkChat.'
+        }
+    end
+    local profile = MySQL.single.await('SELECT * FROM dp_phone_darkchat_profiles WHERE active_imei = ? LIMIT 1', {imei})
+    if not profile then
+        return {
+            ok = true,
+            needsAlias = true,
+            profile = {
+                id = 0,
+                alias = '',
+                bio = '',
+                stealthBadge = 'MODO FANTASMA ACTIVO',
+                ephemeralHours = 24
+            },
+            chats = {},
+            broadcasts = {}
+        }
+    end
+
     local chats = {}
     local rows = MySQL.query.await(DC_CHAT_SELECT ..
                                        ' WHERE m.profile_id = ? ORDER BY COALESCE(last_ts, created_ts) DESC, c.id DESC',
@@ -3858,9 +3913,119 @@ dcRegister('dcBootstrap', function(_, profile)
     end
     return {
         ok = true,
+        needsAlias = false,
         profile = dcProfileToClient(profile),
         chats = chats,
         broadcasts = dcGetBroadcasts(profile)
+    }
+end)
+
+lib.callback.register('dp-phone:server:dcRegisterAlias', function(src, data)
+    local imei = getUsableActiveImei(src)
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not imei or not Player or type(data) ~= 'table' then
+        return {
+            ok = false,
+            message = 'Desbloquea el móvil primero.'
+        }
+    end
+
+    local alias = dcCleanAlias(data.alias)
+    local pass = type(data.password) == 'string' and data.password:match('^%s*(.-)%s*$') or ''
+    if not alias then
+        return {
+            ok = false,
+            message = 'Alias no válido (3-20 caracteres: A-Z, 0-9, _ o -).'
+        }
+    end
+    if #pass < 4 or #pass > 32 then
+        return {
+            ok = false,
+            message = 'La contraseña debe tener entre 4 y 32 caracteres.'
+        }
+    end
+
+    local confirmPass = type(data.confirmPassword) == 'string' and data.confirmPassword:match('^%s*(.-)%s*$') or pass
+    if pass ~= confirmPass then
+        return {
+            ok = false,
+            message = 'Las contraseñas no coinciden.'
+        }
+    end
+
+    if MySQL.scalar.await('SELECT 1 FROM dp_phone_darkchat_profiles WHERE alias = ? LIMIT 1', {alias}) then
+        return {
+            ok = false,
+            message = 'Ese alias ya está registrado.'
+        }
+    end
+
+    local citizenid = Player.PlayerData.citizenid
+    local hash = dcSimpleHash(alias .. ':' .. pass)
+
+    MySQL.update.await('UPDATE dp_phone_darkchat_profiles SET active_imei = NULL WHERE active_imei = ?', {imei})
+
+    local insertedId = MySQL.insert.await([[
+        INSERT INTO dp_phone_darkchat_profiles (citizenid, alias, password_hash, active_imei)
+        VALUES (?, ?, ?, ?)
+    ]], {citizenid, alias, hash, imei})
+
+    if not insertedId then
+        return {
+            ok = false,
+            message = 'No se pudo guardar el alias en la base de datos.'
+        }
+    end
+
+    local profile = MySQL.single.await('SELECT * FROM dp_phone_darkchat_profiles WHERE id = ? LIMIT 1', {insertedId})
+    return {
+        ok = profile ~= nil,
+        profile = profile and dcProfileToClient(profile) or nil
+    }
+end)
+
+lib.callback.register('dp-phone:server:dcLoginAlias', function(src, data)
+    local imei = getUsableActiveImei(src)
+    if not imei or type(data) ~= 'table' then
+        return {
+            ok = false,
+            message = 'Desbloquea el móvil primero.'
+        }
+    end
+
+    local alias = dcCleanAlias(data.alias)
+    local pass = type(data.password) == 'string' and data.password:match('^%s*(.-)%s*$') or ''
+    if not alias or pass == '' then
+        return {
+            ok = false,
+            message = 'Introduce tu alias y contraseña.'
+        }
+    end
+
+    local row = MySQL.single.await('SELECT * FROM dp_phone_darkchat_profiles WHERE alias = ? LIMIT 1', {alias})
+    if not row or not row.password_hash or row.password_hash ~= dcSimpleHash(alias .. ':' .. pass) then
+        return {
+            ok = false,
+            message = 'Alias o contraseña incorrectos.'
+        }
+    end
+
+    MySQL.update.await('UPDATE dp_phone_darkchat_profiles SET active_imei = ? WHERE id = ?', {imei, row.id})
+
+    local updated = MySQL.single.await('SELECT * FROM dp_phone_darkchat_profiles WHERE id = ? LIMIT 1', {row.id})
+    return {
+        ok = true,
+        profile = dcProfileToClient(updated)
+    }
+end)
+
+lib.callback.register('dp-phone:server:dcLogoutAlias', function(src, _)
+    local imei = getUsableActiveImei(src)
+    if imei then
+        MySQL.update.await('UPDATE dp_phone_darkchat_profiles SET active_imei = NULL WHERE active_imei = ?', {imei})
+    end
+    return {
+        ok = true
     }
 end)
 
@@ -4520,3 +4685,1636 @@ dcRegister('dcAddMember', function(_, profile, data)
         chat = dcLoadChat(profile, chatId, false)
     }
 end)
+
+-- ==========================================================================
+-- CORREO ELECTRÓNICO (DP-MAIL · ASOCIADO AL IMEI, MULTICUENTA, PLANTILLAS)
+-- ==========================================================================
+local MAIL_DOMAIN = '@dpmail.com'
+local MAIL_VALID_TYPES = { personal = true, company = true }
+
+local MAIL_BANNED_TERMS = {
+    -- Español
+    'puta','puto','puton','putita','hijoep','hijodeputa','hdp','gilipollas','cabron','cabrona',
+    'maricon','marica','subnormal','retrasado','imbecil','idiota','estupido','pendejo','pendeja',
+    'chinga','chingar','verga','polla','coño','cono','joder','follar','zorra','perra','malparido',
+    'gonorrea','culero','boludo','pelotudo','forro','mierda','carajo','bastardo','tarado','baboso',
+    'capullo','mamaguevo','mamon','ojete','chupapollas','comepinga','pinga','pichula','weon','conchetumare',
+    -- Inglés
+    'fuck','fucker','fucking','shit','bitch','asshole','bastard','dick','cock','pussy','cunt',
+    'whore','slut','faggot','fag','nigger','nigga','retard','motherfucker','bullshit','wanker',
+    'twat','prick','bollocks','douche','crap','kys','nazi','hitler',
+    -- Francés / Portugués / Italiano / Alemán
+    'putain','merde','salope','connard','encule','fdp','porra','caralho','fodase','buceta','viado',
+    'vaffanculo','stronzo','cazzo','puttana','coglione','scheisse','arschloch','hurensohn','fotze','wichser'
+}
+
+local function mailNormalizeLeet(str)
+    local s = tostring(str or ''):lower()
+    s = s:gsub('á','a'):gsub('à','a'):gsub('ä','a'):gsub('â','a')
+         :gsub('é','e'):gsub('è','e'):gsub('ë','e'):gsub('ê','e')
+         :gsub('í','i'):gsub('ì','i'):gsub('ï','i'):gsub('î','i')
+         :gsub('ó','o'):gsub('ò','o'):gsub('ö','o'):gsub('ô','o')
+         :gsub('ú','u'):gsub('ù','u'):gsub('ü','u'):gsub('û','u')
+         :gsub('ñ','n')
+         :gsub('0','o'):gsub('1','i'):gsub('3','e'):gsub('4','a'):gsub('5','s'):gsub('7','t')
+         :gsub('[^a-z]', '')
+    return s
+end
+
+local function mailContainsProfanity(str)
+    local clean = mailNormalizeLeet(str)
+    if clean == '' then
+        return false
+    end
+    for _, term in ipairs(MAIL_BANNED_TERMS) do
+        if clean:find(term, 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
+local function mailHashPassword(email, password)
+    local s = ('dpmail_v1:%s:%s:ifruit'):format(tostring(email or ''):lower(), tostring(password or ''))
+    local h1, h2 = 5381, 2166136261
+    for i = 1, #s do
+        local b = string.byte(s, i)
+        h1 = ((h1 * 33) + b) % 4294967296
+        h2 = ((h2 ~ b) * 16777619) % 4294967296
+    end
+    return ('%08x%08x'):format(h1, h2)
+end
+
+local function mailNormalizeLocalPart(raw)
+    local s = tostring(raw or ''):lower():gsub('%s+', '')
+    s = s:gsub('@.*$', '')
+    if #s < 2 or #s > 36 then
+        return nil
+    end
+    if not s:match('^[a-z0-9._%-]+$') then
+        return nil
+    end
+    if s:sub(1, 1) == '.' or s:sub(-1) == '.' or s:find('%.%.') then
+        return nil
+    end
+    return s
+end
+
+local function mailNormalizeEmail(raw)
+    local s = tostring(raw or ''):lower():gsub('%s+', '')
+    if s == '' then
+        return nil
+    end
+    if not s:find('@', 1, true) then
+        local lp = mailNormalizeLocalPart(s)
+        return lp and (lp .. MAIL_DOMAIN) or nil
+    end
+    local lp, dom = s:match('^([^@]+)@([^@]+)$')
+    if not lp or not dom or dom ~= 'dpmail.com' then
+        return nil
+    end
+    lp = mailNormalizeLocalPart(lp)
+    return lp and (lp .. MAIL_DOMAIN) or nil
+end
+
+local function mailResolveImei(src, data)
+    local active = getUsableActiveImei(src)
+    if active and active ~= '' then
+        return tostring(active)
+    end
+    if type(data) == 'table' and type(data.imei) == 'string' and data.imei ~= '' then
+        return data.imei
+    end
+    return nil
+end
+
+local function mailGetSimForImei(imei)
+    if not imei then
+        return nil
+    end
+    local row = MySQL.single.await('SELECT sim_number FROM dp_phone_sim WHERE imei = ? LIMIT 1', { imei })
+    return row and row.sim_number or nil
+end
+
+local function mailGetSessions(imei)
+    if not imei then
+        return {}
+    end
+    return MySQL.query.await([[
+        SELECT s.id AS session_id, s.is_active, a.id AS account_id, a.email, a.display_name, a.account_type
+        FROM dp_phone_mail_sessions s
+        INNER JOIN dp_phone_mail_accounts a ON a.id = s.account_id
+        WHERE s.imei = ?
+        ORDER BY s.is_active DESC, s.added_at ASC
+    ]], { imei }) or {}
+end
+
+local function mailGetActiveAccount(imei)
+    local sessions = mailGetSessions(imei)
+    for _, s in ipairs(sessions) do
+        if dbBool(s.is_active) then
+            return s, sessions
+        end
+    end
+    if sessions[1] then
+        MySQL.update.await('UPDATE dp_phone_mail_sessions SET is_active = 1 WHERE id = ?', { sessions[1].session_id })
+        sessions[1].is_active = 1
+        return sessions[1], sessions
+    end
+    return nil, sessions
+end
+
+local function mailDecodeJsonArray(raw)
+    if type(raw) == 'table' then
+        return raw
+    end
+    if type(raw) ~= 'string' or raw == '' then
+        return {}
+    end
+    local ok, decoded = pcall(json.decode, raw)
+    return (ok and type(decoded) == 'table') and decoded or {}
+end
+
+local function mailLoadPayload(src, imei)
+    local active, sessions = mailGetActiveAccount(imei)
+    if not active then
+        return {
+            ok = true,
+            authenticated = false,
+            imei = imei,
+            sessions = {},
+            activeAccount = nil,
+            messages = {},
+            contacts = {},
+            gallery = {},
+            templates = {}
+        }
+    end
+
+    local rows = MySQL.query.await([[
+        SELECT
+            b.id AS box_id,
+            b.folder,
+            b.is_read,
+            b.is_starred,
+            m.id AS message_id,
+            m.sender_email,
+            COALESCE(sa.display_name, m.sender_email) AS sender_name,
+            COALESCE(sa.account_type, 'personal') AS sender_type,
+            m.recipients_json,
+            m.subject,
+            m.body,
+            m.attachments_json,
+            m.is_draft,
+            DATE_FORMAT(m.created_at, '%Y-%m-%dT%H:%i:%sZ') AS created_at
+        FROM dp_phone_mail_boxes b
+        INNER JOIN dp_phone_mail_messages m ON m.id = b.message_id
+        LEFT JOIN dp_phone_mail_accounts sa ON sa.email = m.sender_email
+        WHERE b.owner_email = ? AND b.deleted_at IS NULL
+        ORDER BY m.created_at DESC, b.id DESC
+        LIMIT 200
+    ]], { active.email }) or {}
+
+    local messages = {}
+    for _, r in ipairs(rows) do
+        messages[#messages + 1] = {
+            boxId = r.box_id,
+            messageId = r.message_id,
+            folder = r.folder,
+            isRead = dbBool(r.is_read),
+            isStarred = dbBool(r.is_starred),
+            senderEmail = r.sender_email,
+            senderName = r.sender_name,
+            senderType = r.sender_type,
+            recipients = mailDecodeJsonArray(r.recipients_json),
+            subject = r.subject or '(Sin asunto)',
+            body = r.body or '',
+            attachments = mailDecodeJsonArray(r.attachments_json),
+            isDraft = dbBool(r.is_draft),
+            createdAt = r.created_at
+        }
+    end
+
+    local simNumber = mailGetSimForImei(imei)
+    local contacts = {}
+    if simNumber then
+        local cRows = MySQL.query.await([[
+            SELECT id, name, number, avatar_url, email
+            FROM dp_phone_contacts
+            WHERE sim_number = ? AND email IS NOT NULL AND TRIM(email) != ''
+            ORDER BY name ASC
+        ]], { simNumber }) or {}
+        for _, c in ipairs(cRows) do
+            contacts[#contacts + 1] = {
+                id = c.id,
+                name = c.name,
+                number = c.number,
+                avatar = c.avatar_url or '',
+                email = c.email
+            }
+        end
+    end
+
+    local galleryRows = MySQL.query.await([[
+        SELECT id, image_url, DATE_FORMAT(date, '%Y-%m-%d %H:%i') AS date_label
+        FROM dp_phone_gallery
+        WHERE imei = ?
+        ORDER BY id DESC
+        LIMIT 60
+    ]], { imei }) or {}
+
+    local templates = MySQL.query.await([[
+        SELECT id, name, subject, body
+        FROM dp_phone_mail_templates
+        WHERE owner_email = ?
+        ORDER BY id DESC
+    ]], { active.email }) or {}
+
+    local cleanSessions = {}
+    for _, s in ipairs(sessions) do
+        cleanSessions[#cleanSessions + 1] = {
+            sessionId = s.session_id,
+            accountId = s.account_id,
+            email = s.email,
+            displayName = s.display_name,
+            accountType = s.account_type,
+            isActive = dbBool(s.is_active)
+        }
+    end
+
+    return {
+        ok = true,
+        authenticated = true,
+        imei = imei,
+        sessions = cleanSessions,
+        activeAccount = {
+            accountId = active.account_id,
+            email = active.email,
+            displayName = active.display_name,
+            accountType = active.account_type
+        },
+        messages = messages,
+        contacts = contacts,
+        gallery = galleryRows,
+        templates = templates
+    }
+end
+
+local function mailNotifyOnlineRecipient(recipientEmail, senderEmail, senderName, subject, snippet)
+    local sessRows = MySQL.query.await([[
+        SELECT s.imei
+        FROM dp_phone_mail_sessions s
+        INNER JOIN dp_phone_mail_accounts a ON a.id = s.account_id
+        WHERE a.email = ?
+    ]], { recipientEmail }) or {}
+
+    local notifiedSrc = {}
+    for _, row in ipairs(sessRows) do
+        local targetSrc = getPlayerSrcByImei(row.imei)
+        if targetSrc and not notifiedSrc[targetSrc] then
+            notifiedSrc[targetSrc] = true
+            TriggerClientEvent('dp-phone:client:newMail', targetSrc, {
+                recipient_email = recipientEmail,
+                sender_email = senderEmail,
+                sender_name = senderName,
+                subject = subject,
+                snippet = snippet
+            })
+            SendPhoneNotification(
+                targetSrc,
+                senderName or senderEmail,
+                ('%s — %s'):format(subject, snippet),
+                'Correo',
+                'mail',
+                nil,
+                5000
+            )
+        end
+    end
+end
+
+local function mailDeliverInternal(senderEmail, recipientEmails, subject, body, attachments)
+    local cleanRecipients = {}
+    local validRecipients = {}
+    local seen = {}
+    for _, raw in ipairs(recipientEmails or {}) do
+        local em = mailNormalizeEmail(raw)
+        if em and not seen[em] then
+            seen[em] = true
+            cleanRecipients[#cleanRecipients + 1] = em
+            local exists = MySQL.single.await('SELECT id, email FROM dp_phone_mail_accounts WHERE email = ? LIMIT 1', { em })
+            if exists then
+                validRecipients[#validRecipients + 1] = em
+            end
+        end
+    end
+
+    if #validRecipients == 0 then
+        return false, 'Ninguno de los destinatarios existe en @dpmail.com.'
+    end
+
+    local safeSubject = tostring(subject or ''):gsub('^%s+', ''):gsub('%s+$', '')
+    if safeSubject == '' then
+        safeSubject = '(Sin asunto)'
+    end
+    if #safeSubject > 160 then
+        safeSubject = safeSubject:sub(1, 160)
+    end
+
+    local safeBody = tostring(body or '')
+    if #safeBody > 12000 then
+        safeBody = safeBody:sub(1, 12000)
+    end
+
+    local safeAttach = {}
+    if type(attachments) == 'table' then
+        for i = 1, math.min(#attachments, 5) do
+            local att = attachments[i]
+            if type(att) == 'table' then
+                safeAttach[#safeAttach + 1] = {
+                    kind = tostring(att.kind or 'document'),
+                    title = tostring(att.title or 'Adjunto'):sub(1, 120),
+                    url = att.url and tostring(att.url):sub(1, 512) or nil,
+                    code = att.code and tostring(att.code):sub(1, 40) or nil,
+                    docType = att.docType and tostring(att.docType):sub(1, 30) or nil,
+                    content = att.content and tostring(att.content):sub(1, 4000) or nil
+                }
+            end
+        end
+    end
+
+    local msgId = MySQL.insert.await([[
+        INSERT INTO dp_phone_mail_messages (sender_email, recipients_json, subject, body, attachments_json, is_draft)
+        VALUES (?, ?, ?, ?, ?, 0)
+    ]], {
+        senderEmail,
+        json.encode(validRecipients),
+        safeSubject,
+        safeBody,
+        json.encode(safeAttach)
+    })
+
+    if not msgId then
+        return false, 'No se pudo guardar el correo.'
+    end
+
+    MySQL.insert.await([[
+        INSERT INTO dp_phone_mail_boxes (message_id, owner_email, folder, is_read, is_starred)
+        VALUES (?, ?, 'sent', 1, 0)
+    ]], { msgId, senderEmail })
+
+    local senderRow = MySQL.single.await('SELECT display_name FROM dp_phone_mail_accounts WHERE email = ? LIMIT 1', { senderEmail })
+    local senderName = (senderRow and senderRow.display_name) or senderEmail
+    local snippet = safeBody:gsub('%s+', ' '):sub(1, 90)
+
+    for _, rec in ipairs(validRecipients) do
+        MySQL.insert.await([[
+            INSERT INTO dp_phone_mail_boxes (message_id, owner_email, folder, is_read, is_starred)
+            VALUES (?, ?, 'inbox', 0, 0)
+        ]], { msgId, rec })
+        mailNotifyOnlineRecipient(rec, senderEmail, senderName, safeSubject, snippet)
+    end
+
+    return true, msgId, validRecipients
+end
+
+MySQL.ready(function()
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_mail_accounts` (
+            `id` int(11) NOT NULL AUTO_INCREMENT,
+            `email` varchar(120) NOT NULL UNIQUE,
+            `display_name` varchar(80) NOT NULL,
+            `account_type` varchar(20) NOT NULL DEFAULT 'personal',
+            `password_hash` varchar(128) NOT NULL,
+            `created_at` timestamp NULL DEFAULT current_timestamp(),
+            PRIMARY KEY (`id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_mail_sessions` (
+            `id` int(11) NOT NULL AUTO_INCREMENT,
+            `imei` varchar(64) NOT NULL,
+            `account_id` int(11) NOT NULL,
+            `is_active` tinyint(1) NOT NULL DEFAULT 1,
+            `added_at` timestamp NULL DEFAULT current_timestamp(),
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `uniq_mail_imei_acc` (`imei`, `account_id`),
+            KEY `idx_mail_sessions_imei` (`imei`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_mail_messages` (
+            `id` int(11) NOT NULL AUTO_INCREMENT,
+            `sender_email` varchar(120) NOT NULL,
+            `recipients_json` LONGTEXT NOT NULL,
+            `subject` varchar(180) NOT NULL,
+            `body` LONGTEXT NOT NULL,
+            `attachments_json` LONGTEXT DEFAULT NULL,
+            `is_draft` tinyint(1) NOT NULL DEFAULT 0,
+            `created_at` timestamp NULL DEFAULT current_timestamp(),
+            PRIMARY KEY (`id`),
+            KEY `idx_mail_msg_sender` (`sender_email`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_mail_boxes` (
+            `id` int(11) NOT NULL AUTO_INCREMENT,
+            `message_id` int(11) NOT NULL,
+            `owner_email` varchar(120) NOT NULL,
+            `folder` varchar(20) NOT NULL DEFAULT 'inbox',
+            `is_read` tinyint(1) NOT NULL DEFAULT 0,
+            `is_starred` tinyint(1) NOT NULL DEFAULT 0,
+            `deleted_at` timestamp NULL DEFAULT NULL,
+            PRIMARY KEY (`id`),
+            KEY `idx_mail_box_owner` (`owner_email`, `folder`),
+            KEY `idx_mail_box_msg` (`message_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_mail_templates` (
+            `id` int(11) NOT NULL AUTO_INCREMENT,
+            `owner_email` varchar(120) NOT NULL,
+            `name` varchar(80) NOT NULL,
+            `subject` varchar(180) DEFAULT '',
+            `body` LONGTEXT NOT NULL,
+            `created_at` timestamp NULL DEFAULT current_timestamp(),
+            PRIMARY KEY (`id`),
+            KEY `idx_mail_tpl_owner` (`owner_email`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ]])
+
+    -- Cuentas ficticias de prueba (idempotente)
+    local demoAccounts = {
+        { 'ayuntamiento@dpmail.com', 'Ayuntamiento de Los Santos', 'company', 'ayto1234' },
+        { 'soporte@dpmail.com', 'Soporte iFruit Cloud', 'company', 'soporte1234' },
+        { 'elena.morales@dpmail.com', 'Elena Morales', 'personal', 'elena1234' }
+    }
+    for _, acc in ipairs(demoAccounts) do
+        MySQL.insert.await([[
+            INSERT IGNORE INTO dp_phone_mail_accounts (email, display_name, account_type, password_hash)
+            VALUES (?, ?, ?, ?)
+        ]], { acc[1], acc[2], acc[3], mailHashPassword(acc[1], acc[4]) })
+    end
+end)
+
+lib.callback.register('dp-phone:server:mailBootstrap', function(src, data)
+    local imei = mailResolveImei(src, data)
+    if not imei then
+        return { ok = false, message = 'No se detectó el IMEI del teléfono.' }
+    end
+    return mailLoadPayload(src, imei)
+end)
+
+lib.callback.register('dp-phone:server:mailRegister', function(src, data)
+    local imei = mailResolveImei(src, data)
+    if not imei then
+        return { ok = false, message = 'No se detectó el IMEI del teléfono.' }
+    end
+    local rawUser = tostring((data and data.username) or '')
+    if rawUser:find('%s') or rawUser:find('[^a-zA-Z0-9]') then
+        return {
+            ok = false,
+            field = 'user',
+            message = 'No puede contener espacios ni símbolos (solo letras y números).'
+        }
+    end
+    if rawUser:match('^[0-9]') then
+        return {
+            ok = false,
+            field = 'user',
+            message = 'El correo no puede empezar por un número.'
+        }
+    end
+    local localPart = rawUser:lower()
+    if #localPart < 10 or #localPart > 36 then
+        return {
+            ok = false,
+            field = 'user',
+            message = 'El correo debe tener entre 10 y 36 caracteres.'
+        }
+    end
+    if mailContainsProfanity(localPart) then
+        return {
+            ok = false,
+            field = 'user',
+            message = 'No se permiten insultos ni lenguaje ofensivo en el correo.'
+        }
+    end
+    if mailContainsProfanity(data and data.displayName) then
+        return {
+            ok = false,
+            field = 'display',
+            message = 'No se permiten insultos ni lenguaje ofensivo en el nombre visible.'
+        }
+    end
+    local password = tostring((data and data.password) or '')
+    local confirm = tostring((data and data.confirmPassword) or '')
+    if #password < 4 then
+        return { ok = false, field = 'pass', message = 'La contraseña debe tener al menos 4 caracteres.' }
+    end
+    if password ~= confirm then
+        return { ok = false, field = 'confirm', message = 'Las contraseñas no coinciden.' }
+    end
+
+    local accType = tostring((data and data.accountType) or 'personal'):lower()
+    if not MAIL_VALID_TYPES[accType] then
+        accType = 'personal'
+    end
+
+    local email = localPart .. MAIL_DOMAIN
+    local exists = MySQL.single.await('SELECT id FROM dp_phone_mail_accounts WHERE email = ? LIMIT 1', { email })
+    if exists then
+        return { ok = false, field = 'user', message = 'Ya existe una cuenta con ese correo. Inicia sesión o elige otro nombre.' }
+    end
+
+    local displayName = tostring((data and data.displayName) or ''):gsub('^%s+', ''):gsub('%s+$', '')
+    if displayName == '' then
+        displayName = localPart:gsub('[._%-]+', ' '):gsub('(%a)([%w]*)', function(a, b)
+            return a:upper() .. b
+        end)
+    end
+    if #displayName > 60 then
+        displayName = displayName:sub(1, 60)
+    end
+
+    local accId = MySQL.insert.await([[
+        INSERT INTO dp_phone_mail_accounts (email, display_name, account_type, password_hash)
+        VALUES (?, ?, ?, ?)
+    ]], { email, displayName, accType, mailHashPassword(email, password) })
+
+    if not accId then
+        return { ok = false, message = 'Error creando la cuenta de correo.' }
+    end
+
+    MySQL.update.await('UPDATE dp_phone_mail_sessions SET is_active = 0 WHERE imei = ?', { imei })
+    MySQL.insert.await([[
+        INSERT INTO dp_phone_mail_sessions (imei, account_id, is_active)
+        VALUES (?, ?, 1)
+        ON DUPLICATE KEY UPDATE is_active = 1
+    ]], { imei, accId })
+
+    -- Correo de bienvenida automático desde soporte@dpmail.com
+    mailDeliverInternal(
+        'soporte@dpmail.com',
+        { email },
+        'Bienvenido a DP-Mail · Tu buzón está listo',
+        ('Hola %s,\n\nTu cuenta %s ha quedado vinculada a este dispositivo (IMEI).\n\nPuedes enviar y recibir correos, adjuntar documentos de Archivos o fotos de Galería, crear plantillas propias y usar varias cuentas simultáneas.\n\nCuentas de prueba disponibles en el servidor:\n- ayuntamiento@dpmail.com\n- soporte@dpmail.com\n- elena.morales@dpmail.com\n\n— Equipo iFruit Cloud'):format(displayName, email),
+        {}
+    )
+
+    return mailLoadPayload(src, imei)
+end)
+
+lib.callback.register('dp-phone:server:mailLogin', function(src, data)
+    local imei = mailResolveImei(src, data)
+    if not imei then
+        return { ok = false, message = 'No se detectó el IMEI del teléfono.' }
+    end
+    local rawEmail = tostring((data and data.email) or '')
+    local email = mailNormalizeEmail(rawEmail)
+    local password = tostring((data and data.password) or '')
+    if not email then
+        return { ok = false, field = 'email', message = 'No existe ninguna cuenta con ese correo.' }
+    end
+    if password == '' then
+        return { ok = false, field = 'password', message = 'Introduce tu contraseña.' }
+    end
+
+    local acc = MySQL.single.await('SELECT id, email, password_hash FROM dp_phone_mail_accounts WHERE email = ? LIMIT 1', { email })
+    if not acc then
+        return { ok = false, field = 'email', message = 'No existe ninguna cuenta con ese correo.' }
+    end
+    if acc.password_hash ~= mailHashPassword(email, password) then
+        return { ok = false, field = 'password', message = 'Contraseña incorrecta.' }
+    end
+
+    MySQL.update.await('UPDATE dp_phone_mail_sessions SET is_active = 0 WHERE imei = ?', { imei })
+    MySQL.insert.await([[
+        INSERT INTO dp_phone_mail_sessions (imei, account_id, is_active)
+        VALUES (?, ?, 1)
+        ON DUPLICATE KEY UPDATE is_active = 1
+    ]], { imei, acc.id })
+
+    return mailLoadPayload(src, imei)
+end)
+
+lib.callback.register('dp-phone:server:mailSwitchAccount', function(src, data)
+    local imei = mailResolveImei(src, data)
+    local accountId = tonumber(data and data.accountId)
+    if not imei or not accountId then
+        return { ok = false, message = 'Cuenta no válida.' }
+    end
+    local sess = MySQL.single.await('SELECT id FROM dp_phone_mail_sessions WHERE imei = ? AND account_id = ? LIMIT 1', { imei, accountId })
+    if not sess then
+        return { ok = false, message = 'Esa sesión no está vinculada a este dispositivo.' }
+    end
+    MySQL.update.await('UPDATE dp_phone_mail_sessions SET is_active = 0 WHERE imei = ?', { imei })
+    MySQL.update.await('UPDATE dp_phone_mail_sessions SET is_active = 1 WHERE id = ?', { sess.id })
+    return mailLoadPayload(src, imei)
+end)
+
+lib.callback.register('dp-phone:server:mailLogout', function(src, data)
+    local imei = mailResolveImei(src, data)
+    if not imei then
+        return { ok = false, message = 'No se detectó el IMEI.' }
+    end
+    if data and data.logoutAll then
+        MySQL.query.await('DELETE FROM dp_phone_mail_sessions WHERE imei = ?', { imei })
+    else
+        local targetAccountId = tonumber(data and data.accountId)
+        if not targetAccountId then
+            local active = mailGetActiveAccount(imei)
+            targetAccountId = active and active.account_id or nil
+        end
+        if targetAccountId then
+            MySQL.query.await('DELETE FROM dp_phone_mail_sessions WHERE imei = ? AND account_id = ?', { imei, targetAccountId })
+        end
+    end
+    return mailLoadPayload(src, imei)
+end)
+
+lib.callback.register('dp-phone:server:mailSend', function(src, data)
+    local imei = mailResolveImei(src, data)
+    local active = mailGetActiveAccount(imei)
+    if not active then
+        return { ok = false, message = 'Debes iniciar sesión primero.' }
+    end
+
+    local recipients = type(data and data.recipients) == 'table' and data.recipients or {}
+    local ok, resOrErr = mailDeliverInternal(active.email, recipients, data.subject, data.body, data.attachments)
+    if not ok then
+        return { ok = false, message = resOrErr }
+    end
+
+    if data and data.draftBoxId then
+        MySQL.update.await('UPDATE dp_phone_mail_boxes SET deleted_at = NOW() WHERE id = ? AND owner_email = ? AND folder = "drafts"', {
+            tonumber(data.draftBoxId), active.email
+        })
+    end
+
+    local payload = mailLoadPayload(src, imei)
+    payload.sentOk = true
+    return payload
+end)
+
+lib.callback.register('dp-phone:server:mailSaveDraft', function(src, data)
+    local imei = mailResolveImei(src, data)
+    local active = mailGetActiveAccount(imei)
+    if not active then
+        return { ok = false, message = 'Debes iniciar sesión primero.' }
+    end
+
+    local recipients = type(data and data.recipients) == 'table' and data.recipients or {}
+    local subject = tostring((data and data.subject) or '(Sin asunto)'):sub(1, 160)
+    local body = tostring((data and data.body) or ''):sub(1, 12000)
+    local attachments = type(data and data.attachments) == 'table' and data.attachments or {}
+    local draftBoxId = tonumber(data and data.draftBoxId)
+
+    if draftBoxId then
+        local box = MySQL.single.await('SELECT message_id FROM dp_phone_mail_boxes WHERE id = ? AND owner_email = ? AND folder = "drafts" LIMIT 1', {
+            draftBoxId, active.email
+        })
+        if box then
+            MySQL.update.await([[
+                UPDATE dp_phone_mail_messages
+                SET recipients_json = ?, subject = ?, body = ?, attachments_json = ?, created_at = NOW()
+                WHERE id = ?
+            ]], { json.encode(recipients), subject, body, json.encode(attachments), box.message_id })
+            return mailLoadPayload(src, imei)
+        end
+    end
+
+    local msgId = MySQL.insert.await([[
+        INSERT INTO dp_phone_mail_messages (sender_email, recipients_json, subject, body, attachments_json, is_draft)
+        VALUES (?, ?, ?, ?, ?, 1)
+    ]], { active.email, json.encode(recipients), subject, body, json.encode(attachments) })
+
+    if msgId then
+        MySQL.insert.await([[
+            INSERT INTO dp_phone_mail_boxes (message_id, owner_email, folder, is_read, is_starred)
+            VALUES (?, ?, 'drafts', 1, 0)
+        ]], { msgId, active.email })
+    end
+    return mailLoadPayload(src, imei)
+end)
+
+lib.callback.register('dp-phone:server:mailMarkRead', function(src, data)
+    local imei = mailResolveImei(src, data)
+    local active = mailGetActiveAccount(imei)
+    local boxId = tonumber(data and data.boxId)
+    if not active or not boxId then
+        return { ok = false }
+    end
+    local val = (data.isRead == false) and 0 or 1
+    MySQL.update.await('UPDATE dp_phone_mail_boxes SET is_read = ? WHERE id = ? AND owner_email = ?', { val, boxId, active.email })
+    return { ok = true }
+end)
+
+lib.callback.register('dp-phone:server:mailToggleStar', function(src, data)
+    local imei = mailResolveImei(src, data)
+    local active = mailGetActiveAccount(imei)
+    local boxId = tonumber(data and data.boxId)
+    if not active or not boxId then
+        return { ok = false }
+    end
+    MySQL.update.await('UPDATE dp_phone_mail_boxes SET is_starred = IF(is_starred = 1, 0, 1) WHERE id = ? AND owner_email = ?', { boxId, active.email })
+    return { ok = true }
+end)
+
+lib.callback.register('dp-phone:server:mailMoveToTrash', function(src, data)
+    local imei = mailResolveImei(src, data)
+    local active = mailGetActiveAccount(imei)
+    local boxId = tonumber(data and data.boxId)
+    if not active or not boxId then
+        return { ok = false }
+    end
+    MySQL.update.await('UPDATE dp_phone_mail_boxes SET folder = "trash" WHERE id = ? AND owner_email = ?', { boxId, active.email })
+    return mailLoadPayload(src, imei)
+end)
+
+lib.callback.register('dp-phone:server:mailRestore', function(src, data)
+    local imei = mailResolveImei(src, data)
+    local active = mailGetActiveAccount(imei)
+    local boxId = tonumber(data and data.boxId)
+    if not active or not boxId then
+        return { ok = false }
+    end
+    MySQL.update.await('UPDATE dp_phone_mail_boxes SET folder = "inbox" WHERE id = ? AND owner_email = ?', { boxId, active.email })
+    return mailLoadPayload(src, imei)
+end)
+
+lib.callback.register('dp-phone:server:mailDeletePermanent', function(src, data)
+    local imei = mailResolveImei(src, data)
+    local active = mailGetActiveAccount(imei)
+    local boxId = tonumber(data and data.boxId)
+    if not active or not boxId then
+        return { ok = false }
+    end
+    MySQL.update.await('UPDATE dp_phone_mail_boxes SET deleted_at = NOW() WHERE id = ? AND owner_email = ?', { boxId, active.email })
+    return mailLoadPayload(src, imei)
+end)
+
+lib.callback.register('dp-phone:server:mailSaveTemplate', function(src, data)
+    local imei = mailResolveImei(src, data)
+    local active = mailGetActiveAccount(imei)
+    if not active then
+        return { ok = false, message = 'Debes iniciar sesión primero.' }
+    end
+    local name = tostring((data and data.name) or ''):gsub('^%s+', ''):gsub('%s+$', ''):sub(1, 70)
+    local subject = tostring((data and data.subject) or ''):sub(1, 160)
+    local body = tostring((data and data.body) or ''):sub(1, 12000)
+    if name == '' or body == '' then
+        return { ok = false, message = 'Indica un nombre y contenido para la plantilla.' }
+    end
+    local tplId = tonumber(data and data.id)
+    if tplId then
+        MySQL.update.await('UPDATE dp_phone_mail_templates SET name = ?, subject = ?, body = ? WHERE id = ? AND owner_email = ?', {
+            name, subject, body, tplId, active.email
+        })
+    else
+        MySQL.insert.await('INSERT INTO dp_phone_mail_templates (owner_email, name, subject, body) VALUES (?, ?, ?, ?)', {
+            active.email, name, subject, body
+        })
+    end
+    return mailLoadPayload(src, imei)
+end)
+
+lib.callback.register('dp-phone:server:mailDeleteTemplate', function(src, data)
+    local imei = mailResolveImei(src, data)
+    local active = mailGetActiveAccount(imei)
+    local tplId = tonumber(data and data.id)
+    if not active or not tplId then
+        return { ok = false }
+    end
+    MySQL.query.await('DELETE FROM dp_phone_mail_templates WHERE id = ? AND owner_email = ?', { tplId, active.email })
+    return mailLoadPayload(src, imei)
+end)
+
+-- Comando de prueba en F8 / consola: /testmail [remitente@dpmail.com] [Asunto | Mensaje]
+RegisterCommand('testmail', function(src, args)
+    if src == 0 then
+        print('[DP-Phone] Usa /testmail desde el cliente (F8) con tu móvil abierto/equipado.')
+        return
+    end
+    local imei = getUsableActiveImei(src)
+    if not imei then
+        TriggerClientEvent('QBCore:Notify', src, 'Abre tu móvil primero para detectar el IMEI.', 'error')
+        return
+    end
+    local active = mailGetActiveAccount(imei)
+    if not active then
+        TriggerClientEvent('QBCore:Notify', src, 'Inicia sesión o crea una cuenta en la app Correo primero.', 'error')
+        return
+    end
+
+    local senders = { 'ayuntamiento@dpmail.com', 'soporte@dpmail.com', 'elena.morales@dpmail.com' }
+    local sender = senders[math.random(1, #senders)]
+    local raw = table.concat(args or {}, ' ')
+    local subject = 'Aviso oficial de prueba · Los Santos'
+    local body = ('Hola %s,\n\nEste es un correo de prueba enviado mediante /testmail desde %s hacia tu buzón %s.\n\nFecha del servidor: %s'):format(
+        active.display_name, sender, active.email, os.date('%d/%m/%Y %H:%M')
+    )
+
+    if args and args[1] and args[1]:find('@dpmail%.com') then
+        local maybe = mailNormalizeEmail(args[1])
+        if maybe then
+            sender = maybe
+            raw = table.concat(args, ' ', 2)
+        end
+    end
+    if raw and raw ~= '' then
+        local sPart, bPart = raw:match('^([^|]+)|(.+)$')
+        if sPart and bPart then
+            subject = sPart:gsub('^%s+', ''):gsub('%s+$', '')
+            body = bPart:gsub('^%s+', ''):gsub('%s+$', '')
+        else
+            subject = raw:sub(1, 120)
+        end
+    end
+
+    local ok, err = mailDeliverInternal(sender, { active.email }, subject, body, {})
+    if ok then
+        TriggerClientEvent('QBCore:Notify', src, ('Correo de prueba recibido de %s'):format(sender), 'success')
+    else
+        TriggerClientEvent('QBCore:Notify', src, tostring(err or 'Error enviando correo de prueba'), 'error')
+    end
+end, false)
+
+-- ==========================================================================
+-- BANCO MÓVIL (INTEGRADO CON DP-BANKING, PRÉSTAMOS, FACTURAS Y PAGOS EN CHAT)
+-- ==========================================================================
+local BANK_MOBILE_TRANSFER_LIMIT = 25000
+local BANK_CHAT_TRANSFER_LIMIT = 10000
+
+local function bankFormatAccountNumber(raw)
+    local s = tostring(raw or ''):gsub('%s+', '')
+    if s == '' then
+        return 'LS42 0000 0000 0000'
+    end
+    return s
+end
+
+local function bankGetPlayerDisplayName(Player)
+    if not Player or not Player.PlayerData then
+        return 'Ciudadano'
+    end
+    local ci = Player.PlayerData.charinfo or {}
+    local full = (tostring(ci.firstname or '') .. ' ' .. tostring(ci.lastname or '')):gsub('^%s+', ''):gsub('%s+$', '')
+    return full ~= '' and full or (Player.PlayerData.name or 'Ciudadano')
+end
+
+local function bankGetOfflineName(citizenid)
+    local online = QBCore.Functions.GetPlayerByCitizenId(citizenid)
+    if online then
+        return bankGetPlayerDisplayName(online)
+    end
+    local row = MySQL.single.await('SELECT charinfo FROM players WHERE citizenid = ? LIMIT 1', { citizenid })
+    if row and row.charinfo then
+        local ok, ci = pcall(json.decode, row.charinfo)
+        if ok and type(ci) == 'table' then
+            return ((ci.firstname or '') .. ' ' .. (ci.lastname or '')):gsub('^%s+', ''):gsub('%s+$', '')
+        end
+    end
+    return citizenid
+end
+
+local function bankNotifyCitizen(citizenid, title, message)
+    local target = QBCore.Functions.GetPlayerByCitizenId(citizenid)
+    if target and target.PlayerData and target.PlayerData.source then
+        local tSrc = target.PlayerData.source
+        SendPhoneNotification(tSrc, title, message, 'Banco', 'building-bank', nil, 5500)
+        TriggerClientEvent('dp-phone:client:bankRefresh', tSrc, {})
+    end
+end
+
+local function bankAddPersonalMoney(citizenid, amount, reason)
+    local amt = math.floor(tonumber(amount) or 0)
+    if amt <= 0 then return false end
+    local target = QBCore.Functions.GetPlayerByCitizenId(citizenid)
+    local logged = false
+    if target then
+        target.Functions.AddMoney('bank', amt, reason or 'bank-transfer')
+        if GetResourceState('DP-Banking') == 'started' and target.PlayerData and target.PlayerData.source then
+            local ok, res = pcall(function()
+                return exports['DP-Banking']:CreateBankStatement(target.PlayerData.source, 'Personal', amt, reason or 'Transferencia recibida', 'deposit', 'player')
+            end)
+            logged = ok and res == true
+        end
+    else
+        local row = MySQL.single.await('SELECT money FROM players WHERE citizenid = ? LIMIT 1', { citizenid })
+        if not row or not row.money then return false end
+        local ok, m = pcall(json.decode, row.money)
+        if not ok or type(m) ~= 'table' then return false end
+        m.bank = (tonumber(m.bank) or 0) + amt
+        MySQL.update.await('UPDATE players SET money = ? WHERE citizenid = ?', { json.encode(m), citizenid })
+    end
+    if not logged then
+        MySQL.insert.await('INSERT INTO bank_statements (citizenid, account_name, amount, reason, statement_type) VALUES (?, ?, ?, ?, ?)', {
+            citizenid, 'Personal', amt, reason or 'Transferencia recibida', 'deposit'
+        })
+    end
+    return true
+end
+
+local function bankRemovePersonalMoney(Player, amount, reason)
+    local amt = math.floor(tonumber(amount) or 0)
+    if amt <= 0 then return false, 'Importe inválido.' end
+    local bal = tonumber(Player.PlayerData.money and Player.PlayerData.money.bank) or 0
+    if bal < amt then
+        return false, 'Saldo insuficiente en tu cuenta personal.'
+    end
+    Player.Functions.RemoveMoney('bank', amt, reason or 'bank-transfer')
+    local cid = Player.PlayerData.citizenid
+    local logged = false
+    if GetResourceState('DP-Banking') == 'started' and Player.PlayerData and Player.PlayerData.source then
+        local ok, res = pcall(function()
+            return exports['DP-Banking']:CreateBankStatement(Player.PlayerData.source, 'Personal', amt, reason or 'Transferencia enviada', 'withdraw', 'player')
+        end)
+        logged = ok and res == true
+    end
+    if not logged then
+        MySQL.insert.await('INSERT INTO bank_statements (citizenid, account_name, amount, reason, statement_type) VALUES (?, ?, ?, ?, ?)', {
+            cid, 'Personal', amt, reason or 'Transferencia enviada', 'withdraw'
+        })
+    end
+    return true
+end
+
+local function bankGetPlayerAccounts(Player)
+    local cid = Player.PlayerData.citizenid
+    local job = Player.PlayerData.job or {}
+    local gang = Player.PlayerData.gang or {}
+    local personalIban = bankFormatAccountNumber(Player.PlayerData.charinfo and Player.PlayerData.charinfo.account or ('LS42-' .. cid))
+    local list = {
+        {
+            id = 'Personal',
+            accountName = 'Personal',
+            label = 'Cuenta Personal',
+            accountType = 'personal',
+            iban = personalIban,
+            balance = tonumber(Player.PlayerData.money and Player.PlayerData.money.bank) or 0,
+            ownerName = bankGetPlayerDisplayName(Player)
+        }
+    }
+
+    local rows = MySQL.query.await('SELECT id, citizenid, account_name, account_balance, account_type, users FROM bank_accounts') or {}
+    local seen = { Personal = true }
+    for _, r in ipairs(rows) do
+        local name = r.account_name
+        if name and not seen[name] then
+            local canAccess = false
+            local aType = tostring(r.account_type or 'shared'):lower()
+            if r.citizenid == cid then
+                canAccess = true
+            elseif r.users and tostring(r.users):find(cid, 1, true) then
+                canAccess = true
+            elseif aType == 'job' and name == job.name and job.isboss then
+                canAccess = true
+            elseif aType == 'gang' and name == gang.name and gang.isboss then
+                canAccess = true
+            end
+            if canAccess then
+                seen[name] = true
+                local label = name
+                if aType == 'job' then
+                    label = ('Empresa · %s'):format(job.label or name)
+                elseif aType == 'gang' then
+                    label = ('Banda · %s'):format(gang.label or name)
+                elseif aType == 'shared' then
+                    label = ('Compartida · %s'):format(name)
+                end
+                list[#list + 1] = {
+                    id = name,
+                    accountName = name,
+                    label = label,
+                    accountType = aType,
+                    iban = ('DP-%04d-%s'):format(tonumber(r.id) or 0, tostring(name):upper():sub(1, 8)),
+                    balance = tonumber(r.account_balance) or 0,
+                    ownerName = label
+                }
+            end
+        end
+    end
+    return list
+end
+
+local function bankResolveCitizenBySim(simNumber)
+    local sim = tostring(simNumber or ''):gsub('%s+', '')
+    if sim == '' then return nil end
+    local simRow = MySQL.single.await('SELECT imei FROM dp_phone_sim WHERE sim_number = ? LIMIT 1', { sim })
+    if not simRow or not simRow.imei then return nil end
+    -- Buscar dueño conectado por IMEI primero
+    local onlineSrc = getPlayerSrcByImei(simRow.imei)
+    if onlineSrc then
+        local P = QBCore.Functions.GetPlayer(onlineSrc)
+        if P and P.PlayerData then
+            return P.PlayerData.citizenid
+        end
+    end
+    -- Fallback: buscar en players por charinfo.phone
+    local pRow = MySQL.single.await('SELECT citizenid FROM players WHERE charinfo LIKE ? LIMIT 1', { '%"' .. sim .. '"%' })
+    return pRow and pRow.citizenid or nil
+end
+
+local function bankLoadBootstrap(src, imei)
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player then
+        return { ok = false, message = 'Jugador no cargado.' }
+    end
+    local cid = Player.PlayerData.citizenid
+    local accounts = bankGetPlayerAccounts(Player)
+
+    -- Movimientos por cuenta desde bank_statements
+    local statementsByAcc = {}
+    for _, acc in ipairs(accounts) do
+        local stRows
+        if acc.accountName == 'Personal' then
+            stRows = MySQL.query.await([[
+                SELECT id, account_name, amount, reason, statement_type,
+                       DATE_FORMAT(date, '%d/%m/%Y') AS date_short,
+                       DATE_FORMAT(date, '%d/%m/%Y %H:%i') AS date_full
+                FROM bank_statements
+                WHERE citizenid = ? AND (account_name = 'Personal' OR account_name = 'checking')
+                ORDER BY id DESC LIMIT 60
+            ]], { cid }) or {}
+        else
+            stRows = MySQL.query.await([[
+                SELECT id, account_name, amount, reason, statement_type,
+                       DATE_FORMAT(date, '%d/%m/%Y') AS date_short,
+                       DATE_FORMAT(date, '%d/%m/%Y %H:%i') AS date_full
+                FROM bank_statements
+                WHERE account_name = ?
+                ORDER BY id DESC LIMIT 60
+            ]], { acc.accountName }) or {}
+        end
+        statementsByAcc[acc.accountName] = stRows
+    end
+
+    -- Contactos del móvil para transferencias / solicitudes
+    local simNumber = mailGetSimForImei(imei)
+    local contacts = {}
+    if simNumber then
+        contacts = MySQL.query.await([[
+            SELECT id, name, number, avatar_url
+            FROM dp_phone_contacts
+            WHERE sim_number = ?
+            ORDER BY name ASC
+        ]], { simNumber }) or {}
+    end
+
+    -- Solicitudes de dinero pendientes
+    local requests = MySQL.query.await([[
+        SELECT id, requester_cid, requester_name, target_cid, target_name, amount, reason, status,
+               DATE_FORMAT(created_at, '%d/%m %H:%i') AS created_label
+        FROM dp_phone_bank_requests
+        WHERE requester_cid = ? OR target_cid = ?
+        ORDER BY id DESC LIMIT 40
+    ]], { cid, cid }) or {}
+
+    -- Facturas
+    local invoices = MySQL.query.await([[
+        SELECT id, issuer, title, amount, status, postpone_count,
+               DATE_FORMAT(due_date, '%d/%m/%Y') AS due_label,
+               DATE_FORMAT(created_at, '%d/%m/%Y') AS created_label
+        FROM dp_phone_bank_invoices
+        WHERE citizenid = ?
+        ORDER BY FIELD(status, 'pending', 'postponed', 'paid'), id DESC
+        LIMIT 50
+    ]], { cid }) or {}
+
+    -- Préstamos / Pagos a plazos
+    local loans = MySQL.query.await([[
+        SELECT id, title, principal, total_amount, installment_amount, total_installments,
+               paid_installments, interest_rate, status,
+               DATE_FORMAT(next_due_date, '%d/%m/%Y') AS next_due_label
+        FROM dp_phone_bank_loans
+        WHERE citizenid = ?
+        ORDER BY FIELD(status, 'active', 'paid'), id DESC
+        LIMIT 25
+    ]], { cid }) or {}
+
+    return {
+        ok = true,
+        citizenid = cid,
+        playerName = bankGetPlayerDisplayName(Player),
+        mobileTransferLimit = BANK_MOBILE_TRANSFER_LIMIT,
+        accounts = accounts,
+        statements = statementsByAcc,
+        contacts = contacts,
+        requests = requests,
+        invoices = invoices,
+        loans = loans
+    }
+end
+
+MySQL.ready(function()
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_bank_requests` (
+            `id` int(11) NOT NULL AUTO_INCREMENT,
+            `requester_cid` varchar(64) NOT NULL,
+            `requester_name` varchar(80) NOT NULL,
+            `target_cid` varchar(64) NOT NULL,
+            `target_name` varchar(80) NOT NULL,
+            `target_sim` varchar(24) DEFAULT NULL,
+            `amount` int(11) NOT NULL,
+            `reason` varchar(140) DEFAULT '',
+            `status` varchar(16) NOT NULL DEFAULT 'pending',
+            `created_at` timestamp NULL DEFAULT current_timestamp(),
+            PRIMARY KEY (`id`),
+            KEY `idx_bank_req_target` (`target_cid`, `status`),
+            KEY `idx_bank_req_requester` (`requester_cid`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_bank_invoices` (
+            `id` int(11) NOT NULL AUTO_INCREMENT,
+            `citizenid` varchar(64) NOT NULL,
+            `issuer` varchar(80) NOT NULL,
+            `title` varchar(140) NOT NULL,
+            `amount` int(11) NOT NULL,
+            `due_date` datetime NOT NULL,
+            `status` varchar(16) NOT NULL DEFAULT 'pending',
+            `postpone_count` int(11) NOT NULL DEFAULT 0,
+            `created_at` timestamp NULL DEFAULT current_timestamp(),
+            PRIMARY KEY (`id`),
+            KEY `idx_bank_inv_cid` (`citizenid`, `status`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_bank_loans` (
+            `id` int(11) NOT NULL AUTO_INCREMENT,
+            `citizenid` varchar(64) NOT NULL,
+            `title` varchar(120) NOT NULL,
+            `principal` int(11) NOT NULL,
+            `total_amount` int(11) NOT NULL,
+            `installment_amount` int(11) NOT NULL,
+            `total_installments` int(11) NOT NULL,
+            `paid_installments` int(11) NOT NULL DEFAULT 0,
+            `interest_rate` int(11) NOT NULL DEFAULT 8,
+            `next_due_date` datetime NOT NULL,
+            `status` varchar(16) NOT NULL DEFAULT 'active',
+            `created_at` timestamp NULL DEFAULT current_timestamp(),
+            PRIMARY KEY (`id`),
+            KEY `idx_bank_loan_cid` (`citizenid`, `status`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_bank_chat_payments` (
+            `id` int(11) NOT NULL AUTO_INCREMENT,
+            `payment_uid` varchar(64) NOT NULL UNIQUE,
+            `is_group` tinyint(1) NOT NULL DEFAULT 0,
+            `chat_key` varchar(64) NOT NULL,
+            `creator_cid` varchar(64) NOT NULL,
+            `creator_name` varchar(80) NOT NULL,
+            `creator_sim` varchar(24) DEFAULT NULL,
+            `target_sim` varchar(24) DEFAULT NULL,
+            `mode` varchar(16) NOT NULL DEFAULT 'request',
+            `amount` int(11) NOT NULL,
+            `reason` varchar(140) DEFAULT '',
+            `created_at` timestamp NULL DEFAULT current_timestamp(),
+            PRIMARY KEY (`id`),
+            KEY `idx_chat_pay_uid` (`payment_uid`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_bank_chat_payers` (
+            `id` int(11) NOT NULL AUTO_INCREMENT,
+            `payment_uid` varchar(64) NOT NULL,
+            `payer_cid` varchar(64) NOT NULL,
+            `payer_name` varchar(80) NOT NULL,
+            `paid_at` timestamp NULL DEFAULT current_timestamp(),
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `uniq_chat_payer` (`payment_uid`, `payer_cid`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ]])
+end)
+
+lib.callback.register('dp-phone:server:bankBootstrap', function(src, data)
+    local imei = mailResolveImei(src, data)
+    return bankLoadBootstrap(src, imei)
+end)
+
+lib.callback.register('dp-phone:server:bankGetMyAccountsForChat', function(src)
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player then
+        return { ok = false, accounts = {} }
+    end
+    return { ok = true, accounts = bankGetPlayerAccounts(Player) }
+end)
+
+lib.callback.register('dp-phone:server:bankTransfer', function(src, data)
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player then return { ok = false, message = 'Jugador no cargado.' } end
+    local imei = mailResolveImei(src, data)
+    local amount = math.floor(tonumber(data and data.amount) or 0)
+    if amount <= 0 then
+        return { ok = false, message = 'Introduce un importe válido.' }
+    end
+    if amount > BANK_MOBILE_TRANSFER_LIMIT then
+        return {
+            ok = false,
+            message = ('El límite por transferencia móvil es de $%d. Para importes mayores acude al banco físico.'):format(BANK_MOBILE_TRANSFER_LIMIT)
+        }
+    end
+
+    local fromAccount = tostring((data and data.fromAccount) or 'Personal')
+    local accounts = bankGetPlayerAccounts(Player)
+    local sourceAcc = nil
+    for _, a in ipairs(accounts) do
+        if a.accountName == fromAccount then
+            sourceAcc = a
+            break
+        end
+    end
+    if not sourceAcc then
+        return { ok = false, message = 'No tienes acceso a la cuenta seleccionada.' }
+    end
+    if sourceAcc.balance < amount then
+        return { ok = false, message = 'Saldo insuficiente en la cuenta seleccionada.' }
+    end
+
+    local targetRaw = tostring((data and data.target) or ''):gsub('^%s+', ''):gsub('%s+$', '')
+    local reason = tostring((data and data.reason) or 'Transferencia móvil'):sub(1, 120)
+    if targetRaw == '' then
+        return { ok = false, message = 'Indica un número de cuenta, contacto o CitizenID.' }
+    end
+
+    -- Resolver destino: 1) cuenta compartida/job/gang en bank_accounts, 2) contacto SIM, 3) citizenid/iban
+    local targetAccRow = MySQL.single.await('SELECT account_name FROM bank_accounts WHERE account_name = ? LIMIT 1', { targetRaw })
+    local targetCid = nil
+    if not targetAccRow then
+        targetCid = bankResolveCitizenBySim(targetRaw)
+        if not targetCid then
+            local pRow = MySQL.single.await('SELECT citizenid FROM players WHERE citizenid = ? OR charinfo LIKE ? LIMIT 1', {
+                targetRaw, '%"account":"' .. targetRaw .. '"%'
+            })
+            targetCid = pRow and pRow.citizenid or nil
+        end
+    end
+
+    if not targetAccRow and not targetCid then
+        return { ok = false, message = 'No se encontró ninguna cuenta o contacto con ese destino.' }
+    end
+    if targetCid == Player.PlayerData.citizenid and fromAccount == 'Personal' then
+        return { ok = false, message = 'No puedes transferirte dinero a tu misma cuenta.' }
+    end
+
+    -- Debitar origen
+    if fromAccount == 'Personal' then
+        local ok, err = bankRemovePersonalMoney(Player, amount, reason)
+        if not ok then return { ok = false, message = err } end
+    else
+        local ok = exports['DP-Banking']:RemoveMoney(fromAccount, amount, reason)
+        if not ok then return { ok = false, message = 'No se pudo retirar de la cuenta seleccionada.' } end
+    end
+
+    -- Acreditar destino
+    if targetAccRow then
+        exports['DP-Banking']:AddMoney(targetAccRow.account_name, amount, ('Transferencia de %s: %s'):format(bankGetPlayerDisplayName(Player), reason))
+    else
+        bankAddPersonalMoney(targetCid, amount, ('Transferencia de %s: %s'):format(bankGetPlayerDisplayName(Player), reason))
+        bankNotifyCitizen(targetCid, 'Ingreso Recibido', ('Has recibido $%d de %s (%s)'):format(amount, bankGetPlayerDisplayName(Player), reason))
+    end
+
+    local payload = bankLoadBootstrap(src, imei)
+    payload.toast = ('Transferencia de $%d enviada correctamente.'):format(amount)
+    return payload
+end)
+
+lib.callback.register('dp-phone:server:bankRequestMoney', function(src, data)
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player then return { ok = false, message = 'Jugador no cargado.' } end
+    local imei = mailResolveImei(src, data)
+    local amount = math.floor(tonumber(data and data.amount) or 0)
+    if amount <= 0 or amount > BANK_MOBILE_TRANSFER_LIMIT then
+        return { ok = false, message = ('El importe debe estar entre $1 y $%d.'):format(BANK_MOBILE_TRANSFER_LIMIT) }
+    end
+    local targetSim = tostring((data and data.targetSim) or ''):gsub('%s+', '')
+    local targetCid = bankResolveCitizenBySim(targetSim)
+    if not targetCid then
+        return { ok = false, message = 'No se encontró el titular bancario de ese contacto.' }
+    end
+    if targetCid == Player.PlayerData.citizenid then
+        return { ok = false, message = 'No puedes solicitarte dinero a ti mismo.' }
+    end
+    local reason = tostring((data and data.reason) or 'Solicitud de pago'):sub(1, 120)
+    local reqName = bankGetPlayerDisplayName(Player)
+    local targetName = bankGetOfflineName(targetCid)
+
+    MySQL.insert.await([[
+        INSERT INTO dp_phone_bank_requests (requester_cid, requester_name, target_cid, target_name, target_sim, amount, reason, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')
+    ]], { Player.PlayerData.citizenid, reqName, targetCid, targetName, targetSim, amount, reason })
+
+    bankNotifyCitizen(targetCid, 'Solicitud de dinero', ('%s te solicita $%d (%s)'):format(reqName, amount, reason))
+    local payload = bankLoadBootstrap(src, imei)
+    payload.toast = ('Solicitud de $%d enviada a %s.'):format(amount, targetName)
+    return payload
+end)
+
+lib.callback.register('dp-phone:server:bankRespondRequest', function(src, data)
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player then return { ok = false, message = 'Jugador no cargado.' } end
+    local imei = mailResolveImei(src, data)
+    local reqId = tonumber(data and data.requestId)
+    local accept = data and data.accept == true
+    local req = MySQL.single.await('SELECT * FROM dp_phone_bank_requests WHERE id = ? AND target_cid = ? AND status = "pending" LIMIT 1', {
+        reqId, Player.PlayerData.citizenid
+    })
+    if not req then
+        return { ok = false, message = 'Solicitud no encontrada o ya gestionada.' }
+    end
+
+    if accept then
+        local ok, err = bankRemovePersonalMoney(Player, req.amount, ('Pago solicitado por %s: %s'):format(req.requester_name, req.reason))
+        if not ok then return { ok = false, message = err } end
+        bankAddPersonalMoney(req.requester_cid, req.amount, ('Cobro de %s: %s'):format(bankGetPlayerDisplayName(Player), req.reason))
+        MySQL.update.await('UPDATE dp_phone_bank_requests SET status = "paid" WHERE id = ?', { req.id })
+        bankNotifyCitizen(req.requester_cid, 'Ingreso Recibido', ('%s ha pagado tu solicitud de $%d'):format(bankGetPlayerDisplayName(Player), req.amount))
+    else
+        MySQL.update.await('UPDATE dp_phone_bank_requests SET status = "declined" WHERE id = ?', { req.id })
+    end
+
+    local payload = bankLoadBootstrap(src, imei)
+    payload.toast = accept and ('Has pagado $%d a %s.'):format(req.amount, req.requester_name) or 'Solicitud rechazada.'
+    return payload
+end)
+
+lib.callback.register('dp-phone:server:bankPayInvoice', function(src, data)
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player then return { ok = false, message = 'Jugador no cargado.' } end
+    local imei = mailResolveImei(src, data)
+    local invId = tonumber(data and data.invoiceId)
+    local inv = MySQL.single.await('SELECT * FROM dp_phone_bank_invoices WHERE id = ? AND citizenid = ? AND status != "paid" LIMIT 1', {
+        invId, Player.PlayerData.citizenid
+    })
+    if not inv then
+        return { ok = false, message = 'Factura no encontrada o ya pagada.' }
+    end
+    local ok, err = bankRemovePersonalMoney(Player, inv.amount, ('Factura: %s (%s)'):format(inv.title, inv.issuer))
+    if not ok then return { ok = false, message = err } end
+    MySQL.update.await('UPDATE dp_phone_bank_invoices SET status = "paid" WHERE id = ?', { inv.id })
+
+    local payload = bankLoadBootstrap(src, imei)
+    payload.toast = ('Factura "%s" ($%d) pagada.'):format(inv.title, inv.amount)
+    return payload
+end)
+
+lib.callback.register('dp-phone:server:bankPostponeInvoice', function(src, data)
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player then return { ok = false, message = 'Jugador no cargado.' } end
+    local imei = mailResolveImei(src, data)
+    local invId = tonumber(data and data.invoiceId)
+    local inv = MySQL.single.await('SELECT * FROM dp_phone_bank_invoices WHERE id = ? AND citizenid = ? AND status != "paid" LIMIT 1', {
+        invId, Player.PlayerData.citizenid
+    })
+    if not inv then
+        return { ok = false, message = 'Factura no encontrada.' }
+    end
+    if (tonumber(inv.postpone_count) or 0) >= 2 then
+        return { ok = false, message = 'Esta factura ya alcanzó el máximo de 2 aplazamientos.' }
+    end
+    MySQL.update.await([[
+        UPDATE dp_phone_bank_invoices
+        SET status = 'postponed', postpone_count = postpone_count + 1, due_date = DATE_ADD(due_date, INTERVAL 3 DAY)
+        WHERE id = ?
+    ]], { inv.id })
+
+    local payload = bankLoadBootstrap(src, imei)
+    payload.toast = 'Factura pospuesta +3 días.'
+    return payload
+end)
+
+lib.callback.register('dp-phone:server:bankCreateLoan', function(src, data)
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player then return { ok = false, message = 'Jugador no cargado.' } end
+    local imei = mailResolveImei(src, data)
+    local cid = Player.PlayerData.citizenid
+    local activeCount = MySQL.scalar.await('SELECT COUNT(*) FROM dp_phone_bank_loans WHERE citizenid = ? AND status = "active"', { cid }) or 0
+    if activeCount >= 2 then
+        return { ok = false, message = 'Ya tienes el máximo de 2 préstamos activos simultáneos.' }
+    end
+    local principal = math.floor(tonumber(data and data.amount) or 0)
+    local installments = math.floor(tonumber(data and data.installments) or 4)
+    if principal < 1000 or principal > 50000 then
+        return { ok = false, message = 'El préstamo debe ser entre $1.000 y $50.000.' }
+    end
+    if installments < 2 or installments > 12 then
+        installments = 4
+    end
+    local interestRate = 8
+    local totalAmount = math.ceil(principal * (1 + interestRate / 100))
+    local installmentAmount = math.ceil(totalAmount / installments)
+    local title = tostring((data and data.title) or ('Préstamo Fleeca $' .. principal)):sub(1, 100)
+
+    MySQL.insert.await([[
+        INSERT INTO dp_phone_bank_loans (citizenid, title, principal, total_amount, installment_amount, total_installments, paid_installments, interest_rate, next_due_date, status)
+        VALUES (?, ?, ?, ?, ?, ?, 0, ?, DATE_ADD(NOW(), INTERVAL 3 DAY), 'active')
+    ]], { cid, title, principal, totalAmount, installmentAmount, installments, interestRate })
+
+    bankAddPersonalMoney(cid, principal, ('Desembolso préstamo: %s'):format(title))
+    bankNotifyCitizen(cid, 'Préstamo Aprobado', ('Has recibido $%d en tu cuenta personal (%d cuotas de $%d)'):format(principal, installments, installmentAmount))
+
+    local payload = bankLoadBootstrap(src, imei)
+    payload.toast = ('Préstamo de $%d aprobado y depositado.'):format(principal)
+    return payload
+end)
+
+lib.callback.register('dp-phone:server:bankPayLoanInstallment', function(src, data)
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player then return { ok = false, message = 'Jugador no cargado.' } end
+    local imei = mailResolveImei(src, data)
+    local loanId = tonumber(data and data.loanId)
+    local payAll = data and data.payAll == true
+    local loan = MySQL.single.await('SELECT * FROM dp_phone_bank_loans WHERE id = ? AND citizenid = ? AND status = "active" LIMIT 1', {
+        loanId, Player.PlayerData.citizenid
+    })
+    if not loan then
+        return { ok = false, message = 'Préstamo no encontrado o ya liquidado.' }
+    end
+    local remainingCuotas = math.max(0, (tonumber(loan.total_installments) or 1) - (tonumber(loan.paid_installments) or 0))
+    if remainingCuotas <= 0 then
+        MySQL.update.await('UPDATE dp_phone_bank_loans SET status = "paid" WHERE id = ?', { loan.id })
+        return bankLoadBootstrap(src, imei)
+    end
+    local cuotasToPay = payAll and remainingCuotas or 1
+    local charge = cuotasToPay * (tonumber(loan.installment_amount) or 0)
+    local ok, err = bankRemovePersonalMoney(Player, charge, ('Cuota préstamo: %s (%d/%d)'):format(loan.title, loan.paid_installments + cuotasToPay, loan.total_installments))
+    if not ok then return { ok = false, message = err } end
+
+    local newPaid = (tonumber(loan.paid_installments) or 0) + cuotasToPay
+    local newStatus = newPaid >= (tonumber(loan.total_installments) or 1) and 'paid' or 'active'
+    MySQL.update.await([[
+        UPDATE dp_phone_bank_loans
+        SET paid_installments = ?, status = ?, next_due_date = DATE_ADD(NOW(), INTERVAL 3 DAY)
+        WHERE id = ?
+    ]], { newPaid, newStatus, loan.id })
+
+    local payload = bankLoadBootstrap(src, imei)
+    payload.toast = newStatus == 'paid' and '¡Préstamo liquidado por completo!' or ('Cuota de $%d pagada.'):format(charge)
+    return payload
+end)
+
+-- Pagos / Solicitudes de dinero dentro de Mensajes (1-a-1 y Grupos)
+lib.callback.register('dp-phone:server:bankChatMoneyAction', function(src, data)
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player then return { ok = false, message = 'Jugador no cargado.' } end
+    local isGroup = data and data.isGroup == true
+    local mode = tostring((data and data.mode) or 'request'):lower()
+    local amount = math.floor(tonumber(data and data.amount) or 0)
+    if amount <= 0 or amount > BANK_CHAT_TRANSFER_LIMIT then
+        return { ok = false, message = ('El importe debe estar entre $1 y $%d.'):format(BANK_CHAT_TRANSFER_LIMIT) }
+    end
+    if isGroup and mode == 'send' then
+        return { ok = false, message = 'En grupos no está permitido enviar dinero directamente; solo solicitar.' }
+    end
+
+    local cid = Player.PlayerData.citizenid
+    local creatorName = bankGetPlayerDisplayName(Player)
+    local imei = mailResolveImei(src, data)
+    local creatorSim = mailGetSimForImei(imei) or ''
+    local targetSim = tostring((data and data.targetSim) or '')
+    local chatKey = tostring((data and data.chatKey) or targetSim)
+    local reason = tostring((data and data.reason) or (mode == 'send' and 'Envío por chat' or 'Solicitud por chat')):sub(1, 120)
+    local paymentUid = ('pay_%d_%d'):format(os.time(), math.random(10000, 99999))
+
+    if mode == 'send' then
+        local targetCid = bankResolveCitizenBySim(targetSim)
+        if not targetCid then
+            return { ok = false, message = 'No se encontró una cuenta bancaria asociada a este contacto.' }
+        end
+        if targetCid == cid then
+            return { ok = false, message = 'No puedes enviarte dinero a ti mismo.' }
+        end
+        local ok, err = bankRemovePersonalMoney(Player, amount, ('Envío chat a %s'):format(targetSim))
+        if not ok then return { ok = false, message = err } end
+        bankAddPersonalMoney(targetCid, amount, ('Envío chat de %s'):format(creatorName))
+        bankNotifyCitizen(targetCid, 'Ingreso Recibido', ('Has recibido $%d de %s por Mensajes'):format(amount, creatorName))
+    end
+
+    MySQL.insert.await([[
+        INSERT INTO dp_phone_bank_chat_payments (payment_uid, is_group, chat_key, creator_cid, creator_name, creator_sim, target_sim, mode, amount, reason)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ]], { paymentUid, isGroup and 1 or 0, chatKey, cid, creatorName, creatorSim, targetSim, mode, amount, reason })
+
+    return {
+        ok = true,
+        paymentUid = paymentUid,
+        mode = mode,
+        amount = amount,
+        isGroup = isGroup
+    }
+end)
+
+lib.callback.register('dp-phone:server:bankChatPayRequest', function(src, data)
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player then return { ok = false, message = 'Jugador no cargado.' } end
+    local cid = Player.PlayerData.citizenid
+    local uid = tostring((data and data.paymentUid) or '')
+    if uid == '' then return { ok = false, message = 'Solicitud inválida.' } end
+
+    local pay = MySQL.single.await('SELECT * FROM dp_phone_bank_chat_payments WHERE payment_uid = ? AND mode = "request" LIMIT 1', { uid })
+    if not pay then
+        return { ok = false, message = 'Esta solicitud de pago no existe.' }
+    end
+    if pay.creator_cid == cid then
+        return { ok = false, message = 'No puedes pagar tu propia solicitud.' }
+    end
+
+    -- 1 única vez por persona (en 1-a-1 y en grupos!)
+    local already = MySQL.single.await('SELECT id FROM dp_phone_bank_chat_payers WHERE payment_uid = ? AND payer_cid = ? LIMIT 1', { uid, cid })
+    if already then
+        return { ok = false, alreadyPaid = true, message = 'Ya has aceptado y pagado esta solicitud.' }
+    end
+
+    -- Si es 1-a-1, además verificar que no haya sido pagada ya por nadie
+    if not dbBool(pay.is_group) then
+        local anyPaid = MySQL.scalar.await('SELECT COUNT(*) FROM dp_phone_bank_chat_payers WHERE payment_uid = ?', { uid }) or 0
+        if anyPaid > 0 then
+            return { ok = false, alreadyPaid = true, message = 'Esta solicitud ya fue pagada.' }
+        end
+    end
+
+    local payerName = bankGetPlayerDisplayName(Player)
+    local ok, err = bankRemovePersonalMoney(Player, pay.amount, ('Pago chat a %s'):format(pay.creator_name))
+    if not ok then return { ok = false, message = err } end
+    bankAddPersonalMoney(pay.creator_cid, pay.amount, ('Cobro chat de %s'):format(payerName))
+
+    MySQL.insert.await('INSERT INTO dp_phone_bank_chat_payers (payment_uid, payer_cid, payer_name) VALUES (?, ?, ?)', {
+        uid, cid, payerName
+    })
+    bankNotifyCitizen(pay.creator_cid, 'Ingreso Recibido', ('%s ha pagado tu solicitud de $%d en Mensajes'):format(payerName, pay.amount))
+
+    local paidCount = MySQL.scalar.await('SELECT COUNT(*) FROM dp_phone_bank_chat_payers WHERE payment_uid = ?', { uid }) or 1
+    return {
+        ok = true,
+        paymentUid = uid,
+        paidByMe = true,
+        paidCount = paidCount
+    }
+end)
+
+lib.callback.register('dp-phone:server:bankChatPaymentsStatus', function(src, data)
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player then return { ok = false, statuses = {} } end
+    local cid = Player.PlayerData.citizenid
+    local uids = type(data and data.uids) == 'table' and data.uids or {}
+    local statuses = {}
+    for _, uid in ipairs(uids) do
+        local u = tostring(uid or '')
+        if u ~= '' then
+            local count = MySQL.scalar.await('SELECT COUNT(*) FROM dp_phone_bank_chat_payers WHERE payment_uid = ?', { u }) or 0
+            local mine = MySQL.single.await('SELECT id FROM dp_phone_bank_chat_payers WHERE payment_uid = ? AND payer_cid = ? LIMIT 1', { u, cid }) ~= nil
+            statuses[u] = { paidCount = count, paidByMe = mine }
+        end
+    end
+    return { ok = true, statuses = statuses }
+end)
+
+-- Comando de prueba para generar una factura y probar Pagar/Posponer en la app Banco
+RegisterCommand('testinvoice', function(src, args)
+    if src == 0 then return end
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player then return end
+    local amount = math.floor(tonumber(args and args[1]) or 450)
+    local title = (args and #args >= 2) and table.concat(args, ' ', 2) or 'Factura de Taller Mecánico'
+    MySQL.insert.await([[
+        INSERT INTO dp_phone_bank_invoices (citizenid, issuer, title, amount, due_date, status, postpone_count)
+        VALUES (?, 'Benny\'s Original Motorworks', ?, ?, DATE_ADD(NOW(), INTERVAL 3 DAY), 'pending', 0)
+    ]], { Player.PlayerData.citizenid, title:sub(1, 120), amount })
+    bankNotifyCitizen(Player.PlayerData.citizenid, 'Nueva Factura', ('Tienes una factura pendiente de $%d (%s)'):format(amount, title))
+end, false)
+
+-- Comando de ADMIN para cobrar al instante la nómina del trabajo actual y probar notificación móvil + historial
+RegisterCommand('testpaycheck', function(src)
+    if src == 0 then return end
+    if not (QBCore.Functions.HasPermission(src, 'admin') or QBCore.Functions.HasPermission(src, 'god') or IsPlayerAceAllowed(src, 'command')) then
+        TriggerClientEvent('QBCore:Notify', src, 'Solo administradores pueden usar /testpaycheck.', 'error')
+        return
+    end
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player or not Player.PlayerData then return end
+
+    local job = Player.PlayerData.job or {}
+    local jobName = job.name or 'unemployed'
+    local jobData = QBCore.Shared.Jobs and QBCore.Shared.Jobs[jobName]
+    local gradeLevel = job.grade and tostring(job.grade.level) or '0'
+    local gradeData = jobData and jobData.grades and jobData.grades[gradeLevel]
+    local payment = (gradeData and tonumber(gradeData.payment)) or tonumber(job.payment) or 500
+    local jobLabel = (jobData and jobData.label) or job.label or jobName
+
+    bankAddPersonalMoney(Player.PlayerData.citizenid, payment, ('Nómina (%s)'):format(jobLabel))
+    bankNotifyCitizen(
+        Player.PlayerData.citizenid,
+        'Ingreso Recibido',
+        ('Has recibido $%d de Nómina (%s)'):format(payment, jobLabel)
+    )
+end, false)
