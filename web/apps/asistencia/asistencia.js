@@ -207,7 +207,7 @@
       title: "Grúa y Mecánico",
       code: "311 · DISPATCH",
       time: "Hoy · 16:40",
-      note: "Motivo: Pedir grúa · Ubicación: Legion Square (maqueta).",
+      note: "Motivo: Pedir grúa · Ubicación: Legion Square.",
     },
     {
       kind: "call",
@@ -324,7 +324,7 @@
                     ${icon("phone", "ui-icon")}
                     <span>Llamar</span>
                   </button>
-                  <button type="button" class="ast-btn" data-ast-action="chat" data-ast-srv="${esc(srv.id)}" title="Abrir chat (maqueta)">
+                  <button type="button" class="ast-btn" data-ast-action="chat" data-ast-srv="${esc(srv.id)}" title="Abrir chat">
                     ${icon("message", "ui-icon")}
                     <span>Chat</span>
                   </button>
@@ -456,7 +456,7 @@
           </div>
 
           <div class="ast-radar-box">
-            <span class="ast-kicker">RESUMEN DE MUESTRA</span>
+            <span class="ast-kicker">RESUMEN DE SERVICIO</span>
             <div class="ast-radar-grid">
               <div class="ast-radar-metric">
                 <span>ETA / Respuesta</span>
@@ -464,7 +464,7 @@
               </div>
               <div class="ast-radar-metric">
                 <span>Modo anónimo</span>
-                <strong>${anonCall || anonMsg ? "Activado (Demo)" : "Visible"}</strong>
+                <strong>${anonCall || anonMsg ? "Activado" : "Visible"}</strong>
               </div>
             </div>
           </div>
@@ -481,7 +481,7 @@
       <div class="ast-directory-col" data-dp-style="dp-asistencia-flex-1">
         <div class="ast-bar-row">
           <div>
-            <span class="ast-kicker">REGISTRO DE PRUEBA · SIN CONEXIÓN</span>
+            <span class="ast-kicker">HISTORIAL DE ASISTENCIA</span>
             <div class="ast-filter-pills" data-dp-style="dp-asistencia-margin-top-4px">
               <button type="button" class="ast-filter-pill ${historyFilter === "all" ? "active" : ""}" data-ast-hfilter="all">Todo</button>
               <button type="button" class="ast-filter-pill ${historyFilter === "dispatch" ? "active" : ""}" data-ast-hfilter="dispatch">Alertas</button>
@@ -517,6 +517,15 @@
 
   function renderApp() {
     if (!rootEl) return;
+    if (typeof window.dpPreserveScroll === "function") {
+      window.dpPreserveScroll(rootEl, renderAppInner);
+    } else {
+      renderAppInner();
+    }
+  }
+
+  function renderAppInner() {
+    if (!rootEl) return;
 
     rootEl.innerHTML = `
       <header class="ast-topbar">
@@ -526,7 +535,6 @@
             <span class="ast-kicker">IFRUIT OS · EMERGENCIAS Y SERVICIOS</span>
             <div class="ast-title-row">
               <h2>Asistencia</h2>
-              <span class="ast-badge-outline">MAQUETA VISUAL</span>
             </div>
           </div>
         </div>
@@ -550,7 +558,7 @@
         demoNotice
           ? `
         <div class="ast-toast-bar">
-          <span>Maqueta (sin apps de Llamadas/Mensajes/Dispatch aún): <strong>${esc(demoNotice)}</strong></span>
+          <span><strong>${esc(demoNotice)}</strong></span>
           <button type="button" class="ast-toast-clear" id="ast-clear-notice">Ocultar</button>
         </div>
       `

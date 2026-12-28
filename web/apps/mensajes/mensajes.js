@@ -24,6 +24,89 @@
   const MONEY_LEDGER_STORAGE_KEY = "dp-phone:mensajes:money-ledger-v1";
   const QUICK_MONEY_PRESETS = [100, 250, 500, 1000, 2500];
 
+  function formatMoneyUsd(val) {
+    const n = Math.max(0, Math.floor(Number(val) || 0));
+    return `$${n.toLocaleString("es-ES")}`;
+  }
+
+  function readMoneyLedger() {
+    try {
+      const raw = localStorage.getItem(MONEY_LEDGER_STORAGE_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(arr)) return [];
+      const cutoff = Date.now() - DAY_WINDOW_MS;
+      return arr.filter((e) => e && Number(e.ts) > cutoff && Number(e.amount) > 0);
+    } catch {
+      return [];
+    }
+  }
+
+  function writeMoneyLedger(entries) {
+    try {
+      localStorage.setItem(MONEY_LEDGER_STORAGE_KEY, JSON.stringify(entries));
+    } catch {}
+  }
+
+  function getUsed24hMoney() {
+    return readMoneyLedger().reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+  }
+
+  function getRemaining24hMoney() {
+    return Math.max(0, DAILY_MONEY_LIMIT - getUsed24hMoney());
+  }
+
+  function getNextResetCountdownText() {
+    const entries = readMoneyLedger();
+    if (!entries.length) return "Disponible";
+    const oldest = Math.min(...entries.map((e) => Number(e.ts) || Date.now()));
+    const msLeft = Math.max(0, oldest + DAY_WINDOW_MS - Date.now());
+    const hrs = Math.floor(msLeft / 3600000);
+    const mins = Math.floor((msLeft % 3600000) / 60000);
+    return hrs > 0 ? `reinicio en ${hrs}h ${mins}m` : `reinicio en ${mins}m`;
+  }
+
+  function recordMoneyUsage(amount) {
+    const clean = Math.floor(Number(amount) || 0);
+    if (clean <= 0) return;
+    const entries = readMoneyLedger();
+    entries.push({ ts: Date.now(), amount: clean });
+    writeMoneyLedger(entries);
+  }
+
+  function formatSpecialPreview(rawText) {
+    if (!rawText || typeof rawText !== "string") return "";
+    return rawText
+      .replace(/\[\[DP_IBAN\|([^|\]]+)\|([^|\]]+)\]\]/g, (_, lbl) => `Cuenta bancaria · ${lbl}`)
+      .replace(/\[\[DP_PAY\|[^|\]]+\|(send|request)\|(\d+)\|[01]\]\]/g, (_, mode, amt) =>
+        mode === "send"
+          ? `Transferencia · ${formatMoneyUsd(amt)}`
+          : `Solicitud de pago · ${formatMoneyUsd(amt)}`,
+      )
+      .replace(/\[\[DP_CONTACT\|([^|\]]+)\|([^|\]]*)\|([^|\]]*)\|([^|\]]*)\|([^|\]]*)\|([^|\]]*)\]\]/g, (_, _uid, encName, encNum) => {
+        let nm = "";
+        try { nm = decodeURIComponent(encName || "") || decodeURIComponent(encNum || ""); } catch { nm = encName || encNum || "Contacto"; }
+        return `Tarjeta de contacto · ${nm}`;
+      });
+  }
+
+  const CONTACT_CARD_STATUS_KEY = "dp-phone:mensajes:contact-cards-v1";
+  function readContactCardStatuses() {
+    try {
+      const raw = localStorage.getItem(CONTACT_CARD_STATUS_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+  function saveContactCardStatus(uid, status) {
+    try {
+      const map = readContactCardStatuses();
+      map[uid] = status;
+      localStorage.setItem(CONTACT_CARD_STATUS_KEY, JSON.stringify(map));
+    } catch {}
+  }
+
   if (window.DPPhoneIconify && !window.DPPhoneIconify["mood-smile"]) {
     window.DPPhoneIconify["mood-smile"] = {
       body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01"/><path d="M9.5 15a3.5 3.5 0 0 0 5 0"/></g>',
@@ -73,8 +156,9 @@
   ];
 
   const PLUS_MENU_ITEMS = [
-    { id: "take-photo", label: "Sacar foto", sub: "Abrir cámara", icon: "camera" },
+    { id: "take-photo", label: "Cámara", sub: "Foto o vídeo", icon: "camera" },
     { id: "photo", label: "Galería", sub: "Fotos y vídeos", icon: "photo" },
+    { id: "media-url", label: "Enlace URL", sub: "Foto o vídeo externo", icon: "link" },
     { id: "location", label: "Ubicación", sub: "Punto actual en mapa", icon: "map-pin" },
     {
       id: "live-location",
@@ -165,6 +249,22 @@
     myProfile.address = profile.address || "";
   }
 
+  window.addEventListener("message", ({ data }) => {
+    if (data?.action === "bankChatPayUpdate" && data?.data?.paymentUid) {
+      const p = data.data;
+      window._dpChatPayStatus = window._dpChatPayStatus || {};
+      const prev = window._dpChatPayStatus[p.paymentUid] || {};
+      window._dpChatPayStatus[p.paymentUid] = {
+        ...prev,
+        paidCount: Number(p.paidCount ?? prev.paidCount ?? 0),
+        rejectedCount: Number(p.rejectedCount ?? prev.rejectedCount ?? 0),
+      };
+      if (messagesSection && !messagesSection.hidden) {
+        renderMessagesApp();
+      }
+    }
+  });
+
   window.addEventListener("dp-phone-profile-updated", (event) => {
     syncMyProfile(event.detail);
     if (!messagesSection?.hidden) renderMessagesApp();
@@ -183,6 +283,59 @@
     }
   });
 
+  const VIEWONCE_STORAGE_KEY = "dpPhone.viewOnceOpened.v1";
+  const openedViewOnceSet = new Set();
+  try {
+    const savedVo = JSON.parse(localStorage.getItem(VIEWONCE_STORAGE_KEY) || "[]");
+    if (Array.isArray(savedVo)) savedVo.forEach((u) => openedViewOnceSet.add(String(u)));
+  } catch {}
+
+  function persistLocalViewOnce(uid) {
+    if (!uid) return;
+    openedViewOnceSet.add(String(uid));
+    try {
+      localStorage.setItem(VIEWONCE_STORAGE_KEY, JSON.stringify(Array.from(openedViewOnceSet).slice(-400)));
+    } catch {}
+  }
+
+  async function syncViewOnceOpenedFromSql() {
+    if (typeof window.nui !== "function") return;
+    try {
+      const res = await window.nui("getViewOnceOpened", {});
+      if (Array.isArray(res?.uids)) {
+        res.uids.forEach((u) => openedViewOnceSet.add(String(u)));
+      }
+    } catch {}
+  }
+
+  function parseViewOnceToken(text) {
+    if (typeof text !== "string") return null;
+    const match = text.match(/^\[\[DP_VIEWONCE\|([^|\]]+)\|(image|video)\|([^|\]]*)\]\]$/);
+    if (!match) return null;
+    let caption = "";
+    try {
+      caption = decodeURIComponent(match[3] || "");
+    } catch {
+      caption = match[3] || "";
+    }
+    return { uid: match[1], mediaKind: match[2], caption };
+  }
+
+  function formatCleanPreviewText(text, fallbackType) {
+    const vo = parseViewOnceToken(text);
+    if (vo) {
+      return openedViewOnceSet.has(vo.uid)
+        ? (vo.mediaKind === "video" ? "Vídeo · Abierta" : "Foto · Abierta")
+        : (vo.mediaKind === "video" ? "① Vídeo (Ver una vez)" : "① Foto (Ver una vez)");
+    }
+    if (text) return text;
+    if (fallbackType === "image") return "Foto";
+    if (fallbackType === "video") return "Vídeo";
+    if (fallbackType === "audio") return "Nota de voz";
+    if (fallbackType === "location") return "Ubicación compartida";
+    return "";
+  }
+
   const msgState = {
     activeChatId: null,
     search: "",
@@ -193,6 +346,8 @@
     galleryItems: [],
     galleryLoading: false,
     selectedMedia: [],
+    viewOnce: false,
+    viewOnceModal: null, // { uid, url, isVideo, caption }
     subPicker: null,
     requestAmountInput: "",
     sendAmountInput: "",
@@ -273,13 +428,24 @@
   }
 
   function syncDesktopMessagesBadge() {
-    const totalUnread = CHATS.reduce(
-      (sum, chat) => sum + (Number(chat?.unread) > 0 ? Number(chat.unread) : 0),
-      0,
-    );
+    const unreadChats = CHATS.filter((chat) => Number(chat?.unread) > 0).map((chat) => ({
+      id: String(chat.id),
+      name: chat.name || chat.phone || "Mensaje",
+      preview: chat.preview || "Nuevo mensaje",
+      unread: Number(chat.unread) || 1,
+      time: chat.time || "Ahora",
+    }));
+    const totalUnread = unreadChats.reduce((sum, c) => sum + c.unread, 0);
     window.DPPhoneUnreadMessagesCount = totalUnread;
+    window.DPPhoneUnreadChatsList = unreadChats;
     if (typeof window.renderDesktopApps === "function") {
       window.renderDesktopApps();
+    }
+    if (typeof window.renderLockScreenCover === "function") {
+      window.renderLockScreenCover();
+    }
+    if (typeof window.renderNotificationCenter === "function") {
+      window.renderNotificationCenter();
     }
   }
 
@@ -297,18 +463,64 @@
         !Array.isArray(conversations)
       ) {
         window.DPPhoneUnreadMessagesCount = 0;
+        window.DPPhoneUnreadChatsList = [];
         if (typeof window.renderDesktopApps === "function") {
           window.renderDesktopApps();
         }
+        if (typeof window.renderLockScreenCover === "function") {
+          window.renderLockScreenCover();
+        }
+        if (typeof window.renderNotificationCenter === "function") {
+          window.renderNotificationCenter();
+        }
         return;
       }
-      const totalUnread = conversations.reduce(
-        (sum, row) => sum + (Number(row?.unread) > 0 ? Number(row.unread) : 0),
-        0,
-      );
+      const contacts = Array.isArray(phoneData.contacts) ? phoneData.contacts : [];
+      const unreadChats = conversations
+        .filter((row) => Number(row?.unread) > 0)
+        .map((row) => {
+          const num = String(row.number || row.peer || row.phone || "");
+          const isGroup = Boolean(row.isGroup);
+          const id = isGroup ? `group:${row.groupId}` : num || String(row.id || "");
+          const contact = contacts.find((c) => String(c.number) === num);
+          const rawLast = row.last && typeof row.last === "object" ? row.last : null;
+          let rawPreview =
+            (rawLast && typeof formatCleanPreviewText === "function"
+              ? formatCleanPreviewText(rawLast.text, rawLast.type)
+              : "") ||
+            rawLast?.text ||
+            row.preview ||
+            row.lastMessage ||
+            "Mensaje sin leer";
+          const payMatch = String(rawPreview).match(/\[\[DP_PAY\|[^|]*\|(send|request)\|([^|\]]+)/i);
+          if (payMatch) {
+            const amt = Number(payMatch[2] || 0).toLocaleString("es-ES");
+            rawPreview = payMatch[1] === "request" ? `Solicitud de pago · $${amt}` : `Transferencia · $${amt}`;
+          } else if (/^\[\[DP_IBAN\|/i.test(String(rawPreview))) {
+            rawPreview = "Número de cuenta bancaria";
+          } else if (/^\[\[DP_CONTACT\|/i.test(String(rawPreview))) {
+            rawPreview = "Tarjeta de contacto";
+          }
+          const preview = rawPreview;
+          return {
+            id,
+            name: row.groupName || row.name || contact?.name || num || "Mensaje",
+            preview,
+            unread: Number(row.unread) || 1,
+            time: row.time || "Sin leer",
+          };
+        });
+      const totalUnread = unreadChats.reduce((sum, c) => sum + c.unread, 0);
       window.DPPhoneUnreadMessagesCount = totalUnread;
+      window.DPPhoneUnreadChatsList = unreadChats;
       if (typeof window.renderDesktopApps === "function") {
         window.renderDesktopApps();
+      }
+      if (typeof window.renderLockScreenCover === "function") {
+        window.renderLockScreenCover();
+      }
+      if (typeof window.renderNotificationCenter === "function") {
+        window.renderNotificationCenter();
       }
     } catch (_) {}
   }
@@ -440,17 +652,7 @@
         )
       : null;
 
-    const lastPreview =
-      last?.text ||
-      (last?.type === "image"
-        ? "Foto"
-        : last?.type === "video"
-          ? "Vídeo"
-          : last?.type === "audio"
-            ? "Nota de voz"
-            : last?.type === "location"
-              ? "Ubicación compartida"
-              : "");
+    const lastPreview = formatCleanPreviewText(last?.text, last?.type);
 
     const serverMsgId = Number(rawLast?.id) || 0;
     const prevMsgId = Number(previous?.lastMsgId) || 0;
@@ -779,20 +981,11 @@
         (message) => message.id === optimisticMessage.id,
       );
       if (pendingIndex >= 0) chat.messages[pendingIndex] = savedMessage;
-      const previewText =
-        savedMessage.text ||
-        (savedMessage.type === "image"
-          ? "Foto"
-          : savedMessage.type === "video"
-            ? "Vídeo"
-            : savedMessage.type === "audio"
-              ? "Nota de voz"
-              : savedMessage.type === "location"
-                ? "Ubicación compartida"
-                : "");
+      const previewText = formatCleanPreviewText(savedMessage.text, savedMessage.type);
       bumpChatToTop(chat, previewText, "Ahora");
       msgState.draft = "";
       msgState.selectedMedia = [];
+      msgState.viewOnce = false;
       msgState.mediaPickerOpen = false;
       msgState.replyTo = null;
       msgState.subPicker = null;
@@ -1371,6 +1564,7 @@
 
     const deletedByAuthor = isDeletedByAuthor(chat, m);
     let inner = "";
+    let isCardBubble = false;
     if (deletedByAuthor) {
       inner = `
         <div class="m2-deleted-by-author">
@@ -1435,7 +1629,7 @@
         <div class="m2-pay-card">
           <span class="m2-kicker">${esc(m.label || "SOLICITADO")}</span>
           <strong>${esc(m.amount || "$0")}</strong>
-          <button type="button" class="m2-pay-cta" data-m2-demo="Pagar solicitud de ${esc(m.amount)} (demo)">Pagar</button>
+          <button type="button" class="m2-pay-cta" data-m2-demo="Pagar solicitud de ${esc(m.amount)}">Pagar</button>
         </div>
       `;
     } else if (m.type === "audio") {
@@ -1544,6 +1738,39 @@
             : ""
         }
       `;
+    } else if (parseViewOnceToken(m.text)) {
+      const vo = parseViewOnceToken(m.text);
+      const isVid = vo.mediaKind === "video" || m.type === "video";
+      const isOpened = openedViewOnceSet.has(vo.uid);
+      isCardBubble = true;
+      inner = isOpened
+        ? `
+          <div class="m2-vo-bubble is-opened" aria-disabled="true">
+            <span class="m2-vo-badge-ring is-opened" aria-hidden="true"></span>
+            <div class="m2-vo-copy">
+              <strong>${isVid ? "Vídeo" : "Foto"}</strong>
+              <span>Abierta</span>
+            </div>
+          </div>
+        `
+        : `
+          <button
+            type="button"
+            class="m2-vo-bubble"
+            data-m2-open-viewonce="${esc(vo.uid)}"
+            data-m2-vo-url="${esc(m.mediaUrl || "")}"
+            data-m2-vo-video="${isVid ? "1" : "0"}"
+            data-m2-vo-caption="${esc(vo.caption || "")}"
+            data-m2-vo-peer="${esc(getActiveChat()?.number || "")}"
+          >
+            <span class="m2-vo-badge-ring" aria-hidden="true">1</span>
+            <div class="m2-vo-copy">
+              <strong>${isVid ? "Vídeo" : "Foto"}</strong>
+              <span>Ver una sola vez</span>
+            </div>
+            <span class="m2-vo-open-ico">${icon(isVid ? "player-play" : "eye", "ui-icon")}</span>
+          </button>
+        `;
     } else if (m.type === "video") {
       inner = `
         <div class="m2-media-msg-box">
@@ -1560,46 +1787,153 @@
     } else {
       const payMatch = typeof m.text === "string" && m.text.match(/^\[\[DP_PAY\|([^|\]]+)\|(send|request)\|(\d+)\|([01])\]\]$/);
       const ibanMatch = typeof m.text === "string" && m.text.match(/^\[\[DP_IBAN\|([^|\]]+)\|([^|\]]+)\]\]$/);
-      if (payMatch) {
+      const contactMatch =
+        typeof m.text === "string" &&
+        m.text.match(/^\[\[DP_CONTACT\|([^|\]]+)\|([^|\]]*)\|([^|\]]*)\|([^|\]]*)\|([^|\]]*)\|([^|\]]*)\]\]$/);
+      if (contactMatch) {
+        isCardBubble = true;
+        const [, cUid, encName, encNum, encAv, encEmail, encAddr] = contactMatch;
+        const dec = (v) => {
+          try { return decodeURIComponent(v || ""); } catch { return v || ""; }
+        };
+        const cName = dec(encName) || dec(encNum) || "Contacto";
+        const cNum = dec(encNum);
+        const cAv = dec(encAv);
+        const cEmail = dec(encEmail);
+        const cAddr = dec(encAddr);
+        const cInit = cName.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => Array.from(p)[0] || "").join("").toUpperCase() || "C";
+        const cardStatuses = readContactCardStatuses();
+        const cardSt = cardStatuses[cUid] || "";
+        const canAct = !m.mine && !cardSt;
+        const statusLabel =
+          cardSt === "accepted"
+            ? "Contacto guardado ✓"
+            : cardSt === "rejected"
+              ? "Tarjeta rechazada ✕"
+              : m.mine
+                ? "Tarjeta compartida"
+                : "Te ha compartido su contacto";
+
+        inner = `
+          <div class="m2-contact-card" data-dp-contact-uid="${esc(cUid)}">
+            <div class="m2-pay-card-top">
+              <span class="m2-pay-card-brand">${icon("address-book", "ui-icon")}<span>TARJETA DE CONTACTO</span></span>
+              <span class="m2-pay-card-tag">CONTACTO</span>
+            </div>
+            <div class="m2-contact-card-head">
+              <div class="m2-contact-card-avatar">
+                ${cAv && /^https?:\/\//i.test(cAv) ? `<img src="${esc(cAv)}" alt="${esc(cName)}" onerror="this.remove()" /><span>${esc(cInit)}</span>` : `<span>${esc(cInit)}</span>`}
+              </div>
+              <div class="m2-contact-card-main">
+                <div class="m2-contact-card-name">${esc(cName)}</div>
+                <div class="m2-contact-card-num">${esc(cNum || "Sin número")}</div>
+              </div>
+            </div>
+            ${cEmail || cAddr ? `
+              <div class="m2-contact-card-details">
+                ${cEmail ? `<div class="m2-contact-card-row">${icon("mail", "ui-icon")}<span>${esc(cEmail)}</span></div>` : ""}
+                ${cAddr ? `<div class="m2-contact-card-row">${icon("map-pin", "ui-icon")}<span>${esc(cAddr)}</span></div>` : ""}
+              </div>
+            ` : ""}
+            <div class="m2-pay-status">${esc(statusLabel)}</div>
+            ${
+              canAct
+                ? `<div class="m2-pay-actions">
+                    <button type="button" class="m2-pay-btn is-accept"
+                      data-m2-contact-decision="accept"
+                      data-m2-contact-uid="${esc(cUid)}"
+                      data-m2-contact-name="${esc(cName)}"
+                      data-m2-contact-number="${esc(cNum)}"
+                      data-m2-contact-avatar="${esc(cAv)}"
+                      data-m2-contact-email="${esc(cEmail)}"
+                      data-m2-contact-address="${esc(cAddr)}">Aceptar</button>
+                    <button type="button" class="m2-pay-btn is-reject"
+                      data-m2-contact-decision="reject"
+                      data-m2-contact-uid="${esc(cUid)}">Rechazar</button>
+                  </div>`
+                : ""
+            }
+            <div class="m2-card-foot">
+              <time>${esc(m.time)}</time>
+              ${renderDeliveryStatusIcon(m)}
+            </div>
+          </div>
+        `;
+      } else if (payMatch) {
+        isCardBubble = true;
         const [, payUid, payMode, payAmtStr, payIsGroup] = payMatch;
         const payAmt = Number(payAmtStr) || 0;
-        const st = (window._dpChatPayStatus && window._dpChatPayStatus[payUid]) || { paidCount: 0, paidByMe: false };
+        const st = (window._dpChatPayStatus && window._dpChatPayStatus[payUid]) || {
+          paidCount: 0,
+          rejectedCount: 0,
+          paidByMe: false,
+          rejectedByMe: false,
+        };
         const isSend = payMode === "send";
-        const alreadyDone = isSend || st.paidByMe || (payIsGroup === "0" && st.paidCount > 0);
-        const statusText = isSend
-          ? (m.mine ? "Enviado" : "Recibido")
-          : alreadyDone
-            ? (payIsGroup === "1" ? `Pagado ✓ (${st.paidCount})` : "Pagado ✓")
-            : (payIsGroup === "1" && st.paidCount > 0 ? `Solicitado · ${st.paidCount} pagaron` : "Solicitado");
+        const isGroupPay = payIsGroup === "1";
+        const acceptedDone = st.paidByMe || (!isGroupPay && st.paidCount > 0);
+        const rejectedDone = st.rejectedByMe || (!isGroupPay && st.rejectedCount > 0);
+        const canAct = !m.mine && !acceptedDone && !rejectedDone;
+
+        let statusText = "";
+        if (acceptedDone) {
+          statusText = isGroupPay
+            ? `Aceptado ✓ (${st.paidCount})`
+            : isSend
+              ? "Envío aceptado ✓"
+              : "Solicitud aceptada ✓";
+        } else if (rejectedDone) {
+          statusText = isSend ? "Envío rechazado ✕" : "Solicitud rechazada ✕";
+        } else if (isGroupPay && st.paidCount > 0) {
+          statusText = `Pendiente · ${st.paidCount} aceptaron`;
+        } else {
+          statusText = isSend
+            ? (m.mine ? "Pendiente de aceptación" : "Quiere enviarte dinero")
+            : (m.mine ? "Pendiente de aceptación" : "Te solicita dinero");
+        }
+
         inner = `
           <div class="m2-pay-card" data-dp-pay-uid="${esc(payUid)}">
             <div class="m2-pay-card-top">
-              <span>${icon("building-bank", "ui-icon")}</span>
-              <span>DP-BANKING</span>
+              <span class="m2-pay-card-brand">${icon("building-bank", "ui-icon")}<span>DP-BANKING</span></span>
+              <span class="m2-pay-card-tag">${isSend ? "ENVÍO" : "SOLICITUD"}</span>
             </div>
             <div class="m2-pay-amount">${formatMoneyUsd(payAmt)}</div>
             <div class="m2-pay-status">${esc(statusText)}</div>
             ${
-              !isSend && !m.mine
-                ? `<button type="button" class="m2-pay-btn" data-m2-pay-request="${esc(payUid)}" ${alreadyDone ? "disabled" : ""}>
-                    ${alreadyDone ? "Pagado ✓" : "Pagar"}
-                  </button>`
+              canAct
+                ? `<div class="m2-pay-actions">
+                    <button type="button" class="m2-pay-btn is-accept" data-m2-pay-request="${esc(payUid)}" data-m2-pay-decision="accept">Aceptar</button>
+                    <button type="button" class="m2-pay-btn is-reject" data-m2-pay-request="${esc(payUid)}" data-m2-pay-decision="reject">Rechazar</button>
+                  </div>`
                 : ""
             }
+            <div class="m2-card-foot">
+              <time>${esc(m.time)}</time>
+              ${renderDeliveryStatusIcon(m)}
+            </div>
           </div>
         `;
       } else if (ibanMatch) {
+        isCardBubble = true;
         const [, accLabel, accIban] = ibanMatch;
         inner = `
           <div class="m2-iban-card" data-m2-copy-iban="${esc(accIban)}" title="Toca para copiar el número de cuenta">
             <div class="m2-iban-head">
               <div class="m2-iban-ico">${icon("credit-card", "ui-icon")}</div>
-              <div>
-                <div style="font-size:11px; color:rgba(255,255,255,0.52); font-weight:600;">Número de cuenta</div>
-                <div style="font-size:13.5px; font-weight:700; color:#fff;">${esc(accLabel)}</div>
+              <div class="m2-iban-meta">
+                <div class="m2-iban-kicker">NÚMERO DE CUENTA</div>
+                <div class="m2-iban-label">${esc(accLabel)}</div>
               </div>
             </div>
-            <div class="m2-iban-num">${esc(accIban)}</div>
+            <div class="m2-iban-num-box">
+              <span class="m2-iban-num">${esc(accIban)}</span>
+              <span class="m2-iban-copy-ico">${icon("copy", "ui-icon")}</span>
+            </div>
+            <div class="m2-card-foot">
+              <span class="m2-iban-hint">Toca para copiar</span>
+              <span class="m2-card-foot-time"><time>${esc(m.time)}</time>${renderDeliveryStatusIcon(m)}</span>
+            </div>
           </div>
         `;
       } else {
@@ -1680,12 +2014,12 @@
     const bubbleHtml = `
       <div class="m2-bubble-wrap ${m.mine ? "is-mine" : "is-theirs"}${!isGroupOther ? burstCls : ""}">
         ${m.mine ? hoverControlsHtml : ""}
-        <div class="m2-bubble ${m.mine ? "mine" : "theirs"}" data-msg-id="${esc(m.id)}" data-msg-mine="${m.mine ? "1" : "0"}">
+        <div class="m2-bubble ${m.mine ? "mine" : "theirs"}${isCardBubble ? " is-card-bubble" : ""}" data-msg-id="${esc(m.id)}" data-msg-mine="${m.mine ? "1" : "0"}">
           ${senderHeaderHtml}
           ${inner}
           ${flags ? `<span class="m2-msg-flags">${esc(flags)}</span>` : ""}
           ${
-            isTextBubble
+            isTextBubble || isCardBubble
               ? ""
               : `<div class="m2-bubble-foot"><time>${esc(m.time)}</time>${renderDeliveryStatusIcon(m)}</div>`
           }
@@ -1781,7 +2115,16 @@
           <div class="m2-media-sheet-actions">
             ${
               selectedUrls.size
-                ? `<button type="button" class="m2-btn-chip light" id="m2-clear-selected-media">Quitar selección</button>`
+                ? `
+              <button
+                type="button"
+                class="m2-btn-chip ${msgState.viewOnce ? "light" : ""}"
+                id="m2-toggle-view-once"
+                aria-pressed="${msgState.viewOnce ? "true" : "false"}"
+                title="Ver una sola vez"
+              >${msgState.viewOnce ? "① 1 vez ✓" : "① 1 vez"}</button>
+              <button type="button" class="m2-btn-chip light" id="m2-clear-selected-media">Quitar selección</button>
+            `
                 : ""
             }
             <button type="button" class="m2-btn-chip light" id="m2-close-media-picker">Cerrar</button>
@@ -2177,7 +2520,11 @@
     });
   }
 
-  function scrollMessagesToBottom() {
+  function scrollMessagesToBottom(force = false) {
+    const box = document.getElementById("m2-messages-scroll");
+    if (!force && box && typeof window.dpIsNearBottom === "function" && !window.dpIsNearBottom(box, 90)) {
+      return;
+    }
     positionThreadScroll(false);
   }
 
@@ -2843,8 +3190,16 @@
                 <span>${initials}</span>
               </div>
               <label class="dp-profile-avatar-url">
-                <span>Foto del grupo (URL)</span>
-                <input type="text" id="m2-group-avatar-inp" value="${esc(draftAvatar)}" placeholder="https://..." autocomplete="off" />
+                <span>Foto del grupo (URL, Galería o Cámara)</span>
+                <div class="dp-media-src-row">
+                  <input type="text" id="m2-group-avatar-inp" value="${esc(draftAvatar)}" placeholder="https://..." autocomplete="off" />
+                  <button type="button" class="dp-media-src-btn" id="m2-group-avatar-gal" title="Elegir de Mi Galería">
+                    ${icon("photo", "ui-icon")}<span>Galería</span>
+                  </button>
+                  <button type="button" class="dp-media-src-btn" id="m2-group-avatar-cam" title="Hacer foto con Cámara">
+                    ${icon("camera", "ui-icon")}<span>Cámara</span>
+                  </button>
+                </div>
               </label>
             </div>
 
@@ -2937,6 +3292,18 @@
   }
 
   function renderMessagesApp() {
+    const sec = document.getElementById("messages-app");
+    if (!sec) return;
+    if (typeof window.dpPreserveScroll === "function") {
+      window.dpPreserveScroll(sec, renderMessagesAppInner, {
+        skipIds: msgState.resetListScroll ? ["m2-messages-scroll"] : [],
+      });
+    } else {
+      renderMessagesAppInner();
+    }
+  }
+
+  function renderMessagesAppInner() {
     const sec = document.getElementById("messages-app");
     if (!sec) return;
 
@@ -3045,7 +3412,7 @@
                     <div class="m2-conv-text">
                       <strong>${esc(c.name)}</strong>
                       <div class="m2-conv-subline">
-                        <span class="m2-conv-last">${esc(c.preview)}</span>
+                        <span class="m2-conv-last">${esc(formatSpecialPreview(c.preview))}</span>
                         <span class="m2-conv-sep">|</span>
                         <time class="m2-conv-when">${esc(c.time)}</time>
                       </div>
@@ -3322,6 +3689,38 @@
         `;
       })()}
       ${renderGroupEditorModal(activeChat)}
+      ${
+        msgState.viewOnceModal
+          ? `
+        <div class="m2-vo-modal-overlay" id="m2-viewonce-modal" role="dialog" aria-modal="true" aria-label="Visualización única">
+          <div class="m2-vo-modal-topbar">
+            <div class="m2-vo-modal-title">
+              <span class="m2-vo-badge-ring">1</span>
+              <div>
+                <strong>${msgState.viewOnceModal.isVideo ? "Vídeo" : "Foto"} de visualización única</strong>
+                <span>Solo se puede ver esta vez · Al cerrar desaparecerá</span>
+              </div>
+            </div>
+            <button type="button" class="m2-vo-modal-close" id="m2-close-viewonce" aria-label="Cerrar">
+              ${icon("x", "ui-icon")}
+            </button>
+          </div>
+          <div class="m2-vo-modal-stage">
+            ${
+              msgState.viewOnceModal.isVideo
+                ? `<video src="${esc(msgState.viewOnceModal.url)}" autoplay controls playsinline></video>`
+                : `<img src="${esc(msgState.viewOnceModal.url)}" alt="Foto de visualización única" draggable="false" />`
+            }
+          </div>
+          ${
+            msgState.viewOnceModal.caption
+              ? `<div class="m2-vo-modal-caption">${esc(msgState.viewOnceModal.caption)}</div>`
+              : ""
+          }
+        </div>
+      `
+          : ""
+      }
     `;
 
     const immediateList = sec.querySelector(".m2-conv-stack");
@@ -3419,6 +3818,9 @@
         return;
       }
       msgState.subPicker = null;
+      if (mode === "send") {
+        recordMoneyUsage(amount);
+      }
       const token = `[[DP_PAY|${res.paymentUid}|${mode}|${amount}|${activeChat.isGroup ? 1 : 0}]]`;
       sendChatMessage(activeChat, token);
     } catch {
@@ -3717,25 +4119,10 @@
       const value = String(text ?? "");
       if (!value) return false;
       msgState.copiedText = value;
-
-      try {
-        const helper = document.createElement("textarea");
-        helper.value = value;
-        helper.setAttribute("readonly", "");
-        helper.style.position = "fixed";
-        helper.style.left = "-9999px";
-        helper.style.opacity = "0";
-        helper.style.pointerEvents = "none";
-        document.body.appendChild(helper);
-        helper.focus();
-        helper.select();
-        const ok = document.execCommand("copy");
-        document.body.removeChild(helper);
-        return Boolean(ok);
-      } catch (error) {
-        console.error("[Mensajes] No se pudo copiar al portapapeles.", error);
-        return false;
+      if (typeof window.dpCopyToClipboard === "function") {
+        return window.dpCopyToClipboard(value);
       }
+      return false;
     }
 
     sec.addEventListener("contextmenu", (e) => {
@@ -3753,7 +4140,7 @@
     let deltaX = 0;
 
     sec.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0 || e.target.closest("button, input, textarea, select")) return;
+      if (e.button !== 0 || e.target.closest("button, input, textarea, select, [data-m2-copy-iban], [data-m2-pay-request], [data-m2-contact-decision]")) return;
       const b = e.target.closest(".m2-bubble");
       if (!b) return;
       dragBubble = b;
@@ -4063,6 +4450,29 @@
         return;
       }
 
+      if (e.target.closest("#m2-group-avatar-gal")) {
+        window.DPPhoneOpenGalleryPicker?.(
+          (url) => {
+            msgState.groupDraftAvatar = url || "";
+            renderMessagesApp();
+          },
+          { title: "Foto del grupo · Mi Galería", imagesOnly: true },
+        );
+        return;
+      }
+
+      if (e.target.closest("#m2-group-avatar-cam")) {
+        window.DPPhoneOpenCameraForCallback?.(
+          (res) => {
+            if (!res?.url) return;
+            msgState.groupDraftAvatar = res.url;
+            renderMessagesApp();
+          },
+          { mode: "photo" },
+        );
+        return;
+      }
+
       if (e.target.closest("#m2-group-add-btn")) {
         const chat = getActiveChat();
         if (!chat || !chat.isGroup) return;
@@ -4308,7 +4718,18 @@
 
         if (kind === "take-photo") {
           msgState.plusMenuOpen = false;
+          window.DPPhoneCameraReturnTarget = {
+            app: "messages",
+            chatId: activeChat?.id || null,
+            existingMedia: Array.isArray(msgState.selectedMedia)
+              ? msgState.selectedMedia.slice()
+              : [],
+          };
           renderMessagesApp();
+          if (messagesSection) messagesSection.hidden = true;
+          if (typeof launchApp === "function") {
+            launchApp("camera");
+          }
           return;
         }
 
@@ -4321,12 +4742,91 @@
           return;
         }
 
+        if (kind === "media-url") {
+          msgState.plusMenuOpen = false;
+          msgState.subPicker = null;
+          msgState.msgContext = null;
+          renderMessagesApp();
+          window.DPPhoneOpenUrlPrompt?.(
+            (url, meta) => {
+              const targetChat = getActiveChat();
+              if (!targetChat || !url) return;
+              const isVo = Boolean(meta?.viewOnce);
+              const payload = isVo ? buildViewOnceToken(url, meta?.isVideo ? "video" : "image") : "";
+              sendChatMessage(targetChat, payload, isVo ? null : url, false);
+            },
+            {
+              title: "Enviar foto o vídeo por enlace URL",
+              confirmLabel: "Enviar",
+              allowViewOnce: true,
+            },
+          );
+          return;
+        }
+
         if (kind === "contact") {
-          msgState.draft = `${msgState.draft || ""} [Contacto · ${activeChat.number}]`.trim();
-          msgState.notice = "La ficha se enviará como texto en el mensaje.";
+          const myProf = window.DP_PHONE_PROFILE?.get?.() || {};
+          const myNum = myProf.number || comms.number || window.PhoneData?.sim_number || "";
+          const myName = myProf.name || [myProf.firstName, myProf.lastName].filter(Boolean).join(" ") || myNum || "Mi perfil";
+          const myAv = myProf.avatarUrl || "";
+          const myEmail = myProf.email || "";
+          const myAddr = myProf.address || "";
+          const uid = `ct_${Date.now()}_${Math.floor(Math.random() * 9000 + 1000)}`;
+          const token = `[[DP_CONTACT|${uid}|${encodeURIComponent(myName)}|${encodeURIComponent(myNum)}|${encodeURIComponent(myAv)}|${encodeURIComponent(myEmail)}|${encodeURIComponent(myAddr)}]]`;
+          msgState.plusMenuOpen = false;
+          sendChatMessage(activeChat, token);
+          return;
+        }
+      }
+
+      const contactDecBtn = e.target.closest("[data-m2-contact-decision]");
+      if (contactDecBtn && !contactDecBtn.disabled) {
+        const uid = contactDecBtn.dataset.m2ContactUid || "";
+        const decision = contactDecBtn.dataset.m2ContactDecision === "reject" ? "reject" : "accept";
+        const card = contactDecBtn.closest(".m2-contact-card");
+        card?.querySelectorAll("[data-m2-contact-decision]").forEach((b) => {
+          b.disabled = true;
+        });
+
+        if (decision === "reject") {
+          saveContactCardStatus(uid, "rejected");
           renderMessagesApp();
           return;
         }
+
+        commsCall("acceptSharedContact", {
+          name: contactDecBtn.dataset.m2ContactName || "",
+          number: contactDecBtn.dataset.m2ContactNumber || "",
+          avatarUrl: contactDecBtn.dataset.m2ContactAvatar || "",
+          email: contactDecBtn.dataset.m2ContactEmail || "",
+          address: contactDecBtn.dataset.m2ContactAddress || "",
+        })
+          .then((res) => {
+            if (res && res.ok) {
+              saveContactCardStatus(uid, "accepted");
+              window.dispatchEvent(
+                new CustomEvent("dp-phone-contact-updated", {
+                  detail: res.contact || {},
+                }),
+              );
+              if (typeof showNotification === "function") {
+                showNotification({
+                  appName: "Contactos",
+                  icon: "check",
+                  title: "Contacto guardado",
+                  message: `${contactDecBtn.dataset.m2ContactName || "Contacto"} añadido a tu agenda.`,
+                });
+              }
+            } else {
+              msgState.notice = res?.message || "No se pudo guardar el contacto.";
+            }
+            renderMessagesApp();
+          })
+          .catch(() => {
+            msgState.notice = "Error al guardar el contacto.";
+            renderMessagesApp();
+          });
+        return;
       }
 
       const sendIbanBtn = e.target.closest("[data-m2-send-iban-num]");
@@ -4341,44 +4841,53 @@
       const copyIbanCard = e.target.closest("[data-m2-copy-iban]");
       if (copyIbanCard) {
         const iban = copyIbanCard.dataset.m2CopyIban || "";
-        try {
-          const ta = document.createElement("textarea");
-          ta.value = iban;
-          ta.setAttribute("readonly", "");
-          ta.style.position = "fixed";
-          ta.style.opacity = "0";
-          document.body.appendChild(ta);
-          ta.select();
-          document.execCommand("copy");
-          document.body.removeChild(ta);
-        } catch {}
-        msgState.notice = `Cuenta copiada: ${iban}`;
-        renderMessagesApp();
+        if (typeof window.dpCopyToClipboard === "function") {
+          window.dpCopyToClipboard(iban);
+        }
+        const hintEl = copyIbanCard.querySelector(".m2-iban-hint");
+        if (hintEl) {
+          hintEl.textContent = "Copiado ✓";
+          setTimeout(() => {
+            if (hintEl.isConnected) hintEl.textContent = "Toca para copiar";
+          }, 1400);
+        }
         return;
       }
 
       const payReqBtn = e.target.closest("[data-m2-pay-request]");
       if (payReqBtn && !payReqBtn.disabled) {
         const uid = payReqBtn.dataset.m2PayRequest;
-        payReqBtn.disabled = true;
+        const decision = payReqBtn.dataset.m2PayDecision === "reject" ? "reject" : "accept";
+        const card = payReqBtn.closest(".m2-pay-card");
+        card?.querySelectorAll("[data-m2-pay-request]").forEach((b) => {
+          b.disabled = true;
+        });
         const resName = typeof GetParentResourceName === "function" ? GetParentResourceName() : "DP-Phone";
         fetch(`https://${resName}/bankChatPayRequest`, {
           method: "POST",
           headers: { "Content-Type": "application/json; charset=UTF-8" },
-          body: JSON.stringify({ paymentUid: uid }),
+          body: JSON.stringify({ paymentUid: uid, decision }),
         })
           .then((r) => r.json())
           .then((res) => {
+            window._dpChatPayStatus = window._dpChatPayStatus || {};
             if (res && res.ok) {
-              window._dpChatPayStatus = window._dpChatPayStatus || {};
-              window._dpChatPayStatus[uid] = { paidByMe: true, paidCount: res.paidCount || 1 };
-              msgState.notice = "Pago realizado correctamente.";
+              window._dpChatPayStatus[uid] = {
+                paidByMe: Boolean(res.paidByMe),
+                rejectedByMe: Boolean(res.rejectedByMe),
+                paidCount: res.paidCount || 0,
+                rejectedCount: res.rejectedCount || 0,
+              };
             } else {
-              if (res?.alreadyPaid) {
-                window._dpChatPayStatus = window._dpChatPayStatus || {};
-                window._dpChatPayStatus[uid] = { paidByMe: true, paidCount: 1 };
+              if (res?.alreadyPaid || res?.alreadyRejected) {
+                window._dpChatPayStatus[uid] = {
+                  paidByMe: Boolean(res.alreadyPaid),
+                  rejectedByMe: Boolean(res.alreadyRejected),
+                  paidCount: res.alreadyPaid ? 1 : 0,
+                  rejectedCount: res.alreadyRejected ? 1 : 0,
+                };
               }
-              msgState.notice = res?.message || "No se pudo realizar el pago.";
+              msgState.notice = res?.message || "No se pudo completar la operación.";
             }
             renderMessagesApp();
           })
@@ -4467,17 +4976,76 @@
         }
 
         const attachment = pickedMedia[0];
+        const isVid = Boolean(attachment?.video);
+        const finalText =
+          attachment && msgState.viewOnce
+            ? `[[DP_VIEWONCE|vo_${Date.now()}_${Math.random().toString(36).slice(2, 8)}|${isVid ? "video" : "image"}|${encodeURIComponent(rawDraft)}]]`
+            : rawDraft;
         sendChatMessage(
           activeChat,
-          rawDraft,
+          finalText,
           attachment?.url || null,
           false,
-          attachment?.video ? "video" : "image",
+          isVid ? "video" : "image",
         );
 
         if (msgState.botTestActiveChatId === activeChat.id && rawDraft) {
           scheduleBotReply(activeChat, rawDraft);
         }
+        return;
+      }
+
+      if (e.target.closest("#m2-toggle-view-once")) {
+        msgState.viewOnce = !msgState.viewOnce;
+        renderMessagesApp();
+        return;
+      }
+
+      if (e.target.closest("#m2-send-media-sheet-btn")) {
+        if (!activeChat || activeChat.isPlaceholder) return;
+        const pickedMedia = Array.isArray(msgState.selectedMedia)
+          ? msgState.selectedMedia.slice(0, MAX_ATTACH_MEDIA)
+          : [];
+        if (!pickedMedia.length) return;
+        const inputEl = sec.querySelector("#m2-draft-inp");
+        const rawDraft = (inputEl ? inputEl.value : msgState.draft || "").trim();
+        const attachment = pickedMedia[0];
+        const isVid = Boolean(attachment?.video);
+        const finalText = msgState.viewOnce
+          ? `[[DP_VIEWONCE|vo_${Date.now()}_${Math.random().toString(36).slice(2, 8)}|${isVid ? "video" : "image"}|${encodeURIComponent(rawDraft)}]]`
+          : rawDraft;
+        sendChatMessage(
+          activeChat,
+          finalText,
+          attachment?.url || null,
+          false,
+          isVid ? "video" : "image",
+        );
+        return;
+      }
+
+      const voOpenBtn = e.target.closest("[data-m2-open-viewonce]");
+      if (voOpenBtn) {
+        const uid = voOpenBtn.dataset.m2OpenViewonce || "";
+        const url = voOpenBtn.dataset.m2VoUrl || "";
+        const isVideo = voOpenBtn.dataset.m2VoVideo === "1";
+        const caption = voOpenBtn.dataset.m2VoCaption || "";
+        const peerSim = voOpenBtn.dataset.m2VoPeer || "";
+        if (!uid || !url || openedViewOnceSet.has(uid)) return;
+
+        // Marcamos como consumida ANTES de abrir el visor para que no se pueda ver dos veces ni cerrando el móvil
+        persistLocalViewOnce(uid);
+        if (typeof window.nui === "function") {
+          window.nui("markViewOnceOpened", { uid, peerSim }).catch(() => {});
+        }
+        msgState.viewOnceModal = { uid, url, isVideo, caption };
+        renderMessagesApp();
+        return;
+      }
+
+      if (e.target.closest("#m2-close-viewonce")) {
+        msgState.viewOnceModal = null;
+        renderMessagesApp();
         return;
       }
 
@@ -4783,12 +5351,82 @@
     },
   });
 
+  window.addEventListener("message", (event) => {
+    const d = event.data;
+    if (d && d.action === "viewOnceOpened" && d.uid) {
+      persistLocalViewOnce(d.uid);
+      if (!messagesSection?.hidden) renderMessagesApp();
+    }
+  });
+
   (window.DP_APP_HANDLERS ||= {})[APP_ID] = () => {
     showSection();
     bindMessages();
     cancelChatHistoryLoad();
     msgState.activeChatId = null;
+    msgState.viewOnce = false;
+    msgState.viewOnceModal = null;
     renderMessagesApp();
-    loadMessagesFromDatabase();
+    syncViewOnceOpenedFromSql().then(() => loadMessagesFromDatabase());
+  };
+
+  window.DPPhoneReturnFromCameraToMessages = async (retCtx, capturedInfo) => {
+    showSection();
+    bindMessages();
+    if (retCtx?.chatId) {
+      const found = CHATS.find((c) => String(c.id) === String(retCtx.chatId));
+      if (found) msgState.activeChatId = found.id;
+    }
+    msgState.plusMenuOpen = false;
+    msgState.mediaPickerOpen = true;
+    msgState.subPicker = null;
+    msgState.msgContext = null;
+    const prevSelected = Array.isArray(retCtx?.existingMedia) ? retCtx.existingMedia.slice() : [];
+    msgState.selectedMedia = prevSelected;
+    renderMessagesApp();
+
+    await refreshGalleryFromDb();
+
+    let pickedUrl = String(capturedInfo?.url || "").trim();
+    if (!pickedUrl && Array.isArray(msgState.galleryItems) && msgState.galleryItems.length > 0) {
+      pickedUrl = String(msgState.galleryItems[0]?.image_url || "").trim();
+    }
+    if (pickedUrl) {
+      const isVid =
+        capturedInfo?.type === "video" ||
+        /\.(webm|mp4|mov)(\?.*)?$/i.test(pickedUrl.split("#")[0]);
+      const already = prevSelected.some((m) => m.url === pickedUrl);
+      if (!already) {
+        msgState.selectedMedia = [
+          ...prevSelected,
+          { url: pickedUrl, type: isVid ? "video" : "image" },
+        ].slice(0, MAX_ATTACH_MEDIA);
+      }
+    }
+    renderMessagesApp();
+  };
+
+  window.DPPhoneOpenMessageChat = async (targetChatId) => {
+    showSection();
+    bindMessages();
+    cancelChatHistoryLoad();
+    msgState.viewOnce = false;
+    msgState.viewOnceModal = null;
+    renderMessagesApp();
+    await syncViewOnceOpenedFromSql();
+    await loadMessagesFromDatabase();
+    if (targetChatId) {
+      const found = CHATS.find(
+        (c) => String(c.id) === String(targetChatId) || String(c.phone || "") === String(targetChatId),
+      );
+      if (found) {
+        msgState.activeChatId = found.id;
+        markChatAsRead(found);
+        renderMessagesApp();
+        if (typeof loadChatMessagesFromDatabase === "function") {
+          loadChatMessagesFromDatabase(found);
+        }
+      }
+    }
   };
 })();

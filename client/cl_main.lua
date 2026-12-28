@@ -231,75 +231,80 @@ local function startPhoneCam()
 
     CreateThread(function()
         local fov1x = zoomToFov(1.0)
+        local zoomSmoothness = camCfg('zoomSmoothness', 12.0)
+        local dragBaseSens = camCfg('dragSensitivity', 8.0)
+        local lastAppliedFov = -1.0
+        local frameTick = 0
+        local inVehicle = false
         local takeovers = 0
         while phoneCamActive and phoneCam do
             local ped = cache.ped
-            local inVehicle = IsPedInAnyVehicle(ped, false)
+            frameTick = frameTick + 1
 
-            -- ¿Otro recurso nos ha quitado la cámara? La recuperamos; si insiste, plan B
-            if not fallbackViewMode and GetRenderingCam() ~= phoneCam then
-                takeovers = takeovers + 1
-                if takeovers == 1 then
-                    print(
-                        '^3[DP-Phone] ^7Otro recurso ha desactivado la cámara del móvil. Intentando recuperarla...^0')
+            -- Comprobaciones menos críticas cada 10 frames (~150ms) para bajar el consumo de resmon
+            if frameTick % 10 == 1 then
+                inVehicle = IsPedInAnyVehicle(ped, false)
+                if IsEntityDead(ped) then
+                    stopPhoneCam()
+                    break
                 end
-                if takeovers > 30 then
-                    print('^1[DP-Phone] Otro recurso no deja usar cámaras propias (RenderScriptCams). ' ..
-                              'Uso primera persona normal: el zoom y el giro arrastrando no funcionarán.^0')
-                    if DoesCamExist(phoneCam) then
-                        SetCamActive(phoneCam, false)
+                if not fallbackViewMode and GetRenderingCam() ~= phoneCam then
+                    takeovers = takeovers + 1
+                    if takeovers == 1 then
+                        print('^3[DP-Phone] ^7Otro recurso ha desactivado la cámara del móvil. Intentando recuperarla...^0')
                     end
-                    startFirstPersonFallback()
-                else
-                    if not DoesCamExist(phoneCam) then
-                        phoneCam = CreateCam('DEFAULT_SCRIPTED_CAMERA', true)
+                    if takeovers > 30 then
+                        print('^1[DP-Phone] Otro recurso no deja usar cámaras propias (RenderScriptCams). ' ..
+                                  'Uso primera persona normal: el zoom y el giro arrastrando no funcionarán.^0')
+                        if DoesCamExist(phoneCam) then
+                            SetCamActive(phoneCam, false)
+                        end
+                        startFirstPersonFallback()
+                    else
+                        if not DoesCamExist(phoneCam) then
+                            phoneCam = CreateCam('DEFAULT_SCRIPTED_CAMERA', true)
+                        end
+                        SetCamActive(phoneCam, true)
+                        RenderScriptCams(true, false, 0, true, false)
                     end
-                    SetCamActive(phoneCam, true)
-                    RenderScriptCams(true, false, 0, true, false)
                 end
             end
 
             if not fallbackViewMode then
-                -- Zoom suave (interpolado en escala logarítmica para que 1x->2x y 10x->20x se sientan igual)
-                local smooth = math.min(1.0, GetFrameTime() * camCfg('zoomSmoothness', 12.0))
-                local lz, lt = math.log(phoneCamZoom), math.log(phoneCamZoomTarget)
-                phoneCamZoom = math.exp(lz + (lt - lz) * smooth)
-                local fov = zoomToFov(phoneCamZoom)
+                -- Solo recalcular zoom logarítmico y SetCamFov cuando el zoom está cambiando
+                local fov = lastAppliedFov > 0 and lastAppliedFov or fov1x
+                if math.abs(phoneCamZoom - phoneCamZoomTarget) > 0.001 or lastAppliedFov < 0 then
+                    local smooth = math.min(1.0, GetFrameTime() * zoomSmoothness)
+                    local lz, lt = math.log(phoneCamZoom), math.log(phoneCamZoomTarget)
+                    phoneCamZoom = math.exp(lz + (lt - lz) * smooth)
+                    fov = zoomToFov(phoneCamZoom)
+                    SetCamFov(phoneCam, fov)
+                    lastAppliedFov = fov
+                end
 
-                -- El ratón nunca mueve la cámara del juego; solo la nuestra y solo mientras arrastras
                 DisableControlAction(0, 1, true)
                 DisableControlAction(0, 2, true)
-
-                -- Bloquear retroceder (S), izquierda (A) y derecha (D) con la cámara activa; W queda libre
-                DisableControlAction(0, 33, true) -- MoveDownOnly (S)
-                DisableControlAction(0, 34, true) -- MoveLeftOnly (A)
-                DisableControlAction(0, 35, true) -- MoveRightOnly (D)
+                DisableControlAction(0, 33, true)
+                DisableControlAction(0, 34, true)
+                DisableControlAction(0, 35, true)
 
                 if phoneCamDragging then
-                    -- Con zoom, el giro es más lento (como en una cámara real)
-                    local sens = camCfg('dragSensitivity', 8.0) * (fov / fov1x)
+                    local sens = dragBaseSens * (fov / fov1x)
                     phoneCamYaw = (phoneCamYaw - GetDisabledControlNormal(0, 1) * sens) % 360.0
                     phoneCamPitch = clamp(phoneCamPitch - GetDisabledControlNormal(0, 2) * sens, -80.0, 80.0)
-
                     if not inVehicle then
                         SetEntityHeading(ped, phoneCamYaw)
                     end
                 end
 
-                -- La cámara del juego (invisible) mira hacia el mismo sitio: así W avanza hacia donde apuntas
                 if not inVehicle then
                     SetGameplayCamRelativeHeading(normalizeAngle(phoneCamYaw - GetEntityHeading(ped)))
                     SetGameplayCamRelativePitch(phoneCamPitch, 1.0)
                 end
 
                 applyPhoneCamTransform(ped)
-                SetCamFov(phoneCam, fov)
             end
 
-            if IsEntityDead(ped) then
-                stopPhoneCam()
-                break
-            end
             Wait(0)
         end
     end)
@@ -411,11 +416,44 @@ end
 -- ==========================================
 -- ABRIR / CERRAR DEVICE
 -- ==========================================
+local function isAnotherDpUiOpen()
+    local selfId = GetCurrentResourceName()
+    local active = LocalPlayer.state.dpActiveUi
+    if active and active ~= '' and active ~= selfId then
+        if GetResourceState(active) == 'started' then
+            return true
+        end
+        LocalPlayer.state:set('dpActiveUi', nil, false)
+    end
+    return false
+end
+
+local function setDpUiActive(isOpen)
+    local selfId = GetCurrentResourceName()
+    if isOpen then
+        LocalPlayer.state:set('dpActiveUi', selfId, false)
+    elseif LocalPlayer.state.dpActiveUi == selfId then
+        LocalPlayer.state:set('dpActiveUi', nil, false)
+    end
+end
+
+local function isAdminMenuCurrentlyOpen()
+    return isAnotherDpUiOpen() or (GetResourceState('DP-AdminMenu') == 'started' and LocalPlayer.state.dpAdminMenuOpen == true)
+end
+
+exports('IsPhoneOpen', function()
+    return isPhoneOpen == true
+end)
+
 local function closePhone(hideUi)
     if not isPhoneOpen then
+        LocalPlayer.state:set('dpPhoneOpen', false, false)
+        setDpUiActive(false)
         return
     end
     isPhoneOpen = false
+    LocalPlayer.state:set('dpPhoneOpen', false, false)
+    setDpUiActive(false)
 
     -- Limpiamos el estado de escritura y devolvemos el teclado al juego de forma normal
     isTypingInPhone = false
@@ -525,7 +563,12 @@ local function startControlThread()
 end
 
 local function openDevice(isTablet)
+    if isAdminMenuCurrentlyOpen() then
+        return
+    end
     isPhoneOpen = true
+    LocalPlayer.state:set('dpPhoneOpen', true, false)
+    setDpUiActive(true)
     isTypingInPhone = false -- la interfaz nos avisa enseguida si hay un campo de texto con el foco
     startControlThread()
     local cfg = isTablet and Config.tablet or Config.phone
@@ -674,6 +717,9 @@ end)
 -- EVENTOS DEL PHONE
 -- ==========================================
 RegisterNetEvent('dp-phone:client:OpenPhone', function(isTablet)
+    if isAdminMenuCurrentlyOpen() then
+        return
+    end
     openWhenSettingsLoaded = true
     openDevice(type(isTablet) == 'boolean' and isTablet or ForceTabletMode)
 end)
@@ -687,7 +733,7 @@ RegisterNetEvent('dp-phone:client:notify', function(text, type)
 end)
 
 local function CanOpenPhoneFromKeybind()
-    if isPhoneOpen then
+    if isPhoneOpen or isAdminMenuCurrentlyOpen() then
         return false
     end
     if not PlayerData or not next(PlayerData) then
@@ -793,6 +839,8 @@ end)
 -- ==========================================
 AddEventHandler('onResourceStop', function(resource)
     if resource == GetCurrentResourceName() then
+        LocalPlayer.state:set('dpPhoneOpen', false, false)
+        setDpUiActive(false)
         SetNuiFocus(false, false)
         stopPhoneCam()
         closePhone()
@@ -801,6 +849,8 @@ end)
 
 AddEventHandler("onResourceStart", function(resource)
     if resource == GetCurrentResourceName() then
+        LocalPlayer.state:set('dpPhoneOpen', false, false)
+        setDpUiActive(false)
         SetNuiFocus(false, false)
         bootedPhones = {}
         clearSavedScreens()
@@ -812,18 +862,28 @@ AddEventHandler("onResourceStart", function(resource)
 end)
 
 -- ==========================================
--- UTILIDADES (Hora y Blackout)
+-- UTILIDADES (Hora y Blackout · optimizado resmon)
 -- ==========================================
 CreateThread(function()
+    local lastH, lastM = -1, -1
     while true do
-        Wait(1000)
-        SendNUIMessage({
-            action = "setGameTime",
-            data = {
-                hours = GetClockHours(),
-                minutes = GetClockMinutes()
-            }
-        })
+        if isPhoneOpen then
+            local h, m = GetClockHours(), GetClockMinutes()
+            if h ~= lastH or m ~= lastM then
+                lastH, lastM = h, m
+                SendNUIMessage({
+                    action = "setGameTime",
+                    data = {
+                        hours = h,
+                        minutes = m
+                    }
+                })
+            end
+            Wait(1500)
+        else
+            lastH, lastM = -1, -1
+            Wait(2500)
+        end
     end
 end)
 
@@ -1044,9 +1104,10 @@ exports('IsPhoneOpen', function()
     return isPhoneOpen
 end)
 
-local GALLERY_COMMS_CALLBACKS = {'toggleGalleryFavorite', 'getGalleryAlbums', 'createGalleryAlbum',
-                                 'updateGalleryAlbum', 'deleteGalleryAlbum', 'setMediaInAlbum', 'setAlbumCollaborative',
-                                 'shareGalleryAlbum', 'respondGalleryAlbumInvite'}
+local GALLERY_COMMS_CALLBACKS = {'toggleGalleryFavorite', 'deleteGalleryPhoto', 'saveEditedGalleryPhoto',
+                                 'getGalleryAlbums', 'createGalleryAlbum', 'updateGalleryAlbum', 'deleteGalleryAlbum',
+                                 'setMediaInAlbum', 'setAlbumCollaborative', 'shareGalleryAlbum',
+                                 'getPendingAlbumInvites', 'respondGalleryAlbumInvite'}
 
 for _, cbName in ipairs(GALLERY_COMMS_CALLBACKS) do
     RegisterNUICallback(cbName, function(data, cb)
@@ -1130,6 +1191,14 @@ end)
 -- Al empezar cada partida: el servidor cronometra la partida para validar la puntuación
 RegisterNUICallback('snakeStart', function(_, cb)
     cb(lib.callback.await('dp-phone:server:snakeStart', false) == true)
+end)
+
+RegisterNUICallback('saveSnakeCosmetics', function(data, cb)
+    cb(lib.callback.await('dp-phone:server:saveSnakeCosmetics', false, type(data) == 'table' and data or {}) or { ok = false })
+end)
+
+RegisterNUICallback('claimSnakeRewards', function(_, cb)
+    cb(lib.callback.await('dp-phone:server:claimSnakeRewards', false) or { ok = false })
 end)
 
 -- ==========================================================
@@ -1232,6 +1301,25 @@ RegisterNUICallback('takePhoto', function(_, cb)
         })
     end
     cb(res)
+end)
+
+RegisterNUICallback('saveScreenCapture', function(data, cb)
+    local ok, res = pcall(function()
+        return lib.callback.await('dp-phone:server:saveScreenshot', false, data)
+    end)
+    if not ok or type(res) ~= 'table' then
+        return cb({ success = false })
+    end
+    cb(res)
+end)
+
+RegisterNUICallback('copyToClipboard', function(data, cb)
+    local text = type(data) == 'table' and tostring(data.text or '') or ''
+    if text ~= '' and lib and type(lib.setClipboard) == 'function' then
+        pcall(lib.setClipboard, text)
+        return cb({ ok = true })
+    end
+    cb({ ok = false })
 end)
 
 local loadingGallery = false
@@ -1341,9 +1429,10 @@ end)
 -- ==========================================================
 
 -- Callbacks que solo pasan la petición de la interfaz al servidor
-local COMMS_CALLBACKS = {'getCommsData', 'getPhoneProfile', 'savePhoneProfile', 'saveContact', 'deleteContact',
+local COMMS_CALLBACKS = {'getCommsData', 'getPhoneProfile', 'savePhoneProfile', 'saveContact', 'acceptSharedContact', 'deleteContact',
                          'getConversations', 'getMessages', 'getGroupMessages', 'getRecentCalls', 'startCall',
-                         'answerCall', 'endCall', 'insertSimActive', 'extractSimActive'}
+                         'answerCall', 'endCall', 'getVoicemails', 'saveVoicemail', 'markVoicemailListened', 'deleteVoicemail',
+                         'insertSimActive', 'extractSimActive'}
 
 for _, name in ipairs(COMMS_CALLBACKS) do
     RegisterNUICallback(name, function(data, cb)
@@ -1490,16 +1579,21 @@ end)
 
 -- ---------- Voz (pma-voice va en el cliente; SaltyChat lo gestiona el servidor) ----------
 local inVoiceCall = false
+local activeVoiceChannel = nil
 
 local function voiceJoin(channel)
     if (Config.voice or 'pma-voice') ~= 'pma-voice' or GetResourceState('pma-voice') ~= 'started' then
         return
     end
-    exports['pma-voice']:addPlayerToCall(tonumber(channel))
-    inVoiceCall = true
+    activeVoiceChannel = tonumber(channel)
+    if activeVoiceChannel then
+        exports['pma-voice']:addPlayerToCall(activeVoiceChannel)
+        inVoiceCall = true
+    end
 end
 
 local function voiceLeave()
+    activeVoiceChannel = nil
     if not inVoiceCall then
         return
     end
@@ -1508,6 +1602,18 @@ local function voiceLeave()
         exports['pma-voice']:removePlayerFromCall()
     end
 end
+
+RegisterNUICallback('callSetMute', function(data, cb)
+    local muted = type(data) == 'table' and data.muted == true
+    if (Config.voice or 'pma-voice') == 'pma-voice' and GetResourceState('pma-voice') == 'started' and activeVoiceChannel then
+        if muted then
+            exports['pma-voice']:removePlayerFromCall()
+        else
+            exports['pma-voice']:addPlayerToCall(activeVoiceChannel)
+        end
+    end
+    cb({ ok = true, muted = muted })
+end)
 
 -- ---------- Tono de llamada (lo oyen también los de alrededor) ----------
 local ringing = false
@@ -1576,6 +1682,7 @@ RegisterNetEvent('dp-phone:client:callUpdate', function(data)
         voiceJoin(data.channel)
     elseif data.state == 'ended' then
         voiceLeave()
+        stopPhoneCam()
         if not isPhoneOpen and not data.endedByMe then
             QBCore.Functions.Notify('Llamada finalizada.', 'primary')
         end
@@ -1584,6 +1691,17 @@ RegisterNetEvent('dp-phone:client:callUpdate', function(data)
         action = 'callUpdate',
         data = data
     })
+end)
+
+RegisterNetEvent('dp-phone:client:newVoicemail', function(vm)
+    if type(vm) ~= 'table' then return end
+    SendNUIMessage({
+        action = 'newVoicemail',
+        data = vm
+    })
+    if not isPhoneOpen then
+        QBCore.Functions.Notify(('Nuevo buzón de voz de %s'):format(vm.display_name or vm.from_number or 'desconocido'), 'primary', 5000)
+    end
 end)
 
 RegisterNetEvent('dp-phone:client:newMessage', function(msg)
@@ -1644,7 +1762,9 @@ local MAIL_CALLBACKS = {
     'mailRestore',
     'mailDeletePermanent',
     'mailSaveTemplate',
-    'mailDeleteTemplate'
+    'mailDeleteTemplate',
+    'mailSendAdCampaign',
+    'mailToggleAdUnsub'
 }
 
 for _, cbName in ipairs(MAIL_CALLBACKS) do
@@ -1676,7 +1796,69 @@ RegisterNetEvent('dp-phone:client:newMail', function(mailData)
     end
 end)
 
--- ---------- Banco (integrado con DP-Banking + pagos en Mensajes) ----------
+-- ---------- Banco (integrado con DP-Banking + pagos en Mensajes + cajero sin tarjeta) ----------
+local ATM_MODELS = {
+    { hash = GetHashKey('prop_atm_01'), label = 'Cajero Automático' },
+    { hash = GetHashKey('prop_atm_02'), label = 'Cajero Automático' },
+    { hash = GetHashKey('prop_atm_03'), label = 'Cajero Automático' },
+    { hash = GetHashKey('prop_fleeca_atm'), label = 'Cajero Fleeca' },
+}
+
+local function getNearestAtmInfo()
+    local ped = cache.ped
+    if not ped or ped == 0 then
+        return { nearAtm = false, distance = nil, atmLabel = nil, street = '' }
+    end
+    local pCoords = GetEntityCoords(ped)
+    local bestDist = 999.0
+    local bestLabel = nil
+    for i = 1, #ATM_MODELS do
+        local m = ATM_MODELS[i]
+        local obj = GetClosestObjectOfType(pCoords.x, pCoords.y, pCoords.z, 3.2, m.hash, false, false, false)
+        if obj and obj ~= 0 then
+            local oCoords = GetEntityCoords(obj)
+            local dist = #(pCoords - oCoords)
+            if dist < bestDist then
+                bestDist = dist
+                bestLabel = m.label
+            end
+        end
+    end
+    if bestLabel and bestDist <= 3.2 then
+        local streetHash = GetStreetNameAtCoord(pCoords.x, pCoords.y, pCoords.z)
+        local streetName = GetStreetNameFromHashKey(streetHash) or ''
+        return {
+            nearAtm = true,
+            distance = math.floor(bestDist * 10 + 0.5) / 10,
+            atmLabel = bestLabel,
+            street = streetName
+        }
+    end
+    return { nearAtm = false, distance = nil, atmLabel = nil, street = '' }
+end
+
+RegisterNUICallback('bankCheckNearAtm', function(_, cb)
+    cb(getNearestAtmInfo())
+end)
+
+RegisterNUICallback('bankCardlessWithdraw', function(data, cb)
+    local atm = getNearestAtmInfo()
+    if not atm.nearAtm then
+        cb({ ok = false, message = 'Debes estar junto a un cajero automático (a menos de 3 metros) para retirar efectivo sin tarjeta.' })
+        return
+    end
+    local payload = type(data) == 'table' and data or {}
+    if not payload.imei and PhoneData and PhoneData.imei then
+        payload.imei = PhoneData.imei
+    end
+    payload.atmLabel = atm.street ~= '' and (atm.atmLabel .. ' · ' .. atm.street) or atm.atmLabel
+    local res = lib.callback.await('dp-phone:server:bankCardlessWithdraw', false, payload) or { ok = false, message = 'Error de conexión con el banco.' }
+    if res and res.ok then
+        PlaySoundFrontend(-1, 'ATM_WINDOW', 'HUD_FRONTEND_DEFAULT_SOUNDSET', true)
+    end
+    cb(res)
+end)
+
 local BANK_CALLBACKS = {
     'bankBootstrap',
     'bankTransfer',
@@ -1709,9 +1891,496 @@ RegisterNetEvent('dp-phone:client:bankRefresh', function(data)
     })
 end)
 
+RegisterNetEvent('dp-phone:client:bankChatPayUpdate', function(payload)
+    SendNUIMessage({
+        action = 'bankChatPayUpdate',
+        data = type(payload) == 'table' and payload or {}
+    })
+end)
+
+-- ---------- Eventos (empresas y ciudadanos · zonas + GPS) ----------
+local EVENTS_CALLBACKS = {
+    'eventsGetAll',
+    'eventsCreate',
+    'eventsToggleRsvp',
+    'eventsDelete'
+}
+
+for _, cbName in ipairs(EVENTS_CALLBACKS) do
+    RegisterNUICallback(cbName, function(data, cb)
+        local payload = type(data) == 'table' and data or {}
+        cb(lib.callback.await('dp-phone:server:' .. cbName, false, payload) or { ok = false, message = 'Error de conexión con Eventos.' })
+    end)
+end
+
+RegisterNetEvent('dp-phone:client:eventsUpdated', function(payload)
+    SendNUIMessage({
+        action = 'eventsUpdated',
+        data = type(payload) == 'table' and payload or {}
+    })
+end)
+
+-- ---------- Rockola (vinculada con DP-Boombox_v2 + xsound) ----------
+local ROCKOLA_LOCAL_ID = 'dp_phone_rockola_local'
+local ROCKOLA_BOOMBOX_MODEL = GetHashKey('prop_boombox_01')
+local rockolaActiveDevice = 'phone'
+local rockolaActiveSoundId = nil
+
+local function rockolaDetectDevices()
+    local ped = cache.ped
+    local info = {
+        hasBoombox = false,
+        boomboxEntity = 0,
+        boomboxDistance = nil,
+        inVehicle = false,
+        vehiclePlate = '',
+        vehicleName = '',
+        xsoundReady = GetResourceState('xsound') == 'started'
+    }
+    if not ped or ped == 0 then return info end
+
+    local pCoords = GetEntityCoords(ped)
+    local obj = GetClosestObjectOfType(pCoords.x, pCoords.y, pCoords.z, 18.0, ROCKOLA_BOOMBOX_MODEL, false, false, false)
+    if obj and obj ~= 0 and DoesEntityExist(obj) then
+        local oCoords = GetEntityCoords(obj)
+        info.hasBoombox = true
+        info.boomboxEntity = obj
+        info.boomboxDistance = math.floor(#(pCoords - oCoords) * 10 + 0.5) / 10
+    end
+
+    local veh = GetVehiclePedIsIn(ped, false)
+    if veh and veh ~= 0 then
+        info.inVehicle = true
+        info.vehiclePlate = (GetVehicleNumberPlateText(veh) or ''):gsub('%s+', '')
+        local modelHash = GetEntityModel(veh)
+        local disp = GetDisplayNameFromVehicleModel(modelHash)
+        local label = GetLabelText(disp)
+        info.vehicleName = (label and label ~= 'NULL') and label or disp
+    end
+    return info
+end
+
+local ROCKOLA_SERVER_CALLBACKS = {
+    'rockolaBootstrap',
+    'rockolaCreatePlaylist',
+    'rockolaImportPlaylist',
+    'rockolaAddSong',
+    'rockolaRemoveSong',
+    'rockolaDeletePlaylist'
+}
+
+for _, cbName in ipairs(ROCKOLA_SERVER_CALLBACKS) do
+    RegisterNUICallback(cbName, function(data, cb)
+        cb(lib.callback.await('dp-phone:server:' .. cbName, false, type(data) == 'table' and data or {}) or { ok = false, message = 'Error de conexión con Rockola.' })
+    end)
+end
+
+RegisterNUICallback('rockolaGetDevices', function(_, cb)
+    cb(rockolaDetectDevices())
+end)
+
+RegisterNUICallback('rockolaControl', function(data, cb)
+    if type(data) ~= 'table' then
+        cb({ ok = false, message = 'Acción inválida.' })
+        return
+    end
+    if GetResourceState('xsound') ~= 'started' then
+        cb({ ok = false, message = 'El motor de audio (xsound) no está iniciado.' })
+        return
+    end
+
+    local action = tostring(data.action or '')
+    local device = tostring(data.device or rockolaActiveDevice or 'phone')
+    local vol = math.max(0.0, math.min(1.0, (tonumber(data.volume) or 50) / 100.0))
+    local url = tostring(data.url or '')
+
+    if device == 'boombox' then
+        local dev = rockolaDetectDevices()
+        if not dev.hasBoombox then
+            cb({ ok = false, message = 'No hay ningún DP-Boombox colocado a menos de 18 metros.' })
+            return
+        end
+        local idMusica = 'id_' .. dev.boomboxEntity
+        local pos = GetEntityCoords(dev.boomboxEntity)
+        rockolaActiveDevice = 'boombox'
+        rockolaActiveSoundId = idMusica
+        if action == 'play' and url ~= '' then
+            TriggerServerEvent('DP-Boombox_v2:soundStatus', 'play', idMusica, {
+                position = pos,
+                link = url,
+                volume = vol,
+                distance = 25.0
+            })
+        elseif action == 'pause' then
+            TriggerServerEvent('DP-Boombox_v2:soundStatus', 'pause', idMusica, {})
+        elseif action == 'resume' then
+            TriggerServerEvent('DP-Boombox_v2:soundStatus', 'resume', idMusica, {})
+        elseif action == 'stop' then
+            TriggerServerEvent('DP-Boombox_v2:soundStatus', 'stop', idMusica, {})
+        elseif action == 'volume' then
+            TriggerServerEvent('DP-Boombox_v2:soundStatus', 'volume', idMusica, { volumen = vol })
+        end
+        cb({ ok = true, device = 'boombox', soundId = idMusica })
+        return
+    end
+
+    if device == 'car' then
+        local dev = rockolaDetectDevices()
+        if not dev.inVehicle then
+            cb({ ok = false, message = 'Debes estar dentro de un vehículo para usar la radio del coche.' })
+            return
+        end
+        local veh = GetVehiclePedIsIn(cache.ped, false)
+        local idMusica = 'dp_phone_car_' .. (dev.vehiclePlate ~= '' and dev.vehiclePlate or tostring(veh))
+        local pos = GetEntityCoords(veh)
+        rockolaActiveDevice = 'car'
+        rockolaActiveSoundId = idMusica
+        if action == 'play' and url ~= '' then
+            TriggerServerEvent('DP-Boombox_v2:soundStatus', 'play', idMusica, {
+                position = pos,
+                link = url,
+                volume = vol,
+                distance = 22.0
+            })
+        elseif action == 'pause' then
+            TriggerServerEvent('DP-Boombox_v2:soundStatus', 'pause', idMusica, {})
+        elseif action == 'resume' then
+            TriggerServerEvent('DP-Boombox_v2:soundStatus', 'resume', idMusica, {})
+        elseif action == 'stop' then
+            TriggerServerEvent('DP-Boombox_v2:soundStatus', 'stop', idMusica, {})
+        elseif action == 'volume' then
+            TriggerServerEvent('DP-Boombox_v2:soundStatus', 'volume', idMusica, { volumen = vol })
+        end
+        cb({ ok = true, device = 'car', soundId = idMusica })
+        return
+    end
+
+    -- Modo Auriculares / Móvil (local solo para este jugador)
+    rockolaActiveDevice = 'phone'
+    rockolaActiveSoundId = ROCKOLA_LOCAL_ID
+    local xSound = exports.xsound
+    if action == 'play' and url ~= '' then
+        if xSound:soundExists(ROCKOLA_LOCAL_ID) then
+            xSound:Destroy(ROCKOLA_LOCAL_ID)
+        end
+        xSound:PlayUrl(ROCKOLA_LOCAL_ID, url, vol, data.loop == true)
+    elseif action == 'pause' then
+        if xSound:soundExists(ROCKOLA_LOCAL_ID) then xSound:Pause(ROCKOLA_LOCAL_ID) end
+    elseif action == 'resume' then
+        if xSound:soundExists(ROCKOLA_LOCAL_ID) then xSound:Resume(ROCKOLA_LOCAL_ID) end
+    elseif action == 'stop' then
+        if xSound:soundExists(ROCKOLA_LOCAL_ID) then xSound:Destroy(ROCKOLA_LOCAL_ID) end
+    elseif action == 'volume' then
+        if xSound:soundExists(ROCKOLA_LOCAL_ID) then xSound:setVolume(ROCKOLA_LOCAL_ID, vol) end
+    end
+    cb({ ok = true, device = 'phone', soundId = ROCKOLA_LOCAL_ID })
+end)
+
+RegisterNUICallback('rockolaPlaceBoombox', function(_, cb)
+    cb({ ok = true })
+    if isPhoneOpen then
+        SetPhoneOpen(false)
+    end
+    TriggerEvent('DP-Boombox_v2:useBoombox', 'speaker')
+end)
+
+-- ---------- Garaje (vinculado a DP-Garages · entrega, GPS live y mando remoto) ----------
+local GARAGE_SERVER_CALLBACKS = {
+    'garageBootstrap',
+    'garageToggleFavorite',
+    'garageRename',
+    'garageSetPhoto',
+    'garageTransfer'
+}
+
+for _, cbName in ipairs(GARAGE_SERVER_CALLBACKS) do
+    RegisterNUICallback(cbName, function(data, cb)
+        cb(lib.callback.await('dp-phone:server:' .. cbName, false, type(data) == 'table' and data or {}) or { ok = false, message = 'Error de conexión con Garaje.' })
+    end)
+end
+
+local function garageFindWorldVehicleByPlate(plate)
+    local target = (tostring(plate or '')):gsub('%s+', ''):upper()
+    if target == '' then return 0 end
+    local vehs = GetGamePool('CVehicle')
+    for i = 1, #vehs do
+        local v = vehs[i]
+        if DoesEntityExist(v) then
+            local p = (GetVehicleNumberPlateText(v) or ''):gsub('%s+', ''):upper()
+            if p == target then
+                return v
+            end
+        end
+    end
+    return 0
+end
+
+RegisterNUICallback('garageTrackGps', function(data, cb)
+    local plate = type(data) == 'table' and data.plate or ''
+    local liveVeh = garageFindWorldVehicleByPlate(plate)
+    if liveVeh ~= 0 then
+        local c = GetEntityCoords(liveVeh)
+        SetNewWaypoint(c.x + 0.0, c.y + 0.0)
+        QBCore.Functions.Notify('Vehículo localizado en tiempo real en tu GPS.', 'success')
+        cb({ ok = true, live = true, x = c.x, y = c.y })
+        return
+    end
+    local x, y = tonumber(type(data) == 'table' and data.x), tonumber(type(data) == 'table' and data.y)
+    if x and y then
+        SetNewWaypoint(x + 0.0, y + 0.0)
+        QBCore.Functions.Notify('Ubicación del garaje marcada en tu GPS.', 'success')
+        cb({ ok = true, live = false, x = x, y = y })
+        return
+    end
+    cb({ ok = false, message = 'No se pudo localizar el vehículo.' })
+end)
+
+RegisterNUICallback('garageRemoteAction', function(data, cb)
+    if type(data) ~= 'table' then cb({ ok = false, message = 'Acción inválida.' }) return end
+    local veh = garageFindWorldVehicleByPlate(data.plate)
+    if veh == 0 then
+        cb({ ok = false, message = 'El vehículo no está cerca o no se encuentra en la calle.' })
+        return
+    end
+    local pCoords = GetEntityCoords(cache.ped)
+    local vCoords = GetEntityCoords(veh)
+    if #(pCoords - vCoords) > 45.0 then
+        cb({ ok = false, message = 'El vehículo está demasiado lejos (máx. 45 metros) para el mando remoto.' })
+        return
+    end
+
+    local act = tostring(data.action or '')
+    if act == 'lock' then
+        local locked = GetVehicleDoorLockStatus(veh)
+        local nextLock = (locked == 2) and 1 or 2
+        SetVehicleDoorsLocked(veh, nextLock)
+        SetVehicleLights(veh, 2)
+        Wait(180)
+        SetVehicleLights(veh, 0)
+        cb({ ok = true, message = nextLock == 2 and 'Vehículo bloqueado.' or 'Vehículo desbloqueado.' })
+    elseif act == 'engine' then
+        local running = GetIsVehicleEngineRunning(veh)
+        SetVehicleEngineOn(veh, not running, true, true)
+        cb({ ok = true, message = running and 'Motor apagado remotamente.' or 'Motor encendido remotamente.' })
+    elseif act == 'horn' then
+        StartVehicleHorn(veh, 700, GetHashKey('HELDDOWN'), false)
+        SetVehicleLights(veh, 2)
+        Wait(250)
+        SetVehicleLights(veh, 0)
+        cb({ ok = true, message = 'Claxon y luces activados.' })
+    elseif act == 'trunk' then
+        local ratio = GetVehicleDoorAngleRatio(veh, 5)
+        if ratio > 0.1 then
+            SetVehicleDoorShut(veh, 5, false)
+            cb({ ok = true, message = 'Maletero cerrado.' })
+        else
+            SetVehicleDoorOpen(veh, 5, false, false)
+            cb({ ok = true, message = 'Maletero abierto.' })
+        end
+    else
+        cb({ ok = false, message = 'Acción remota desconocida.' })
+    end
+end)
+
+RegisterNUICallback('garageRequestDelivery', function(data, cb)
+    local ped = cache.ped
+    if IsPedInAnyVehicle(ped, false) then
+        cb({ ok = false, message = 'Baja de tu vehículo actual antes de solicitar una entrega.' })
+        return
+    end
+    local res = lib.callback.await('dp-phone:server:garageRequestDelivery', false, type(data) == 'table' and data or {})
+    if not res or not res.ok or not res.spawnVehicle then
+        cb(res or { ok = false, message = 'No se pudo solicitar la entrega.' })
+        return
+    end
+
+    local sv = res.spawnVehicle
+    local modelHash = GetHashKey(sv.model)
+    RequestModel(modelHash)
+    local timeout = 0
+    while not HasModelLoaded(modelHash) and timeout < 60 do
+        Wait(50)
+        timeout = timeout + 1
+    end
+    if not HasModelLoaded(modelHash) then
+        cb({ ok = false, message = 'No se pudo cargar el modelo del vehículo.' })
+        return
+    end
+
+    local pCoords = GetEntityCoords(ped)
+    local pHead = GetEntityHeading(ped)
+    local foundRoad, roadPos, roadHead = GetClosestVehicleNodeWithHeading(pCoords.x + 6.0, pCoords.y + 6.0, pCoords.z, 1, 3.0, 0)
+    local spawnPos = foundRoad and roadPos or GetOffsetFromEntityInWorldCoords(ped, 0.0, 7.0, 0.5)
+    local spawnHead = foundRoad and roadHead or pHead
+
+    local veh = CreateVehicle(modelHash, spawnPos.x, spawnPos.y, spawnPos.z + 0.5, spawnHead, true, false)
+    SetVehicleOnGroundProperly(veh)
+    SetVehicleNumberPlateText(veh, sv.plate)
+    SetEntityAsMissionEntity(veh, true, true)
+    SetVehicleEngineHealth(veh, (tonumber(sv.engine) or 1000) + 0.0)
+    SetVehicleBodyHealth(veh, (tonumber(sv.body) or 1000) + 0.0)
+    if GetResourceState('DP-Fuel') == 'started' then
+        pcall(function() exports['DP-Fuel']:SetFuel(veh, tonumber(sv.fuel) or 100) end)
+    else
+        SetVehicleFuelLevel(veh, (tonumber(sv.fuel) or 100) + 0.0)
+    end
+    if type(sv.mods) == 'string' and sv.mods ~= '' then
+        local okM, props = pcall(json.decode, sv.mods)
+        if okM and type(props) == 'table' then
+            QBCore.Functions.SetVehicleProperties(veh, props)
+        end
+    end
+    TriggerEvent('vehiclekeys:client:SetOwner', QBCore.Functions.GetPlate(veh))
+    SetModelAsNoLongerNeeded(modelHash)
+    SetNewWaypoint(spawnPos.x + 0.0, spawnPos.y + 0.0)
+    QBCore.Functions.Notify('Tu vehículo ha sido entregado cerca de tu ubicación.', 'success')
+
+    res.spawnVehicle = nil
+    cb(res)
+end)
+
+RegisterNUICallback('getViewOnceOpened', function(_, cb)
+    cb(lib.callback.await('dp-phone:server:getViewOnceOpened', false) or { ok = true, uids = {} })
+end)
+
+RegisterNUICallback('markViewOnceOpened', function(data, cb)
+    cb(lib.callback.await('dp-phone:server:markViewOnceOpened', false, data) or { ok = false })
+end)
+
+RegisterNetEvent('dp-phone:client:viewOnceOpened', function(payload)
+    if type(payload) ~= 'table' then return end
+    SendNUIMessage({
+        action = 'viewOnceOpened',
+        uid = payload.uid,
+        viewerSim = payload.viewerSim
+    })
+end)
+
+-- =========================================================================
+-- APP SOCIAL · PUENTE NUI <-> SERVIDOR
+-- =========================================================================
+local SOCIAL_NUI_CALLBACKS = {
+    socialBootstrap = 'dp-phone:server:socialBootstrap',
+    socialRegister = 'dp-phone:server:socialRegister',
+    socialLogin = 'dp-phone:server:socialLogin',
+    socialSwitchAccount = 'dp-phone:server:socialSwitchAccount',
+    socialLogout = 'dp-phone:server:socialLogout',
+    socialCreatePost = 'dp-phone:server:socialCreatePost',
+    socialDeleteDraft = 'dp-phone:server:socialDeleteDraft',
+    socialToggleLike = 'dp-phone:server:socialToggleLike',
+    socialAddComment = 'dp-phone:server:socialAddComment',
+    socialRepost = 'dp-phone:server:socialRepost',
+    socialToggleFollow = 'dp-phone:server:socialToggleFollow',
+    socialAddStory = 'dp-phone:server:socialAddStory',
+    socialMarkStoryViewed = 'dp-phone:server:socialMarkStoryViewed',
+    socialUpdateProfile = 'dp-phone:server:socialUpdateProfile',
+    socialReportPost = 'dp-phone:server:socialReportPost',
+    socialSaveToGallery = 'dp-phone:server:socialSaveToGallery',
+    socialToggleBookmark = 'dp-phone:server:socialToggleBookmark',
+}
+
+for nuiName, serverCb in pairs(SOCIAL_NUI_CALLBACKS) do
+    RegisterNUICallback(nuiName, function(data, cb)
+        cb(lib.callback.await(serverCb, false, data) or { ok = false })
+    end)
+end
+
+RegisterNetEvent('dp-phone:client:socialNewPost', function(payload)
+    SendNUIMessage({
+        action = 'socialNewPost',
+        data = payload or {}
+    })
+end)
+
+-- ================= PORTALES DE TRABAJO (MDT / SAED / TALLER / TAXI) =================
+local JOB_PORTAL_NUI_CALLBACKS = {
+    jobPortalBootstrap = 'dp-phone:server:jobPortalBootstrap',
+    jobPortalLogin = 'dp-phone:server:jobPortalLogin',
+    jobPortalCompleteSetup = 'dp-phone:server:jobPortalCompleteSetup',
+    jobPortalLogout = 'dp-phone:server:jobPortalLogout',
+    jobPortalChangePassword = 'dp-phone:server:jobPortalChangePassword',
+    jobPortalToggleDuty = 'dp-phone:server:jobPortalToggleDuty',
+    jobPortalCreateRecord = 'dp-phone:server:jobPortalCreateRecord',
+    jobPortalUpdateRecord = 'dp-phone:server:jobPortalUpdateRecord',
+    jobPortalDeleteRecord = 'dp-phone:server:jobPortalDeleteRecord',
+    jobPortalUpdateStaffMeta = 'dp-phone:server:jobPortalUpdateStaffMeta',
+    jobPortalUpdateStaffInfo = 'dp-phone:server:jobPortalUpdateStaffInfo',
+    jobPortalUpdateStaffBadge = 'dp-phone:server:jobPortalUpdateStaffBadge',
+    jobPortalSearchCitizens = 'dp-phone:server:jobPortalSearchCitizens',
+    jobPortalSearchVehicles = 'dp-phone:server:jobPortalSearchVehicles',
+    jobPortalRequestTaxi = 'dp-phone:server:jobPortalRequestTaxi',
+    jobPortalCalendarUpsert = 'dp-phone:server:jobPortalCalendarUpsert',
+    jobPortalCalendarDelete = 'dp-phone:server:jobPortalCalendarDelete',
+    jobPortalSetBlip = 'dp-phone:server:jobPortalSetBlip',
+    jobPortalGetCitizenLicenses = 'dp-phone:server:jobPortalGetCitizenLicenses',
+    jobPortalSetCitizenLicense = 'dp-phone:server:jobPortalSetCitizenLicense',
+    jobPortalToggleInternalLicense = 'dp-phone:server:jobPortalToggleInternalLicense',
+    jobPortalGetLicenseCatalog = 'dp-phone:server:jobPortalGetLicenseCatalog',
+    jobPortalCreateLicenseDef = 'dp-phone:server:jobPortalCreateLicenseDef',
+    jobPortalGetLicenseHolders = 'dp-phone:server:jobPortalGetLicenseHolders',
+    jobPortalSearchServerCitizens = 'dp-phone:server:jobPortalSearchServerCitizens',
+    jobPortalSaveAnnouncement = 'dp-phone:server:jobPortalSaveAnnouncement',
+    jobPortalTogglePinAnnouncement = 'dp-phone:server:jobPortalTogglePinAnnouncement',
+    jobPortalToggleAnnouncementRead = 'dp-phone:server:jobPortalToggleAnnouncementRead',
+    jobPortalSaveBriefing = 'dp-phone:server:jobPortalSaveBriefing',
+    jobPortalDeleteBriefing = 'dp-phone:server:jobPortalDeleteBriefing',
+    jobPortalSaveAppointment = 'dp-phone:server:jobPortalSaveAppointment',
+    jobPortalUpdateAppointmentStatus = 'dp-phone:server:jobPortalUpdateAppointmentStatus',
+    jobPortalSaveReport = 'dp-phone:server:jobPortalSaveReport',
+    getMyLicenses = 'dp-phone:server:getMyLicenses',
+}
+
+RegisterNetEvent('dp-phone:client:licensesUpdated', function()
+    SendNUIMessage({ action = 'licensesUpdated' })
+end)
+
+for nuiName, serverCb in pairs(JOB_PORTAL_NUI_CALLBACKS) do
+    RegisterNUICallback(nuiName, function(data, cb)
+        if nuiName == 'jobPortalRequestTaxi' and type(data) == 'table' then
+            local ped = PlayerPedId()
+            local c = GetEntityCoords(ped)
+            data.coords = { x = c.x, y = c.y, z = c.z }
+        end
+        cb(lib.callback.await(serverCb, false, data) or { ok = false })
+    end)
+end
+
+RegisterNUICallback('jobPortalCalendarTyping', function(data, cb)
+    if type(data) == 'table' then
+        TriggerServerEvent('dp-phone:server:jobCalendarTyping', data)
+    end
+    cb({ ok = true })
+end)
+
+RegisterNetEvent('dp-phone:client:jobCalendarSync', function(payload)
+    SendNUIMessage({
+        action = 'jobCalendarSync',
+        data = payload or {}
+    })
+end)
+
+RegisterNetEvent('dp-phone:client:jobCalendarTyping', function(payload)
+    SendNUIMessage({
+        action = 'jobCalendarTyping',
+        data = payload or {}
+    })
+end)
+
+RegisterNUICallback('jobPortalSetGps', function(data, cb)
+    if type(data) == 'table' and data.x and data.y then
+        SetNewWaypoint(tonumber(data.x) + 0.0, tonumber(data.y) + 0.0)
+        cb({ ok = true })
+    else
+        cb({ ok = false })
+    end
+end)
+
 AddEventHandler('onResourceStop', function(resource)
     if resource == GetCurrentResourceName() then
         stopRinging()
         voiceLeave()
+        if GetResourceState('xsound') == 'started' and exports.xsound:soundExists(ROCKOLA_LOCAL_ID) then
+            exports.xsound:Destroy(ROCKOLA_LOCAL_ID)
+        end
     end
 end)

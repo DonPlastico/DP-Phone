@@ -975,11 +975,17 @@
           <div class="calc-date-grid">
             <label class="calc-field-card">
               <span>Desde</span>
-              <input type="date" id="calc-date-from" value="${escapeHtml(d.fromDate)}" />
+              <div class="dp-date-wrap">
+                <input type="text" readonly data-dp-datepicker class="dp-date-input" id="calc-date-from" value="${escapeHtml(d.fromDate)}" placeholder="YYYY-MM-DD" />
+                <span class="dp-date-ico">${svg("calendar", "ui-icon")}</span>
+              </div>
             </label>
             <label class="calc-field-card">
               <span>Hasta</span>
-              <input type="date" id="calc-date-to" value="${escapeHtml(d.toDate)}" />
+              <div class="dp-date-wrap">
+                <input type="text" readonly data-dp-datepicker class="dp-date-input" id="calc-date-to" value="${escapeHtml(d.toDate)}" placeholder="YYYY-MM-DD" />
+                <span class="dp-date-ico">${svg("calendar", "ui-icon")}</span>
+              </div>
             </label>
           </div>
           <div class="calc-result-card">
@@ -993,7 +999,10 @@
           <div class="calc-date-grid">
             <label class="calc-field-card">
               <span>Fecha base</span>
-              <input type="date" id="calc-date-base" value="${escapeHtml(d.baseDate)}" />
+              <div class="dp-date-wrap">
+                <input type="text" readonly data-dp-datepicker class="dp-date-input" id="calc-date-base" value="${escapeHtml(d.baseDate)}" placeholder="YYYY-MM-DD" />
+                <span class="dp-date-ico">${svg("calendar", "ui-icon")}</span>
+              </div>
             </label>
             <div class="calc-field-card">
               <span>Operación</span>

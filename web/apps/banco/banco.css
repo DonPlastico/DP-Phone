@@ -613,3 +613,81 @@
   padding: 24px;
   font-size: calc(12px * var(--text-scale, 1));
 }
+
+/* ==================== CAJERO SIN TARJETA ==================== */
+.bank-atm-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.bank-atm-status.is-ready {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+.bank-atm-status-left {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.bank-atm-status-left strong {
+  font-size: calc(13px * var(--text-scale, 1));
+  color: #ffffff;
+}
+
+.bank-atm-limit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: calc(12px * var(--text-scale, 1));
+  color: rgba(255, 255, 255, 0.68);
+}
+
+.bank-atm-limit-row strong {
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.bank-atm-kpis {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.bank-atm-kpi {
+  padding: 9px 11px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.bank-atm-kpi span {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.bank-atm-kpi strong {
+  font-size: calc(13px * var(--text-scale, 1));
+  color: #ffffff;
+}
+
+.bank-atm-history {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  min-height: 0;
+}

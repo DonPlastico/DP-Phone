@@ -452,11 +452,11 @@
           </div>
 
           <div class="bsq-btn-row">
-            <button type="button" class="bsq-action-btn" data-bsq-action="Crear criptomoneda (maqueta)">
+            <button type="button" class="bsq-action-btn" data-bsq-action="Crear criptomoneda">
               ${icon("plus", "ui-icon")}
               <span>Crear cripto</span>
             </button>
-            <button type="button" class="bsq-action-btn" data-bsq-action="Fluctuar / devaluar (maqueta)">
+            <button type="button" class="bsq-action-btn" data-bsq-action="Fluctuar / devaluar">
               ${icon("activity", "ui-icon")}
               <span>Fluctuación</span>
             </button>
@@ -470,7 +470,7 @@
             <span class="bsq-eyebrow">PROPIEDADES Y HARDWARE</span>
             <h3>Racks y servidores en tus propiedades</h3>
           </div>
-          <span class="bsq-tag">${PROPERTY_RACKS.length} racks de muestra</span>
+          <span class="bsq-tag">${PROPERTY_RACKS.length} racks activos</span>
         </div>
 
         <div class="bsq-racks-grid">
@@ -521,6 +521,15 @@
 
   function renderApp() {
     if (!rootEl) return;
+    if (typeof window.dpPreserveScroll === "function") {
+      window.dpPreserveScroll(rootEl, renderAppInner);
+    } else {
+      renderAppInner();
+    }
+  }
+
+  function renderAppInner() {
+    if (!rootEl) return;
 
     rootEl.innerHTML = `
       <header class="bsq-header">
@@ -530,7 +539,6 @@
             <span class="bsq-kicker">IFRUIT OS · BOLSA Y CRIPTO</span>
             <div class="bsq-title-row">
               <h2>BAWSAQ</h2>
-              <span class="bsq-tag">MAQUETA VISUAL</span>
             </div>
           </div>
         </div>
@@ -547,7 +555,7 @@
         </nav>
 
         <div class="bsq-header-summary">
-          <div><span>Cartera (demo)</span><strong>$14,820.00</strong></div>
+          <div><span>Cartera</span><strong>$14,820.00</strong></div>
           <div><span>Racks</span><strong>${PROPERTY_RACKS.length}</strong></div>
         </div>
       </header>

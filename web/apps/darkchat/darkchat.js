@@ -679,7 +679,15 @@
       activeChat.unread = 0;
     }
 
-    appEl.innerHTML = `
+    const prevFeedEl = document.getElementById("gn-messages-feed");
+    const prevChatId = appEl.dataset.gnRenderedChatId || "";
+    const nextChatId = activeChat ? String(activeChat.id) : "";
+    const switchedChat = prevChatId !== nextChatId;
+    const wasAtBottom = !prevFeedEl || switchedChat || (window.dpIsNearBottom ? window.dpIsNearBottom(prevFeedEl, 75) : true);
+    appEl.dataset.gnRenderedChatId = nextChatId;
+
+    const doDarkRender = () => {
+      appEl.innerHTML = `
       <header class="gn-topbar">
         <div class="gn-brand">
           <div class="gn-brand-badge">${window.iconifySvg("ghost-2", "ui-icon")}</div>
@@ -713,9 +721,16 @@
       ${state.activePage === "chats" ? renderMyChatsPage(filteredJoinedChats, activeChat) : renderExploreBroadcastPage(filteredBroadcasts, broadcastList)}
       ${renderModalOverlay()}
     `;
+    };
+
+    if (typeof window.dpPreserveScroll === "function") {
+      window.dpPreserveScroll(appEl, doDarkRender, { skipIds: wasAtBottom ? ["gn-messages-feed"] : [] });
+    } else {
+      doDarkRender();
+    }
 
     const feedEl = document.getElementById("gn-messages-feed");
-    if (feedEl) feedEl.scrollTop = feedEl.scrollHeight;
+    if (feedEl && wasAtBottom) feedEl.scrollTop = feedEl.scrollHeight;
     restoreDraft(draft);
     bindEvents();
   }
@@ -959,8 +974,12 @@
           </label>
           <div class="gn-field-grid">
             <label class="gn-field">
-              <span>Foto del grupo (URL de imagen opcional)</span>
-              <input type="text" id="gn-edit-photo" value="${escHtml(chat.photoUrl || "")}" placeholder="Ej: https://i.imgur.com/sala.png" ${!canEdit ? "disabled" : ""} />
+              <span>Foto del grupo (URL, Galería o Cámara)</span>
+              <div class="dp-media-src-row">
+                <input type="text" id="gn-edit-photo" value="${escHtml(chat.photoUrl || "")}" placeholder="Ej: https://i.imgur.com/sala.png" ${!canEdit ? "disabled" : ""} />
+                <button type="button" class="dp-media-src-btn" id="gn-edit-photo-gal" ${!canEdit ? "disabled" : ""}>Galería</button>
+                <button type="button" class="dp-media-src-btn" id="gn-edit-photo-cam" ${!canEdit ? "disabled" : ""}>Cámara</button>
+              </div>
             </label>
             <label class="gn-field">
               <span>PIN de acceso (si aplica)</span>
@@ -1231,8 +1250,12 @@
               <input type="text" id="gn-m-pin" maxlength="12" placeholder="Ej: 1337" />
             </label>
             <label class="gn-field">
-              <span>Foto URL (opcional)</span>
-              <input type="text" id="gn-m-photo" placeholder="https://..." />
+              <span>Foto (URL, Galería o Cámara)</span>
+              <div class="dp-media-src-row">
+                <input type="text" id="gn-m-photo" placeholder="https://..." />
+                <button type="button" class="dp-media-src-btn" id="gn-m-photo-gal">Galería</button>
+                <button type="button" class="dp-media-src-btn" id="gn-m-photo-cam">Cámara</button>
+              </div>
             </label>
           </div>
 
@@ -1616,6 +1639,43 @@
           .forEach((s) => s.classList.remove("active"));
         sw.classList.add("active");
       });
+    });
+
+    document.getElementById("gn-edit-photo-gal")?.addEventListener("click", () => {
+      window.DPPhoneOpenGalleryPicker?.(
+        (url) => {
+          const inp = document.getElementById("gn-edit-photo");
+          if (inp && url) inp.value = url;
+        },
+        { title: "Foto de sala · Mi Galería", imagesOnly: true },
+      );
+    });
+    document.getElementById("gn-edit-photo-cam")?.addEventListener("click", () => {
+      window.DPPhoneOpenCameraForCallback?.(
+        (res) => {
+          const inp = document.getElementById("gn-edit-photo");
+          if (inp && res?.url) inp.value = res.url;
+        },
+        { mode: "photo" },
+      );
+    });
+    document.getElementById("gn-m-photo-gal")?.addEventListener("click", () => {
+      window.DPPhoneOpenGalleryPicker?.(
+        (url) => {
+          const inp = document.getElementById("gn-m-photo");
+          if (inp && url) inp.value = url;
+        },
+        { title: "Foto de sala · Mi Galería", imagesOnly: true },
+      );
+    });
+    document.getElementById("gn-m-photo-cam")?.addEventListener("click", () => {
+      window.DPPhoneOpenCameraForCallback?.(
+        (res) => {
+          const inp = document.getElementById("gn-m-photo");
+          if (inp && res?.url) inp.value = res.url;
+        },
+        { mode: "photo" },
+      );
     });
 
     document.getElementById("gn-btn-save-group")?.addEventListener("click", async () => {

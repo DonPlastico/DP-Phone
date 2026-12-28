@@ -27,10 +27,14 @@ local SnakeSessions = {} -- [src] = os.time() al empezar partida
 
 AddEventHandler('playerDropped', function()
     local src = source
+    local oldImei = ActivePhone[src]
     ActivePhone[src] = nil
     UnlockedPhones[src] = nil
     RateLimits[src] = nil
     SnakeSessions[src] = nil
+    if oldImei and ImeiOnlineCache and ImeiOnlineCache[oldImei] then
+        ImeiOnlineCache[oldImei] = nil
+    end
 end)
 
 -- ==========================================================
@@ -231,8 +235,9 @@ CreateThread(function()
         CREATE TABLE IF NOT EXISTS `dp_phone_gallery` (
             `id` int(11) NOT NULL AUTO_INCREMENT,
             `imei` varchar(50) NOT NULL,
-            `image_url` TEXT NOT NULL,
+            `image_url` MEDIUMTEXT NOT NULL,
             `is_favorite` tinyint(1) DEFAULT 0,
+            `metadata` TEXT DEFAULT NULL,
             `date` timestamp NULL DEFAULT current_timestamp(),
             PRIMARY KEY (`id`),
             KEY `idx_gallery_imei` (`imei`)
@@ -241,6 +246,10 @@ CreateThread(function()
 
     if not columnExists('dp_phone_gallery', 'is_favorite') then
         MySQL.query.await('ALTER TABLE `dp_phone_gallery` ADD COLUMN `is_favorite` tinyint(1) DEFAULT 0')
+    end
+
+    if not columnExists('dp_phone_gallery', 'metadata') then
+        MySQL.query.await('ALTER TABLE `dp_phone_gallery` ADD COLUMN `metadata` TEXT DEFAULT NULL')
     end
 
     -- Álbumes / Carpetas de galería
@@ -286,13 +295,33 @@ CreateThread(function()
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
     ]])
 
+    -- Invitaciones persistentes de carpetas compartidas (online y offline)
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_album_invites` (
+            `id` int(11) NOT NULL AUTO_INCREMENT,
+            `from_imei` varchar(50) NOT NULL,
+            `from_name` varchar(80) NOT NULL DEFAULT 'Contacto',
+            `target_imei` varchar(50) NOT NULL,
+            `target_number` varchar(32) NOT NULL,
+            `source_album_id` int(11) NOT NULL,
+            `title` varchar(80) NOT NULL,
+            `description` varchar(220) DEFAULT '',
+            `color` varchar(16) DEFAULT '#ffffff',
+            `mode` varchar(16) NOT NULL DEFAULT 'collab',
+            `status` varchar(16) NOT NULL DEFAULT 'pending',
+            `created_at` timestamp NULL DEFAULT current_timestamp(),
+            PRIMARY KEY (`id`),
+            KEY `idx_album_inv_target` (`target_imei`, `status`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ]])
+
     local galleryUrlType = MySQL.scalar.await([[
         SELECT DATA_TYPE FROM information_schema.COLUMNS
         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dp_phone_gallery' AND COLUMN_NAME = 'image_url'
     ]])
-    if galleryUrlType and tostring(galleryUrlType):lower() ~= 'text' then
-        MySQL.query.await('ALTER TABLE `dp_phone_gallery` MODIFY `image_url` TEXT NOT NULL')
-        print("^2[DP-Phone] ^7Columna 'dp_phone_gallery.image_url' actualizada a TEXT.^0")
+    if galleryUrlType and tostring(galleryUrlType):lower() ~= 'mediumtext' and tostring(galleryUrlType):lower() ~= 'longtext' then
+        MySQL.query.await('ALTER TABLE `dp_phone_gallery` MODIFY `image_url` MEDIUMTEXT NOT NULL')
+        print("^2[DP-Phone] ^7Columna 'dp_phone_gallery.image_url' actualizada a MEDIUMTEXT.^0")
     end
 
     -- Contactos
@@ -414,12 +443,19 @@ CreateThread(function()
     if not columnExists('dp_phone_messages', 'media_duration') then
         MySQL.query.await('ALTER TABLE `dp_phone_messages` ADD COLUMN `media_duration` int(11) DEFAULT NULL')
     end
-    -- Índice para cargar rápido una conversación entre dos números
-    if (MySQL.scalar.await([[
-        SELECT COUNT(*) FROM information_schema.STATISTICS
-        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dp_phone_messages' AND INDEX_NAME = 'idx_messages_pair'
-    ]]) or 0) == 0 then
-        MySQL.query.await('ALTER TABLE `dp_phone_messages` ADD KEY `idx_messages_pair` (`sim_number`, `target_number`)')
+    -- Índices compuestos para cargar rápido conversaciones bidireccionales con 350+ jugadores simultáneos
+    local msgIndexes = {
+        { name = 'idx_messages_pair', cols = '(`sim_number`, `target_number`)' },
+        { name = 'idx_messages_target', cols = '(`target_number`, `id`)' },
+        { name = 'idx_messages_sim_id', cols = '(`sim_number`, `id`)' },
+    }
+    for _, idx in ipairs(msgIndexes) do
+        if (MySQL.scalar.await([[
+            SELECT COUNT(*) FROM information_schema.STATISTICS
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dp_phone_messages' AND INDEX_NAME = ?
+        ]], { idx.name }) or 0) == 0 then
+            MySQL.query.await(('ALTER TABLE `dp_phone_messages` ADD KEY `%s` %s'):format(idx.name, idx.cols))
+        end
     end
 
     -- Grupos de Mensajes (separados de DarkChat)
@@ -506,6 +542,23 @@ CreateThread(function()
             PRIMARY KEY (`id`),
             KEY `idx_calls_caller` (`caller`),
             KEY `idx_calls_receiver` (`receiver`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ]])
+
+    -- Buzón de voz (mensajes dejados cuando el destinatario está offline/ocupado/no contesta)
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_voicemails` (
+            `id` int(11) NOT NULL AUTO_INCREMENT,
+            `from_number` varchar(20) NOT NULL,
+            `to_number` varchar(20) NOT NULL,
+            `sender_name` varchar(80) DEFAULT NULL,
+            `message_text` varchar(400) DEFAULT NULL,
+            `audio_url` TEXT DEFAULT NULL,
+            `duration` int(11) NOT NULL DEFAULT 0,
+            `is_listened` tinyint(1) NOT NULL DEFAULT 0,
+            `created_at` timestamp NULL DEFAULT current_timestamp(),
+            PRIMARY KEY (`id`),
+            KEY `idx_voicemail_to` (`to_number`, `id`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
     ]])
 
@@ -1137,10 +1190,211 @@ AddEventHandler('onResourceStop', function(resource)
 end)
 
 -- ==========================================================
--- SISTEMA DE RANKING VÍBORA (SNAKE)
+-- SISTEMA DE RANKING MENSUAL Y ASPECTOS DE TEMPORADA VÍBORA
 -- ==========================================================
+local SNAKE_COSMETICS_CATALOG = {
+    { id = 'trail_fire',      rarity = 'epic' },
+    { id = 'map_space',       rarity = 'epic' },
+    { id = 'skin_gold',       rarity = 'legendary' },
+    { id = 'food_crystal',    rarity = 'rare' },
+    { id = 'acc_laser',       rarity = 'epic' },
+    { id = 'fx_neon',         rarity = 'epic' },
+    { id = 'food_football',   rarity = 'common' },
+    { id = 'skin_robot',      rarity = 'rare' },
+    { id = 'trail_rainbow',   rarity = 'legendary' },
+    { id = 'food_gold',       rarity = 'epic' },
+    { id = 'map_matrix',      rarity = 'legendary' },
+    { id = 'skin_ninja',      rarity = 'rare' },
+    { id = 'trail_ice',       rarity = 'rare' },
+    { id = 'map_desert',      rarity = 'common' },
+    { id = 'skin_emerald',    rarity = 'rare' },
+    { id = 'acc_glasses',     rarity = 'common' },
+    { id = 'fx_retro',        rarity = 'rare' },
+    { id = 'trail_stars',     rarity = 'epic' },
+    { id = 'food_plasma',     rarity = 'epic' },
+    { id = 'map_cyberpunk',   rarity = 'legendary' },
+    { id = 'skin_ghost',      rarity = 'epic' },
+    { id = 'trail_blood',     rarity = 'rare' },
+    { id = 'acc_crown',       rarity = 'legendary' },
+    { id = 'fx_dark',         rarity = 'epic' },
+    { id = 'skin_dragon',     rarity = 'legendary' },
+    { id = 'trail_lightning', rarity = 'epic' },
+    { id = 'map_galaxy',      rarity = 'legendary' },
+    { id = 'map_volcano',     rarity = 'epic' },
+    { id = 'acc_headset',     rarity = 'rare' },
+    { id = 'fx_vaporwave',    rarity = 'epic' },
+}
+
+local SNAKE_STARTER_UNLOCKS = {
+    'trail_fire', 'map_space', 'skin_gold', 'food_crystal', 'acc_laser', 'fx_neon', 'map_matrix', 'acc_crown'
+}
+
+local SNAKE_MONTH_NAMES = {
+    'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+    'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+}
+
+local function initSnakeSeasonTables()
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_snake_seasons` (
+            `season_key` VARCHAR(16) NOT NULL PRIMARY KEY,
+            `status` VARCHAR(16) NOT NULL DEFAULT 'active',
+            `winners_json` TEXT DEFAULT NULL,
+            `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            `closed_at` TIMESTAMP NULL DEFAULT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_snake_cosmetics` (
+            `imei` VARCHAR(64) NOT NULL PRIMARY KEY,
+            `unlocked_json` TEXT NOT NULL,
+            `equipped_json` TEXT NOT NULL,
+            `pending_rewards_json` TEXT DEFAULT NULL,
+            `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ]])
+end
+
+local function snakeGetCosmeticsForImei(imei)
+    if not imei or imei == '' then
+        return { unlocked = SNAKE_STARTER_UNLOCKS, equipped = {}, pendingRewards = nil }
+    end
+    local row = MySQL.single.await(
+        'SELECT unlocked_json, equipped_json, pending_rewards_json FROM dp_phone_snake_cosmetics WHERE imei = ? LIMIT 1',
+        { imei }
+    )
+    if not row then
+        local defUnlocked = json.encode(SNAKE_STARTER_UNLOCKS)
+        local defEquipped = json.encode({})
+        MySQL.query.await(
+            'INSERT IGNORE INTO dp_phone_snake_cosmetics (imei, unlocked_json, equipped_json) VALUES (?, ?, ?)',
+            { imei, defUnlocked, defEquipped }
+        )
+        return { unlocked = SNAKE_STARTER_UNLOCKS, equipped = {}, pendingRewards = nil }
+    end
+    local unlocked = row.unlocked_json and json.decode(row.unlocked_json) or SNAKE_STARTER_UNLOCKS
+    local equipped = row.equipped_json and json.decode(row.equipped_json) or {}
+    local pending = row.pending_rewards_json and json.decode(row.pending_rewards_json) or nil
+    return {
+        unlocked = type(unlocked) == 'table' and unlocked or SNAKE_STARTER_UNLOCKS,
+        equipped = type(equipped) == 'table' and equipped or {},
+        pendingRewards = pending
+    }
+end
+
+local function snakeGrantRandomRewards(imei, count, rankPos, seasonKey, cashPrize)
+    local cur = snakeGetCosmeticsForImei(imei)
+    local ownedMap = {}
+    for _, id in ipairs(cur.unlocked) do ownedMap[id] = true end
+    local pool = {}
+    for _, item in ipairs(SNAKE_COSMETICS_CATALOG) do
+        if not ownedMap[item.id] then
+            pool[#pool + 1] = item.id
+        end
+    end
+    local granted = {}
+    for _ = 1, count do
+        if #pool == 0 then break end
+        local pickIdx = math.random(1, #pool)
+        local id = table.remove(pool, pickIdx)
+        cur.unlocked[#cur.unlocked + 1] = id
+        granted[#granted + 1] = id
+    end
+    local rewardNotice = {
+        seasonKey = seasonKey,
+        rank = rankPos,
+        cashPrize = cashPrize or 0,
+        items = granted
+    }
+    MySQL.query.await([[
+        UPDATE dp_phone_snake_cosmetics
+        SET unlocked_json = ?, pending_rewards_json = ?
+        WHERE imei = ?
+    ]], { json.encode(cur.unlocked), json.encode(rewardNotice), imei })
+    return granted
+end
+
+local function snakeCloseSeasonAndReset(oldSeasonKey, newSeasonKey)
+    local topRows = MySQL.query.await([[
+        SELECT imei, username, max_score
+        FROM dp_phone_game_users
+        WHERE max_score > 0
+        ORDER BY max_score DESC
+        LIMIT 100
+    ]]) or {}
+
+    local winners = {}
+    for idx, row in ipairs(topRows) do
+        local rewardCount = (idx <= 2) and 3 or (idx == 3 and 2 or 1)
+        local cashPrize = (idx == 1 and 15000) or (idx == 2 and 10000) or (idx == 3 and 5000) or 0
+        snakeGrantRandomRewards(row.imei, rewardCount, idx, oldSeasonKey, cashPrize)
+        if idx <= 3 then
+            winners[#winners + 1] = {
+                rank = idx,
+                username = row.username,
+                score = tonumber(row.max_score) or 0,
+                prize = cashPrize
+            }
+        end
+    end
+
+    MySQL.update.await([[
+        UPDATE dp_phone_snake_seasons
+        SET status = 'closed', winners_json = ?, closed_at = NOW()
+        WHERE season_key = ?
+    ]], { json.encode(winners), oldSeasonKey })
+
+    -- Reseteo mensual automático del ranking
+    MySQL.update.await('UPDATE dp_phone_game_users SET max_score = 0')
+
+    if newSeasonKey then
+        MySQL.query.await(
+            'INSERT IGNORE INTO dp_phone_snake_seasons (season_key, status) VALUES (?, "active")',
+            { newSeasonKey }
+        )
+    end
+    print(('^2[DP-Phone] ^7Temporada Víbora %s cerrada (%d jugadores premiados). Nueva temporada: %s^0'):format(
+        oldSeasonKey, #topRows, tostring(newSeasonKey or oldSeasonKey)
+    ))
+    return winners
+end
+
+local function snakeEnsureCurrentSeason()
+    local nowKey = os.date('%Y-%m')
+    local activeRow = MySQL.single.await('SELECT season_key FROM dp_phone_snake_seasons WHERE status = "active" ORDER BY created_at DESC LIMIT 1')
+    if not activeRow then
+        MySQL.query.await('INSERT IGNORE INTO dp_phone_snake_seasons (season_key, status) VALUES (?, "active")', { nowKey })
+    elseif activeRow.season_key ~= nowKey then
+        snakeCloseSeasonAndReset(activeRow.season_key, nowKey)
+    end
+
+    local lastClosed = MySQL.single.await('SELECT season_key, winners_json FROM dp_phone_snake_seasons WHERE status = "closed" ORDER BY closed_at DESC LIMIT 1')
+    local yr = tonumber(os.date('%Y')) or 2026
+    local mo = tonumber(os.date('%m')) or 12
+    local day = tonumber(os.date('%d')) or 1
+    local daysInMonth = tonumber(os.date('%d', os.time({ year = yr, month = mo + 1, day = 0 }))) or 30
+    local daysLeft = math.max(1, daysInMonth - day + 1)
+
+    return {
+        key = nowKey,
+        label = ('%s %d'):format(SNAKE_MONTH_NAMES[mo] or 'Temporada', yr),
+        daysLeft = daysLeft,
+        lastSeasonKey = lastClosed and lastClosed.season_key or nil,
+        lastWinners = lastClosed and lastClosed.winners_json and json.decode(lastClosed.winners_json) or {}
+    }
+end
+
+CreateThread(function()
+    Wait(700)
+    pcall(initSnakeSeasonTables)
+    pcall(snakeEnsureCurrentSeason)
+end)
+
 lib.callback.register('dp-phone:server:getSnakeRanking', function(source, imei)
+    local okSeason, seasonInfo = pcall(snakeEnsureCurrentSeason)
     local userData = nil
+    local cosmetics = nil
     if findPhoneItem(source, imei) then
         local userRow = MySQL.single.await(
             'SELECT username, max_score, total_time_played FROM dp_phone_game_users WHERE imei = ?', {imei})
@@ -1151,6 +1405,8 @@ lib.callback.register('dp-phone:server:getSnakeRanking', function(source, imei)
                 time_played = userRow.total_time_played
             }
         end
+        local okCos, cData = pcall(snakeGetCosmeticsForImei, imei)
+        if okCos then cosmetics = cData end
     end
 
     local rankingRows = MySQL.query.await(
@@ -1167,9 +1423,72 @@ lib.callback.register('dp-phone:server:getSnakeRanking', function(source, imei)
 
     return {
         ranking = ranking,
-        user = userData
+        user = userData,
+        season = okSeason and seasonInfo or nil,
+        cosmetics = cosmetics or { unlocked = SNAKE_STARTER_UNLOCKS, equipped = {}, pendingRewards = nil }
     }
 end)
+
+lib.callback.register('dp-phone:server:saveSnakeCosmetics', function(source, data)
+    local imei = getUsableActiveImei(source)
+    if not imei or type(data) ~= 'table' or type(data.equipped) ~= 'table' then
+        return { ok = false }
+    end
+    local cur = snakeGetCosmeticsForImei(imei)
+    local owned = {}
+    for _, id in ipairs(cur.unlocked) do owned[id] = true end
+
+    local cleanEquipped = {}
+    for _, slot in ipairs({ 'skin', 'trail', 'map', 'food', 'accessory', 'effect' }) do
+        local v = data.equipped[slot]
+        if type(v) == 'string' and owned[v] then
+            cleanEquipped[slot] = v
+        end
+    end
+
+    MySQL.query.await(
+        'UPDATE dp_phone_snake_cosmetics SET equipped_json = ? WHERE imei = ?',
+        { json.encode(cleanEquipped), imei }
+    )
+    return { ok = true, equipped = cleanEquipped }
+end)
+
+lib.callback.register('dp-phone:server:claimSnakeRewards', function(source)
+    local imei = getUsableActiveImei(source)
+    if not imei then return { ok = false } end
+    local cur = snakeGetCosmeticsForImei(imei)
+    local cash = cur.pendingRewards and tonumber(cur.pendingRewards.cashPrize) or 0
+    if cash > 0 then
+        local Player = QBCore.Functions.GetPlayer(source)
+        if Player then
+            Player.Functions.AddMoney('bank', cash, 'Premio Temporada Víbora')
+        end
+    end
+    MySQL.query.await('UPDATE dp_phone_snake_cosmetics SET pending_rewards_json = NULL WHERE imei = ?', { imei })
+    return { ok = true, cashPaid = cash }
+end)
+
+RegisterCommand('dp_snake_season', function(source, args)
+    if source ~= 0 and not QBCore.Functions.HasPermission(source, 'admin') and not QBCore.Functions.HasPermission(source, 'god') then
+        return
+    end
+    local action = tostring(args[1] or 'unlock_all'):lower()
+    if action == 'unlock_all' then
+        local imei = args[2] or (source ~= 0 and getUsableActiveImei(source))
+        if not imei then
+            print('[DP-Phone] Uso: dp_snake_season unlock_all <IMEI>')
+            return
+        end
+        local allIds = {}
+        for _, it in ipairs(SNAKE_COSMETICS_CATALOG) do allIds[#allIds + 1] = it.id end
+        snakeGetCosmeticsForImei(imei)
+        MySQL.query.await('UPDATE dp_phone_snake_cosmetics SET unlocked_json = ? WHERE imei = ?', { json.encode(allIds), imei })
+        print(('^2[DP-Phone] ^7Todos los %d Aspectos de Temporada desbloqueados para %s^0'):format(#allIds, imei))
+    elseif action == 'close_month' then
+        local curKey = os.date('%Y-%m')
+        snakeCloseSeasonAndReset(curKey, curKey)
+    end
+end, false)
 
 lib.callback.register('dp-phone:server:registerSnakeUser', function(source, imei, username)
     if not canUsePhone(source, imei) then
@@ -1356,6 +1675,63 @@ lib.callback.register('dp-phone:server:savePhoto', function(source, imageUrl)
     end
     MySQL.insert.await('INSERT INTO dp_phone_gallery (imei, image_url) VALUES (?, ?)', {imei, imageUrl})
     return true
+end)
+
+lib.callback.register('dp-phone:server:saveScreenshot', function(source, payload)
+    local imei = getUsableActiveImei(source)
+    if not imei then
+        return { success = false, message = 'Dispositivo no activo.' }
+    end
+    if rateLimited(source, 'screenshot', 900) then
+        return { success = false, message = 'Espera un momento antes de hacer otra captura.' }
+    end
+    if type(payload) ~= 'table' or type(payload.imageUrl) ~= 'string' then
+        return { success = false, message = 'Captura inválida.' }
+    end
+
+    local imageUrl = payload.imageUrl
+    local isDataImage = imageUrl:sub(1, 22) == 'data:image/webp;base64'
+        or imageUrl:sub(1, 22) == 'data:image/jpeg;base64'
+        or imageUrl:sub(1, 21) == 'data:image/png;base64'
+    if not isDataImage or #imageUrl < 64 or #imageUrl > 2500000 then
+        return { success = false, message = 'Formato o tamaño de captura no permitido.' }
+    end
+
+    local metaObj = type(payload.metadata) == 'table' and payload.metadata or {}
+    local cleanMeta = {
+        type = 'screenshot',
+        source = 'Captura de pantalla',
+        appId = tostring(metaObj.appId or 'desktop'):sub(1, 48),
+        appName = tostring(metaObj.appName or 'Escritorio'):sub(1, 64),
+        width = tonumber(metaObj.width) or 0,
+        height = tonumber(metaObj.height) or 0,
+        format = tostring(metaObj.format or 'WEBP'):sub(1, 16),
+        sizeBytes = tonumber(metaObj.sizeBytes) or #imageUrl,
+        device = tostring(metaObj.device or 'iFruit Tri-Fold'):sub(1, 48),
+        imei = imei,
+        capturedAt = os.date('!%Y-%m-%dT%H:%M:%SZ'),
+    }
+    local metaJson = json.encode(cleanMeta)
+
+    local insertId = MySQL.insert.await(
+        'INSERT INTO dp_phone_gallery (imei, image_url, is_favorite, metadata) VALUES (?, ?, 0, ?)',
+        { imei, imageUrl, metaJson }
+    )
+    if not insertId then
+        return { success = false, message = 'No se pudo guardar en la base de datos.' }
+    end
+
+    return {
+        success = true,
+        item = {
+            id = insertId,
+            imei = imei,
+            image_url = imageUrl,
+            is_favorite = 0,
+            metadata = metaJson,
+            date = os.date('%Y-%m-%d %H:%M:%S'),
+        }
+    }
 end)
 
 lib.callback.register('dp-phone:server:getGalleryPhotos', function(source, clientImei)
@@ -1686,16 +2062,106 @@ local function getActiveNumber(src)
 end
 
 -- ¿Quién está conectado llevando encima el móvil con este número? (nil si está "apagado o fuera de cobertura")
+-- Caché O(1) de IMEI -> source conectado (evita escanear 350+ inventarios en cada mensaje/grupo)
+local ImeiOnlineCache = {} -- [imei] = { src = number, exp = os.clock() + 15 }
+
+local function findOnlineSrcByImeiFast(imei)
+    if not imei or imei == '' then return nil end
+    -- 1. Lookup O(1) en ActivePhone / caché reciente
+    local cached = ImeiOnlineCache[imei]
+    local now = os.clock()
+    if cached and cached.exp > now then
+        if cached.src and GetPlayerPing(cached.src) > 0 then
+            return cached.src
+        end
+        ImeiOnlineCache[imei] = nil
+    end
+    for pSrc, pImei in pairs(ActivePhone) do
+        if pImei == imei and GetPlayerPing(pSrc) > 0 then
+            ImeiOnlineCache[imei] = { src = pSrc, exp = now + 15 }
+            return pSrc
+        end
+    end
+    -- 2. Fallback: comprobar inventarios solo si el jugador aún no abrió el móvil en esta sesión
+    for _, playerSrc in pairs(QBCore.Functions.GetPlayers()) do
+        if findPhoneItem(playerSrc, imei) then
+            ImeiOnlineCache[imei] = { src = playerSrc, exp = now + 15 }
+            return playerSrc
+        end
+    end
+    ImeiOnlineCache[imei] = { src = false, exp = now + 5 }
+    return nil
+end
+
+-- Marca en silencio los mensajes recibidos mientras el jugador estaba desconectado (sin spamear notificaciones)
+-- y actualiza a doble check (✓✓) al remitente si está conectado
+local function syncOfflineDeliveriesForPlayer(src)
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player or not Player.PlayerData then return end
+    local items = Player.PlayerData.items
+    if type(items) ~= 'table' then return end
+
+    local imeis = {}
+    for _, item in pairs(items) do
+        if type(item) == 'table' and item.info and item.info.imei and tostring(item.info.imei) ~= '' then
+            imeis[tostring(item.info.imei)] = true
+        end
+    end
+    if not next(imeis) then return end
+
+    local now = os.clock()
+    for imei in pairs(imeis) do
+        ImeiOnlineCache[imei] = { src = src, exp = now + 60 }
+        local simNum = MySQL.scalar.await(
+            'SELECT sim_number FROM dp_phone_sim WHERE imei = ? AND activated = 1 LIMIT 1',
+            { imei }
+        )
+        if simNum and simNum ~= '' then
+            local pendingSenders = MySQL.query.await(
+                'SELECT DISTINCT sim_number FROM dp_phone_messages WHERE target_number = ? AND is_delivered = 0 LIMIT 100',
+                { simNum }
+            ) or {}
+            if #pendingSenders > 0 then
+                MySQL.update.await(
+                    'UPDATE dp_phone_messages SET is_delivered = 1 WHERE target_number = ? AND is_delivered = 0',
+                    { simNum }
+                )
+                for _, row in ipairs(pendingSenders) do
+                    local senderNum = row.sim_number
+                    if senderNum and senderNum ~= '' then
+                        local senderSrc = findOnlineByNumber(senderNum)
+                        if senderSrc then
+                            TriggerClientEvent('dp-phone:client:messageStatus', senderSrc, {
+                                number = simNum,
+                                status = 'delivered'
+                            })
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+
+AddEventHandler('QBCore:Server:PlayerLoaded', function(Player)
+    local src = Player and Player.PlayerData and Player.PlayerData.source
+    if not src then return end
+    SetTimeout(2500, function()
+        if GetPlayerPing(src) > 0 then
+            pcall(syncOfflineDeliveriesForPlayer, src)
+        end
+    end)
+end)
+
 local function findOnlineByNumber(number)
     local imei = MySQL.scalar.await('SELECT imei FROM dp_phone_sim WHERE sim_number = ? AND activated = 1 LIMIT 1',
         {number})
     if not imei then
         return nil
     end
-    for _, playerSrc in pairs(QBCore.Functions.GetPlayers()) do
-        if findPhoneItem(playerSrc, imei) then
-            return playerSrc, imei
-        end
+    local playerSrc = findOnlineSrcByImeiFast(imei)
+    if playerSrc then
+        return playerSrc, imei
     end
     return nil, imei
 end
@@ -1842,10 +2308,97 @@ lib.callback.register('dp-phone:server:getCommsData', function(src)
     local contacts = MySQL.query.await(
         'SELECT id, name, number, avatar_url, email, address_text FROM dp_phone_contacts WHERE sim_number = ? ORDER BY name ASC LIMIT ?',
         {number, MAX_CONTACTS}) or {}
+
+    -- Perfiles públicos (1 sola query SQL + cruce en memoria O(1), apto para 350+ jugadores)
+    local publicProfiles = {}
+    pcall(function()
+        local imeiToCid = {}
+        for playerSrc, playerImei in pairs(ActivePhone) do
+            if playerImei then
+                local P = QBCore.Functions.GetPlayer(playerSrc)
+                local cid = P and P.PlayerData and P.PlayerData.citizenid
+                if cid then
+                    imeiToCid[tostring(playerImei)] = tostring(cid)
+                end
+            end
+        end
+        if not next(imeiToCid) then return end
+
+        local pubRows = MySQL.query.await(
+            'SELECT citizenid, first_name, last_name, avatar_url FROM dp_phone_profiles LIMIT 500'
+        ) or {}
+        local byCid = {}
+        for _, r in ipairs(pubRows) do
+            local fullName = table.concat({r.first_name or '', r.last_name or ''}, ' '):match('^%s*(.-)%s*$')
+            byCid[tostring(r.citizenid)] = {
+                name = fullName,
+                avatarUrl = r.avatar_url or ''
+            }
+        end
+
+        local simRows = MySQL.query.await(
+            'SELECT sim_number, imei FROM dp_phone_sim WHERE activated = 1 AND imei IS NOT NULL LIMIT 1000'
+        ) or {}
+        for _, sr in ipairs(simRows) do
+            local cid = imeiToCid[tostring(sr.imei)]
+            local prof = cid and byCid[cid] or nil
+            if prof and sr.sim_number and sr.sim_number ~= '' then
+                publicProfiles[tostring(sr.sim_number)] = {
+                    name = (prof.name ~= '' and prof.name) or tostring(sr.sim_number),
+                    avatarUrl = prof.avatarUrl or ''
+                }
+            end
+        end
+    end)
+
     return {
         number = number,
         contacts = contacts,
+        publicProfiles = publicProfiles,
         blackout = currentBlackout
+    }
+end)
+
+-- Aceptar tarjeta de contacto compartida: SIEMPRE crea un nuevo contacto con el snapshot congelado (nombre, número, foto, email, dirección)
+lib.callback.register('dp-phone:server:acceptSharedContact', function(src, data)
+    local myNumber = getActiveNumber(src)
+    if not myNumber then
+        return { ok = false, message = 'No tienes una tarjeta SIM activa.' }
+    end
+    if type(data) ~= 'table' then
+        return { ok = false, message = 'Datos de contacto inválidos.' }
+    end
+    local contactNumber = cleanText(data.number, 20)
+    if not contactNumber or contactNumber == '' then
+        return { ok = false, message = 'La tarjeta no contiene un número válido.' }
+    end
+    local contactName = cleanText(data.name, 50)
+    if not contactName or contactName == '' then
+        contactName = contactNumber
+    end
+    local rawAvatar = cleanText(data.avatarUrl, 512)
+    local avatarUrl = rawAvatar and (rawAvatar:match('^https://') or rawAvatar:match('^http://')) and rawAvatar or nil
+    local email = cleanText(data.email, 120)
+    local address = cleanText(data.address, 255)
+
+    local insertId = MySQL.insert.await(
+        'INSERT INTO dp_phone_contacts (sim_number, name, number, avatar_url, email, address_text) VALUES (?, ?, ?, ?, ?, ?)',
+        { myNumber, contactName, contactNumber, avatarUrl, email, address }
+    )
+    if not insertId then
+        return { ok = false, message = 'No se pudo guardar el contacto en tu agenda.' }
+    end
+
+    return {
+        ok = true,
+        contact = {
+            id = insertId,
+            name = contactName,
+            number = contactNumber,
+            avatar_url = avatarUrl or '',
+            email = email or '',
+            address_text = address or ''
+        }
     }
 end)
 
@@ -2230,6 +2783,7 @@ lib.callback.register('dp-phone:server:getConversations', function(src)
     return list
 end)
 
+
 lib.callback.register('dp-phone:server:getMessages', function(src, data)
     local myNumber = getActiveNumber(src)
     local other = type(data) == 'table' and normalizeNumber(data.number) or nil
@@ -2274,6 +2828,7 @@ lib.callback.register('dp-phone:server:getMessages', function(src, data)
     end
     return list
 end)
+
 
 local function getPhoneMessageGroupMember(groupId, number)
     return MySQL.single.await([[
@@ -2392,7 +2947,8 @@ lib.callback.register('dp-phone:server:sendMessage', function(src, data)
             message = 'No puedes escribirte a ti mismo.'
         }
     end
-    if not numberExists(to) then
+    local isDemoNumber = tostring(to):sub(1, 4) == '555-'
+    if not isDemoNumber and not numberExists(to) then
         return {
             ok = false,
             message = 'Ese número no existe.'
@@ -2782,7 +3338,8 @@ lib.callback.register('dp-phone:server:startCall', function(src, data)
     TriggerClientEvent('dp-phone:client:incomingCall', targetSrc, {
         id = call.id,
         number = myNumber,
-        name = contactName(number, myNumber)
+        name = contactName(number, myNumber),
+        video = type(data) == 'table' and data.video == true
     })
 
     -- Si nadie contesta en X segundos: "no contesta"
@@ -2878,6 +3435,88 @@ lib.callback.register('dp-phone:server:getRecentCalls', function(src)
     return list
 end)
 
+-- ----------------------------------------------------------
+-- BUZÓN DE VOZ (SQL + TIEMPO REAL)
+-- ----------------------------------------------------------
+lib.callback.register('dp-phone:server:getVoicemails', function(src)
+    local myNumber = getActiveNumber(src)
+    if not myNumber then return {} end
+    local rows = MySQL.query.await(
+        'SELECT * FROM dp_phone_voicemails WHERE to_number = ? ORDER BY id DESC LIMIT 40',
+        { myNumber }
+    ) or {}
+    local names = {}
+    for _, r in ipairs(MySQL.query.await('SELECT name, number FROM dp_phone_contacts WHERE sim_number = ?', { myNumber }) or {}) do
+        names[r.number] = r.name
+    end
+    for _, row in ipairs(rows) do
+        row.display_name = names[row.from_number] or row.sender_name or row.from_number
+        row.is_listened = dbBool(row.is_listened)
+    end
+    return rows
+end)
+
+lib.callback.register('dp-phone:server:saveVoicemail', function(src, data)
+    local myNumber = getActiveNumber(src)
+    if not myNumber or type(data) ~= 'table' then
+        return { ok = false, message = 'Necesitas una SIM activa.' }
+    end
+    if rateLimited(src, 'voicemail', 1500) then
+        return { ok = false, message = 'Espera un momento.' }
+    end
+    local toNum = normalizeNumber(data.toNumber or data.number)
+    if not toNum or toNum == myNumber then
+        return { ok = false, message = 'Número de destino no válido.' }
+    end
+    local msgText = cleanText(data.text, 400)
+    local audioUrl = type(data.audioUrl) == 'string' and isAllowedSmsMediaUrl(data.audioUrl) and data.audioUrl or nil
+    if not msgText and not audioUrl then
+        return { ok = false, message = 'Escribe un mensaje o graba un audio para el buzón.' }
+    end
+    local dur = math.max(0, math.min(180, math.floor(tonumber(data.duration) or 0)))
+    local senderName = contactName(toNum, myNumber) or myNumber
+
+    local insertId = MySQL.insert.await([[
+        INSERT INTO dp_phone_voicemails (from_number, to_number, sender_name, message_text, audio_url, duration, is_listened)
+        VALUES (?, ?, ?, ?, ?, ?, 0)
+    ]], { myNumber, toNum, senderName, msgText, audioUrl, dur })
+    if not insertId then
+        return { ok = false, message = 'No se pudo guardar el mensaje en el buzón.' }
+    end
+
+    local targetSrc = findOnlineByNumber(toNum)
+    if targetSrc then
+        TriggerClientEvent('dp-phone:client:newVoicemail', targetSrc, {
+            id = insertId,
+            from_number = myNumber,
+            to_number = toNum,
+            display_name = senderName,
+            message_text = msgText or '',
+            audio_url = audioUrl or '',
+            duration = dur,
+            is_listened = false,
+            created_at = os.date('%Y-%m-%d %H:%M:%S')
+        })
+    end
+    return { ok = true, id = insertId }
+end)
+
+lib.callback.register('dp-phone:server:markVoicemailListened', function(src, data)
+    local myNumber = getActiveNumber(src)
+    local id = type(data) == 'table' and tonumber(data.id) or nil
+    if not myNumber or not id then return false end
+    MySQL.update.await('UPDATE dp_phone_voicemails SET is_listened = 1 WHERE id = ? AND to_number = ?', { id, myNumber })
+    return true
+end)
+
+lib.callback.register('dp-phone:server:deleteVoicemail', function(src, data)
+    local myNumber = getActiveNumber(src)
+    local id = type(data) == 'table' and tonumber(data.id) or nil
+    if not myNumber or not id then return false end
+    MySQL.update.await('DELETE FROM dp_phone_voicemails WHERE id = ? AND to_number = ?', { id, myNumber })
+    return true
+end)
+
 -- Si alguien se desconecta o deja de llevar el móvil, se corta la llamada
 AddEventHandler('playerDropped', function()
     local src = source
@@ -2914,12 +3553,7 @@ local PendingAlbumInvites = {}
 local nextAlbumInviteId = 1
 
 local function getPlayerSrcByImei(targetImei)
-    for _, pSrc in pairs(QBCore.Functions.GetPlayers()) do
-        if findPhoneItem(pSrc, targetImei) then
-            return pSrc
-        end
-    end
-    return nil
+    return findOnlineSrcByImeiFast(targetImei)
 end
 
 local function fetchAlbumsForImei(imei)
@@ -2968,6 +3602,66 @@ lib.callback.register('dp-phone:server:toggleGalleryFavorite', function(source, 
     local affected = MySQL.update.await('UPDATE dp_phone_gallery SET is_favorite = ? WHERE id = ? AND imei = ?',
         {favVal, mediaId, imei})
     return (affected or 0) > 0
+end)
+
+lib.callback.register('dp-phone:server:deleteGalleryPhoto', function(source, data)
+    local imei = getUsableActiveImei(source)
+    if not imei or type(data) ~= 'table' then
+        return { ok = false, message = 'Dispositivo no disponible.' }
+    end
+    local mediaId = tonumber(data.mediaId)
+    if not mediaId then
+        return { ok = false, message = 'Archivo no válido.' }
+    end
+    MySQL.query.await('DELETE FROM dp_phone_album_items WHERE media_id = ?', { mediaId })
+    local affected = MySQL.update.await('DELETE FROM dp_phone_gallery WHERE id = ? AND imei = ?', { mediaId, imei })
+    return { ok = (affected or 0) > 0 }
+end)
+
+lib.callback.register('dp-phone:server:saveEditedGalleryPhoto', function(source, data)
+    local imei = getUsableActiveImei(source)
+    if not imei or type(data) ~= 'table' then
+        return { ok = false, message = 'Dispositivo no disponible.' }
+    end
+    local img = type(data.imageUrl) == 'string' and data.imageUrl or ''
+    if img == '' or #img > 8 * 1024 * 1024 then
+        return { ok = false, message = 'Imagen editada demasiado grande o inválida.' }
+    end
+    local metaStr = type(data.metadata) == 'table' and json.encode(data.metadata) or nil
+    local newId = MySQL.insert.await(
+        'INSERT INTO dp_phone_gallery (imei, image_url, is_favorite, metadata) VALUES (?, ?, 0, ?)',
+        { imei, img, metaStr }
+    )
+    if not newId then
+        return { ok = false, message = 'No se pudo guardar la copia editada.' }
+    end
+    return {
+        ok = true,
+        photo = {
+            id = tonumber(newId),
+            imei = imei,
+            image_url = img,
+            is_favorite = 0,
+            metadata = metaStr,
+            date = os.date('%Y-%m-%d %H:%M:%S')
+        }
+    }
+end)
+
+lib.callback.register('dp-phone:server:getPendingAlbumInvites', function(source)
+    local imei = getUsableActiveImei(source)
+    if not imei then
+        return {}
+    end
+    local rows = MySQL.query.await([[
+        SELECT i.id AS inviteId, i.from_name AS fromName, i.title, i.description, i.color, i.mode,
+               (SELECT COUNT(*) FROM dp_phone_album_items ai WHERE ai.album_id = i.source_album_id) AS count
+        FROM dp_phone_album_invites i
+        WHERE i.target_imei = ? AND i.status = 'pending'
+        ORDER BY i.id DESC
+        LIMIT 20
+    ]], { imei }) or {}
+    return rows
 end)
 
 lib.callback.register('dp-phone:server:getGalleryAlbums', function(source, data)
@@ -3167,99 +3861,127 @@ lib.callback.register('dp-phone:server:shareGalleryAlbum', function(source, data
     end
 
     local targetSrc, targetImei = findOnlineByNumber(targetNumber)
-    if not targetSrc or not targetImei then
+    if not targetImei then
+        local simOwner = MySQL.single.await([[
+            SELECT imei FROM dp_phone_devices WHERE sim_number = ? LIMIT 1
+        ]], { targetNumber })
+        if simOwner and simOwner.imei then
+            targetImei = simOwner.imei
+        end
+    end
+    if not targetImei then
         return {
             ok = false,
-            message = 'El jugador no está conectado o no tiene su SIM activa.'
+            message = 'No se encontró ningún dispositivo asociado a ese número de SIM.'
         }
     end
+    if targetImei == myImei then
+        return {
+            ok = false,
+            message = 'No puedes compartir un álbum contigo mismo.'
+        }
+    end
+
+    local mediaCount = MySQL.scalar.await(
+        'SELECT COUNT(*) FROM dp_phone_album_items WHERE album_id = ?',
+        { albumId }
+    ) or 0
+
+    local Player = QBCore.Functions.GetPlayer(source)
+    local charinfo = Player and Player.PlayerData and Player.PlayerData.charinfo or {}
+    local senderName = (tostring(charinfo.firstname or '') .. ' ' .. tostring(charinfo.lastname or '')):gsub('^%s+', ''):gsub('%s+$', '')
+    if senderName == '' then senderName = 'Contacto' end
+
+    local inviteId = MySQL.insert.await([[
+        INSERT INTO dp_phone_album_invites
+            (from_imei, from_name, target_imei, target_number, source_album_id, title, description, color, mode, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+    ]], { myImei, senderName, targetImei, targetNumber, albumId, albumRow.title, albumRow.description or '', albumRow.color or '#ffffff', mode })
+
+    if not inviteId then
+        return { ok = false, message = 'No se pudo enviar la invitación.' }
+    end
+
+    if targetSrc then
+        TriggerClientEvent('dp-phone:client:galleryAlbumInvite', targetSrc, {
+            inviteId = tonumber(inviteId),
+            fromName = senderName,
+            title = albumRow.title,
+            description = albumRow.description or '',
+            color = albumRow.color or '#ffffff',
+            mode = mode,
+            count = tonumber(mediaCount) or 0
+        })
+    end
+
+    return {
+        ok = true,
+        offline = targetSrc == nil
+    }
+end)
+
+lib.callback.register('dp-phone:server:respondGalleryAlbumInvite', function(source, data)
+    local myImei = getUsableActiveImei(source)
+    if not myImei or type(data) ~= 'table' then
+        return { ok = false }
+    end
+    local inviteId = tonumber(data.inviteId)
+    if not inviteId then
+        return { ok = false }
+    end
+
+    local inv = MySQL.single.await([[
+        SELECT * FROM dp_phone_album_invites
+        WHERE id = ? AND target_imei = ? AND status = 'pending'
+        LIMIT 1
+    ]], { inviteId, myImei })
+
+    if not inv then
+        return { ok = false }
+    end
+
+    if data.accept ~= true then
+        MySQL.update.await('UPDATE dp_phone_album_invites SET status = "declined" WHERE id = ?', { inviteId })
+        return { ok = true, accepted = false }
+    end
+
+    MySQL.update.await('UPDATE dp_phone_album_invites SET status = "accepted" WHERE id = ?', { inviteId })
+
+    local isCollab = inv.mode == 'collab' and 1 or 0
+    local newAlbumId = MySQL.insert.await([[
+        INSERT INTO dp_phone_albums (imei, title, description, color, is_collaborative, shared_from)
+        VALUES (?, ?, ?, ?, ?, ?)
+    ]], { myImei, inv.title, inv.description or '', inv.color or '#ffffff', isCollab, inv.from_imei })
+
+    if not newAlbumId then
+        return { ok = false }
+    end
+    newAlbumId = tonumber(newAlbumId)
 
     local mediaRows = MySQL.query.await([[
         SELECT g.* FROM dp_phone_gallery g
         JOIN dp_phone_album_items ai ON ai.media_id = g.id
         WHERE ai.album_id = ? AND g.imei = ?
-    ]], {albumId, myImei}) or {}
+    ]], { tonumber(inv.source_album_id), inv.from_imei }) or {}
 
-    nextAlbumInviteId = nextAlbumInviteId + 1
-    local inviteId = nextAlbumInviteId
-    PendingAlbumInvites[inviteId] = {
-        id = inviteId,
-        fromSrc = source,
-        fromImei = myImei,
-        targetSrc = targetSrc,
-        targetImei = targetImei,
-        albumRow = albumRow,
-        mediaRows = mediaRows,
-        mode = mode
-    }
-
-    TriggerClientEvent('dp-phone:client:galleryAlbumInvite', targetSrc, {
-        inviteId = inviteId,
-        title = albumRow.title,
-        description = albumRow.description or '',
-        color = albumRow.color or '#e5a93c',
-        mode = mode,
-        count = #mediaRows
-    })
-
-    return {
-        ok = true
-    }
-end)
-
-lib.callback.register('dp-phone:server:respondGalleryAlbumInvite', function(source, data)
-    if type(data) ~= 'table' then
-        return {
-            ok = false
-        }
-    end
-    local inviteId = tonumber(data.inviteId)
-    local inv = inviteId and PendingAlbumInvites[inviteId]
-    if not inv or inv.targetSrc ~= source then
-        return {
-            ok = false
-        }
-    end
-    PendingAlbumInvites[inviteId] = nil
-
-    if data.accept ~= true then
-        return {
-            ok = true,
-            accepted = false
-        }
-    end
-
-    local targetImei = inv.targetImei
-    local isCollab = inv.mode == 'collab' and 1 or 0
-    local newAlbumId = MySQL.insert.await([[
-        INSERT INTO dp_phone_albums (imei, title, description, color, is_collaborative, shared_from)
-        VALUES (?, ?, ?, ?, ?, ?)
-    ]], {targetImei, inv.albumRow.title, inv.albumRow.description or '', inv.albumRow.color or '#e5a93c', isCollab,
-         inv.fromImei})
-
-    if not newAlbumId then
-        return {
-            ok = false
-        }
-    end
-    newAlbumId = tonumber(newAlbumId)
-
-    for _, mr in ipairs(inv.mediaRows or {}) do
+    for _, mr in ipairs(mediaRows) do
         local copiedMediaId = MySQL.insert.await(
-            'INSERT INTO dp_phone_gallery (imei, image_url, is_favorite) VALUES (?, ?, 0)', {targetImei, mr.image_url})
+            'INSERT INTO dp_phone_gallery (imei, image_url, is_favorite, metadata) VALUES (?, ?, 0, ?)',
+            { myImei, mr.image_url, mr.metadata }
+        )
         if copiedMediaId then
             MySQL.query.await('INSERT IGNORE INTO dp_phone_album_items (album_id, media_id) VALUES (?, ?)',
-                {newAlbumId, tonumber(copiedMediaId)})
+                { newAlbumId, tonumber(copiedMediaId) })
         end
     end
 
     if isCollab == 1 then
         MySQL.update.await('UPDATE dp_phone_albums SET is_collaborative = 1 WHERE id = ? AND imei = ?',
-            {tonumber(inv.albumRow.id), inv.fromImei})
+            { tonumber(inv.source_album_id), inv.from_imei })
         MySQL.query.await([[
             INSERT INTO dp_phone_album_collab_links (source_imei, source_album_id, target_imei, target_album_id)
             VALUES (?, ?, ?, ?)
-        ]], {inv.fromImei, tonumber(inv.albumRow.id), targetImei, newAlbumId})
+        ]], { inv.from_imei, tonumber(inv.source_album_id), myImei, newAlbumId })
     end
 
     return {
@@ -4866,6 +5588,9 @@ local function mailLoadPayload(src, imei)
             m.body,
             m.attachments_json,
             m.is_draft,
+            COALESCE(m.is_ad, 0) AS is_ad,
+            m.ad_category,
+            m.ad_promo_code,
             DATE_FORMAT(m.created_at, '%Y-%m-%dT%H:%i:%sZ') AS created_at
         FROM dp_phone_mail_boxes b
         INNER JOIN dp_phone_mail_messages m ON m.id = b.message_id
@@ -4891,6 +5616,9 @@ local function mailLoadPayload(src, imei)
             body = r.body or '',
             attachments = mailDecodeJsonArray(r.attachments_json),
             isDraft = dbBool(r.is_draft),
+            isAd = dbBool(r.is_ad),
+            adCategory = r.ad_category or '',
+            adPromoCode = r.ad_promo_code or '',
             createdAt = r.created_at
         }
     end
@@ -4942,6 +5670,85 @@ local function mailLoadPayload(src, imei)
         }
     end
 
+    -- Estadísticas y permisos del sistema de Publicidad (solo cuentas 'company' envían a cuentas 'personal')
+    local MAIL_AD_COOLDOWN_SEC = 900 -- 15 minutos entre campañas por empresa
+    local adStats = {
+        isCompany = active.account_type == 'company',
+        audienceCount = 0,
+        unsubCount = 0,
+        totalSent = 0,
+        avgOpenRate = 0,
+        cooldownRemaining = 0,
+        campaigns = {},
+        unsubscribedCompanies = {}
+    }
+    pcall(function()
+        if active.account_type == 'company' then
+            adStats.audienceCount = MySQL.scalar.await([[
+                SELECT COUNT(*)
+                FROM dp_phone_mail_accounts a
+                WHERE a.account_type = 'personal'
+                  AND a.email <> ?
+                  AND NOT EXISTS (
+                      SELECT 1 FROM dp_phone_mail_ad_unsubs u
+                      WHERE u.subscriber_email = a.email AND u.company_email = ?
+                  )
+            ]], { active.email, active.email }) or 0
+
+            adStats.unsubCount = MySQL.scalar.await(
+                'SELECT COUNT(*) FROM dp_phone_mail_ad_unsubs WHERE company_email = ?',
+                { active.email }
+            ) or 0
+
+            local lastSecAgo = MySQL.scalar.await([[
+                SELECT TIMESTAMPDIFF(SECOND, created_at, NOW())
+                FROM dp_phone_mail_ad_campaigns
+                WHERE company_email = ?
+                ORDER BY id DESC
+                LIMIT 1
+            ]], { active.email })
+            if lastSecAgo ~= nil and tonumber(lastSecAgo) < MAIL_AD_COOLDOWN_SEC then
+                adStats.cooldownRemaining = math.max(0, MAIL_AD_COOLDOWN_SEC - tonumber(lastSecAgo))
+            end
+
+            local campRows = MySQL.query.await([[
+                SELECT
+                    c.id,
+                    c.message_id,
+                    c.category,
+                    c.promo_code,
+                    c.subject,
+                    c.recipients_count,
+                    m.body AS body,
+                    m.attachments_json AS attachments_json,
+                    DATE_FORMAT(c.created_at, '%Y-%m-%dT%H:%i:%sZ') AS created_at,
+                    (SELECT COUNT(*) FROM dp_phone_mail_boxes b WHERE b.message_id = c.message_id AND b.folder = 'ads' AND b.is_read = 1) AS reads_count
+                FROM dp_phone_mail_ad_campaigns c
+                LEFT JOIN dp_phone_mail_messages m ON m.id = c.message_id
+                WHERE c.company_email = ?
+                ORDER BY c.id DESC
+                LIMIT 25
+            ]], { active.email }) or {}
+
+            local sumSent, sumReads = 0, 0
+            for _, cr in ipairs(campRows) do
+                sumSent = sumSent + (tonumber(cr.recipients_count) or 0)
+                sumReads = sumReads + (tonumber(cr.reads_count) or 0)
+            end
+            adStats.totalSent = sumSent
+            adStats.avgOpenRate = sumSent > 0 and math.min(100, math.floor((sumReads / sumSent) * 100 + 0.5)) or 0
+            adStats.campaigns = campRows
+        else
+            local unsubRows = MySQL.query.await(
+                'SELECT company_email FROM dp_phone_mail_ad_unsubs WHERE subscriber_email = ?',
+                { active.email }
+            ) or {}
+            for _, ur in ipairs(unsubRows) do
+                adStats.unsubscribedCompanies[#adStats.unsubscribedCompanies + 1] = ur.company_email
+            end
+        end
+    end)
+
     return {
         ok = true,
         authenticated = true,
@@ -4953,6 +5760,7 @@ local function mailLoadPayload(src, imei)
             displayName = active.display_name,
             accountType = active.account_type
         },
+        adStats = adStats,
         messages = messages,
         contacts = contacts,
         gallery = galleryRows,
@@ -5147,6 +5955,44 @@ MySQL.ready(function()
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     ]])
 
+    -- Columnas y tablas del Sistema de Publicidad en Correo
+    if not columnExists('dp_phone_mail_messages', 'is_ad') then
+        MySQL.query.await('ALTER TABLE `dp_phone_mail_messages` ADD COLUMN `is_ad` tinyint(1) NOT NULL DEFAULT 0')
+    end
+    if not columnExists('dp_phone_mail_messages', 'ad_category') then
+        MySQL.query.await('ALTER TABLE `dp_phone_mail_messages` ADD COLUMN `ad_category` varchar(40) DEFAULT NULL')
+    end
+    if not columnExists('dp_phone_mail_messages', 'ad_promo_code') then
+        MySQL.query.await('ALTER TABLE `dp_phone_mail_messages` ADD COLUMN `ad_promo_code` varchar(60) DEFAULT NULL')
+    end
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_mail_ad_campaigns` (
+            `id` int(11) NOT NULL AUTO_INCREMENT,
+            `company_email` varchar(120) NOT NULL,
+            `message_id` int(11) NOT NULL,
+            `category` varchar(40) NOT NULL DEFAULT 'Oferta',
+            `promo_code` varchar(60) DEFAULT NULL,
+            `subject` varchar(180) NOT NULL,
+            `recipients_count` int(11) NOT NULL DEFAULT 0,
+            `created_at` timestamp NULL DEFAULT current_timestamp(),
+            PRIMARY KEY (`id`),
+            KEY `idx_ad_camp_company` (`company_email`, `id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_mail_ad_unsubs` (
+            `id` int(11) NOT NULL AUTO_INCREMENT,
+            `subscriber_email` varchar(120) NOT NULL,
+            `company_email` varchar(120) NOT NULL,
+            `created_at` timestamp NULL DEFAULT current_timestamp(),
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `uq_ad_unsub` (`subscriber_email`, `company_email`),
+            KEY `idx_ad_unsub_company` (`company_email`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ]])
+
     -- Cuentas ficticias de prueba (idempotente)
     local demoAccounts = {
         { 'ayuntamiento@dpmail.com', 'Ayuntamiento de Los Santos', 'company', 'ayto1234' },
@@ -5175,11 +6021,11 @@ lib.callback.register('dp-phone:server:mailRegister', function(src, data)
         return { ok = false, message = 'No se detectó el IMEI del teléfono.' }
     end
     local rawUser = tostring((data and data.username) or '')
-    if rawUser:find('%s') or rawUser:find('[^a-zA-Z0-9]') then
+    if rawUser:find('%s') or rawUser:find('[^a-zA-Z0-9._%-]') then
         return {
             ok = false,
             field = 'user',
-            message = 'No puede contener espacios ni símbolos (solo letras y números).'
+            message = 'Solo letras, números, puntos (.), guiones (-) y barras bajas (_). Sin espacios.'
         }
     end
     if rawUser:match('^[0-9]') then
@@ -5455,6 +6301,191 @@ lib.callback.register('dp-phone:server:mailDeletePermanent', function(src, data)
         return { ok = false }
     end
     MySQL.update.await('UPDATE dp_phone_mail_boxes SET deleted_at = NOW() WHERE id = ? AND owner_email = ?', { boxId, active.email })
+    return mailLoadPayload(src, imei)
+end)
+
+-- ==========================================================
+-- SISTEMA DE PUBLICIDAD MASIVA (SOLO EMPRESAS -> CORREOS PERSONALES)
+-- ==========================================================
+lib.callback.register('dp-phone:server:mailSendAdCampaign', function(src, data)
+    local imei = mailResolveImei(src, data)
+    local active = mailGetActiveAccount(imei)
+    if not active then
+        return { ok = false, message = 'No tienes sesión activa.' }
+    end
+    if active.account_type ~= 'company' then
+        return { ok = false, message = 'Solo las cuentas de tipo EMPRESA pueden enviar campañas de publicidad.' }
+    end
+    if type(data) ~= 'table' then
+        return { ok = false, message = 'Datos de campaña inválidos.' }
+    end
+
+    local isTestSelf = data.isTestSelf == true
+    local MAIL_AD_COOLDOWN_SEC = 900 -- 15 minutos
+    if not isTestSelf then
+        local lastSecAgo = MySQL.scalar.await([[
+            SELECT TIMESTAMPDIFF(SECOND, created_at, NOW())
+            FROM dp_phone_mail_ad_campaigns
+            WHERE company_email = ?
+            ORDER BY id DESC
+            LIMIT 1
+        ]], { active.email })
+        if lastSecAgo ~= nil and tonumber(lastSecAgo) < MAIL_AD_COOLDOWN_SEC then
+            local rem = math.max(1, MAIL_AD_COOLDOWN_SEC - tonumber(lastSecAgo))
+            local mins = math.ceil(rem / 60)
+            return { ok = false, message = ('Espera %d min antes de lanzar otra campaña publicitaria.'):format(mins) }
+        end
+    end
+
+    local subject = tostring(data.subject or ''):gsub('%s+', ' '):match('^%s*(.-)%s*$')
+    local body = tostring(data.body or ''):match('^%s*(.-)%s*$')
+    local category = tostring(data.category or 'Oferta'):sub(1, 40)
+    local promoCode = tostring(data.promoCode or ''):gsub('%s+', ' '):match('^%s*(.-)%s*$'):sub(1, 60)
+    if #subject < 4 or #subject > 180 then
+        return { ok = false, message = 'El titular del anuncio debe tener entre 4 y 180 caracteres.' }
+    end
+    if #body < 10 then
+        return { ok = false, message = 'Escribe una descripción de al menos 10 caracteres.' }
+    end
+
+    local attachments = type(data.attachments) == 'table' and data.attachments or {}
+    if type(data.adMeta) == 'table' then
+        attachments[#attachments + 1] = {
+            kind = 'ad_meta',
+            subtitle = tostring(data.adMeta.subtitle or ''):sub(1, 140),
+            urgency = tostring(data.adMeta.urgency or 'Normal'):sub(1, 32),
+            expiresLabel = tostring(data.adMeta.expiresLabel or ''):sub(1, 40),
+            bannerUrl = tostring(data.adMeta.bannerUrl or ''):sub(1, 400),
+            ctaType = tostring(data.adMeta.ctaType or 'none'):sub(1, 20),
+            ctaLabel = tostring(data.adMeta.ctaLabel or ''):sub(1, 60),
+            ctaValue = tostring(data.adMeta.ctaValue or ''):sub(1, 120)
+        }
+    end
+    local attJson = #attachments > 0 and json.encode(attachments) or nil
+
+    if isTestSelf then
+        local testSubject = ('[PRUEBA] %s'):format(subject):sub(1, 180)
+        local msgId = MySQL.insert.await([[
+            INSERT INTO dp_phone_mail_messages
+                (sender_email, recipients_json, subject, body, attachments_json, is_draft, is_ad, ad_category, ad_promo_code)
+            VALUES (?, ?, ?, ?, ?, 0, 1, ?, ?)
+        ]], { active.email, json.encode({ active.email }), testSubject, body, attJson, category, promoCode ~= '' and promoCode or nil })
+        if not msgId then
+            return { ok = false, message = 'No se pudo generar la prueba.' }
+        end
+        MySQL.insert.await([[
+            INSERT INTO dp_phone_mail_boxes (message_id, owner_email, folder, is_read, is_starred)
+            VALUES (?, ?, 'inbox', 0, 0)
+        ]], { msgId, active.email })
+        local payload = mailLoadPayload(src, imei)
+        payload.sentCount = 1
+        payload.isTestSelf = true
+        return payload
+    end
+
+    local targetRows = MySQL.query.await([[
+        SELECT a.email
+        FROM dp_phone_mail_accounts a
+        WHERE a.account_type = 'personal'
+          AND a.email <> ?
+          AND NOT EXISTS (
+              SELECT 1 FROM dp_phone_mail_ad_unsubs u
+              WHERE u.subscriber_email = a.email AND u.company_email = ?
+          )
+    ]], { active.email, active.email }) or {}
+
+    if #targetRows == 0 then
+        return { ok = false, message = 'No hay correos personales suscritos disponibles para recibir esta campaña.' }
+    end
+
+    local recipientsSummary = json.encode({ ('Todos los correos personales (%d)'):format(#targetRows) })
+
+    local msgId = MySQL.insert.await([[
+        INSERT INTO dp_phone_mail_messages
+            (sender_email, recipients_json, subject, body, attachments_json, is_draft, is_ad, ad_category, ad_promo_code)
+        VALUES (?, ?, ?, ?, ?, 0, 1, ?, ?)
+    ]], { active.email, recipientsSummary, subject, body, attJson, category, promoCode ~= '' and promoCode or nil })
+    if not msgId then
+        return { ok = false, message = 'No se pudo guardar la campaña.' }
+    end
+
+    -- Copia en Enviados de la empresa
+    MySQL.insert.await([[
+        INSERT INTO dp_phone_mail_boxes (message_id, owner_email, folder, is_read, is_starred)
+        VALUES (?, ?, 'sent', 1, 0)
+    ]], { msgId, active.email })
+
+    -- Entrega masiva en 1 sola consulta SQL (O(1) para cientos/miles de correos personales)
+    MySQL.query.await([[
+        INSERT INTO dp_phone_mail_boxes (message_id, owner_email, folder, is_read, is_starred)
+        SELECT ?, a.email, 'ads', 0, 0
+        FROM dp_phone_mail_accounts a
+        WHERE a.account_type = 'personal'
+          AND a.email <> ?
+          AND NOT EXISTS (
+              SELECT 1 FROM dp_phone_mail_ad_unsubs u
+              WHERE u.subscriber_email = a.email AND u.company_email = ?
+          )
+    ]], { msgId, active.email, active.email })
+
+    MySQL.insert.await([[
+        INSERT INTO dp_phone_mail_ad_campaigns (company_email, message_id, category, promo_code, subject, recipients_count)
+        VALUES (?, ?, ?, ?, ?, ?)
+    ]], { active.email, msgId, category, promoCode ~= '' and promoCode or nil, subject, #targetRows })
+
+    -- Notificación en tiempo real SOLO a los destinatarios conectados (1 consulta de sesiones + lookup O(1))
+    local onlineSessions = MySQL.query.await([[
+        SELECT s.imei, a.email
+        FROM dp_phone_mail_sessions s
+        INNER JOIN dp_phone_mail_accounts a ON a.id = s.account_id
+        WHERE a.account_type = 'personal'
+          AND a.email <> ?
+          AND NOT EXISTS (
+              SELECT 1 FROM dp_phone_mail_ad_unsubs u
+              WHERE u.subscriber_email = a.email AND u.company_email = ?
+          )
+    ]], { active.email, active.email }) or {}
+
+    local notifiedSrc = {}
+    local snippet = body:sub(1, 90)
+    for _, sRow in ipairs(onlineSessions) do
+        local tSrc = getPlayerSrcByImei(sRow.imei)
+        if tSrc and tSrc ~= src and not notifiedSrc[tSrc] then
+            notifiedSrc[tSrc] = true
+            TriggerClientEvent('dp-phone:client:newMail', tSrc, {
+                from = active.email,
+                fromName = ('%s · %s'):format(active.display_name or active.email, category),
+                subject = subject,
+                snippet = snippet,
+                isAd = true
+            })
+        end
+    end
+
+    local payload = mailLoadPayload(src, imei)
+    payload.sentCount = #targetRows
+    return payload
+end)
+
+lib.callback.register('dp-phone:server:mailToggleAdUnsub', function(src, data)
+    local imei = mailResolveImei(src, data)
+    local active = mailGetActiveAccount(imei)
+    if not active then return { ok = false, message = 'Sin sesión activa.' } end
+    local companyEmail = tostring((data and data.companyEmail) or ''):lower():match('^%s*(.-)%s*$')
+    if companyEmail == '' then return { ok = false, message = 'Empresa no válida.' } end
+
+    local exists = MySQL.scalar.await(
+        'SELECT id FROM dp_phone_mail_ad_unsubs WHERE subscriber_email = ? AND company_email = ? LIMIT 1',
+        { active.email, companyEmail }
+    )
+    if exists then
+        MySQL.update.await('DELETE FROM dp_phone_mail_ad_unsubs WHERE id = ?', { exists })
+    else
+        MySQL.insert.await(
+            'INSERT IGNORE INTO dp_phone_mail_ad_unsubs (subscriber_email, company_email) VALUES (?, ?)',
+            { active.email, companyEmail }
+        )
+    end
     return mailLoadPayload(src, imei)
 end)
 
@@ -5802,6 +6833,7 @@ local function bankLoadBootstrap(src, imei)
         citizenid = cid,
         playerName = bankGetPlayerDisplayName(Player),
         mobileTransferLimit = BANK_MOBILE_TRANSFER_LIMIT,
+        cardless = bankGetCardlessStatus(cid),
         accounts = accounts,
         statements = statementsByAcc,
         contacts = contacts,
@@ -5890,11 +6922,139 @@ MySQL.ready(function()
             `payment_uid` varchar(64) NOT NULL,
             `payer_cid` varchar(64) NOT NULL,
             `payer_name` varchar(80) NOT NULL,
+            `decision` varchar(16) NOT NULL DEFAULT 'accepted',
             `paid_at` timestamp NULL DEFAULT current_timestamp(),
             PRIMARY KEY (`id`),
             UNIQUE KEY `uniq_chat_payer` (`payment_uid`, `payer_cid`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     ]])
+
+    if not columnExists('dp_phone_bank_chat_payers', 'decision') then
+        MySQL.query.await("ALTER TABLE `dp_phone_bank_chat_payers` ADD COLUMN `decision` varchar(16) NOT NULL DEFAULT 'accepted'")
+    end
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_bank_cardless_logs` (
+            `id` int(11) NOT NULL AUTO_INCREMENT,
+            `citizenid` varchar(64) NOT NULL,
+            `account_name` varchar(64) NOT NULL DEFAULT 'Personal',
+            `amount` int(11) NOT NULL,
+            `atm_label` varchar(100) NOT NULL DEFAULT 'Cajero Automático',
+            `created_at` timestamp NULL DEFAULT current_timestamp(),
+            PRIMARY KEY (`id`),
+            KEY `idx_cardless_cid_time` (`citizenid`, `created_at`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ]])
+end)
+
+local BANK_CARDLESS_WINDOW_SECONDS = 3600 -- 60 minutos
+local BANK_CARDLESS_WINDOW_LIMIT = 5000   -- $5.000 por hora sin tarjeta física
+local BANK_CARDLESS_MAX_SINGLE = 2500     -- $2.500 máximo por retiro
+
+function bankGetCardlessStatus(cid)
+    local row = MySQL.single.await([[
+        SELECT COALESCE(SUM(amount), 0) AS used_amt,
+               MIN(UNIX_TIMESTAMP(created_at)) AS oldest_ts
+        FROM dp_phone_bank_cardless_logs
+        WHERE citizenid = ? AND created_at >= (NOW() - INTERVAL ? SECOND)
+    ]], { cid, BANK_CARDLESS_WINDOW_SECONDS }) or {}
+
+    local used = tonumber(row.used_amt) or 0
+    local remaining = math.max(0, BANK_CARDLESS_WINDOW_LIMIT - used)
+    local nextResetSeconds = 0
+    if row.oldest_ts then
+        local elapsed = os.time() - (tonumber(row.oldest_ts) or os.time())
+        nextResetSeconds = math.max(0, BANK_CARDLESS_WINDOW_SECONDS - elapsed)
+    end
+
+    local recent = MySQL.query.await([[
+        SELECT id, account_name, amount, atm_label,
+               DATE_FORMAT(created_at, '%d/%m %H:%i') AS time_label
+        FROM dp_phone_bank_cardless_logs
+        WHERE citizenid = ?
+        ORDER BY id DESC
+        LIMIT 8
+    ]], { cid }) or {}
+
+    return {
+        windowLimit = BANK_CARDLESS_WINDOW_LIMIT,
+        maxSingle = BANK_CARDLESS_MAX_SINGLE,
+        windowMinutes = math.floor(BANK_CARDLESS_WINDOW_SECONDS / 60),
+        usedInWindow = used,
+        remainingInWindow = remaining,
+        nextResetSeconds = nextResetSeconds,
+        recent = recent
+    }
+end
+
+lib.callback.register('dp-phone:server:bankCardlessWithdraw', function(src, data)
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player then
+        return { ok = false, message = 'Jugador no cargado.' }
+    end
+    local cid = Player.PlayerData.citizenid
+    local imei = mailResolveImei(src, data)
+    local amount = math.floor(tonumber(data and data.amount) or 0)
+    local fromAccount = tostring((data and data.fromAccount) or 'Personal')
+    local atmLabel = tostring((data and data.atmLabel) or 'Cajero Automático'):sub(1, 100)
+
+    if amount <= 0 then
+        return { ok = false, message = 'Introduce un importe válido.' }
+    end
+    if amount > BANK_CARDLESS_MAX_SINGLE then
+        return {
+            ok = false,
+            message = ('El máximo por retiro sin tarjeta es de $%d.'):format(BANK_CARDLESS_MAX_SINGLE)
+        }
+    end
+
+    local status = bankGetCardlessStatus(cid)
+    if amount > status.remainingInWindow then
+        local mins = math.max(1, math.ceil((status.nextResetSeconds or 60) / 60))
+        return {
+            ok = false,
+            message = ('Límite horario alcanzado. Te quedan $%d disponibles (se libera cupo en ~%d min).'):format(status.remainingInWindow, mins)
+        }
+    end
+
+    local accounts = bankGetPlayerAccounts(Player)
+    local sourceAcc = nil
+    for _, a in ipairs(accounts) do
+        if a.accountName == fromAccount then
+            sourceAcc = a
+            break
+        end
+    end
+    if not sourceAcc then
+        return { ok = false, message = 'No tienes acceso a la cuenta seleccionada.' }
+    end
+    if sourceAcc.balance < amount then
+        return { ok = false, message = 'Saldo insuficiente en la cuenta seleccionada.' }
+    end
+
+    local reason = ('Retiro sin tarjeta · %s'):format(atmLabel)
+    if fromAccount == 'Personal' then
+        local ok, err = bankRemovePersonalMoney(Player, amount, reason)
+        if not ok then
+            return { ok = false, message = err or 'No se pudo retirar el saldo.' }
+        end
+    else
+        local ok = exports['DP-Banking']:RemoveMoney(fromAccount, amount, reason)
+        if not ok then
+            return { ok = false, message = 'No se pudo retirar de la cuenta seleccionada.' }
+        end
+    end
+
+    Player.Functions.AddMoney('cash', amount, 'Retiro móvil sin tarjeta en cajero')
+
+    MySQL.insert.await([[
+        INSERT INTO dp_phone_bank_cardless_logs (citizenid, account_name, amount, atm_label)
+        VALUES (?, ?, ?, ?)
+    ]], { cid, fromAccount, amount, atmLabel })
+
+    local payload = bankLoadBootstrap(src, imei)
+    payload.toast = ('Has retirado $%d en efectivo sin tarjeta.'):format(amount)
+    return payload
 end)
 
 lib.callback.register('dp-phone:server:bankBootstrap', function(src, data)
@@ -6163,7 +7323,30 @@ lib.callback.register('dp-phone:server:bankPayLoanInstallment', function(src, da
     return payload
 end)
 
+-- Helper para descontar dinero a un jugador por citizenid (online u offline) cuando aceptan un envío pendiente
+local function bankRemovePersonalMoneyByCid(citizenid, amount, reason)
+    local amt = math.floor(tonumber(amount) or 0)
+    if amt <= 0 then return false, 'Importe inválido.' end
+    local target = QBCore.Functions.GetPlayerByCitizenId(citizenid)
+    if target then
+        return bankRemovePersonalMoney(target, amt, reason)
+    end
+    local row = MySQL.single.await('SELECT money FROM players WHERE citizenid = ? LIMIT 1', { citizenid })
+    if not row or not row.money then return false, 'La cuenta del remitente no existe.' end
+    local ok, m = pcall(json.decode, row.money)
+    if not ok or type(m) ~= 'table' then return false, 'Error leyendo saldo del remitente.' end
+    local bal = tonumber(m.bank) or 0
+    if bal < amt then return false, 'El remitente ya no tiene saldo suficiente.' end
+    m.bank = bal - amt
+    MySQL.update.await('UPDATE players SET money = ? WHERE citizenid = ?', { json.encode(m), citizenid })
+    MySQL.insert.await('INSERT INTO bank_statements (citizenid, account_name, amount, reason, statement_type) VALUES (?, ?, ?, ?, ?)', {
+        citizenid, 'Personal', amt, reason or 'Envío chat aceptado', 'withdraw'
+    })
+    return true
+end
+
 -- Pagos / Solicitudes de dinero dentro de Mensajes (1-a-1 y Grupos)
+-- Tanto ENVIAR como SOLICITAR quedan pendientes hasta que el destinatario pulse Aceptar o Rechazar
 lib.callback.register('dp-phone:server:bankChatMoneyAction', function(src, data)
     local Player = QBCore.Functions.GetPlayer(src)
     if not Player then return { ok = false, message = 'Jugador no cargado.' } end
@@ -6187,17 +7370,19 @@ lib.callback.register('dp-phone:server:bankChatMoneyAction', function(src, data)
     local paymentUid = ('pay_%d_%d'):format(os.time(), math.random(10000, 99999))
 
     if mode == 'send' then
-        local targetCid = bankResolveCitizenBySim(targetSim)
-        if not targetCid then
-            return { ok = false, message = 'No se encontró una cuenta bancaria asociada a este contacto.' }
+        -- Comprobar saldo disponible, pero NO cobrar todavía hasta que el destinatario pulse Aceptar
+        local bal = tonumber(Player.PlayerData.money and Player.PlayerData.money.bank) or 0
+        if bal < amount then
+            return { ok = false, message = 'Saldo insuficiente en tu cuenta personal.' }
         end
-        if targetCid == cid then
+        local targetCid = bankResolveCitizenBySim(targetSim)
+        if targetCid and targetCid == cid then
             return { ok = false, message = 'No puedes enviarte dinero a ti mismo.' }
         end
-        local ok, err = bankRemovePersonalMoney(Player, amount, ('Envío chat a %s'):format(targetSim))
-        if not ok then return { ok = false, message = err } end
-        bankAddPersonalMoney(targetCid, amount, ('Envío chat de %s'):format(creatorName))
-        bankNotifyCitizen(targetCid, 'Ingreso Recibido', ('Has recibido $%d de %s por Mensajes'):format(amount, creatorName))
+        -- Modo pruebas: si targetCid es nil (contacto ficticio/NPC), permitimos crear el envío igualmente
+        if targetCid then
+            bankNotifyCitizen(targetCid, 'Envío Pendiente', ('%s quiere enviarte $%d en Mensajes. Acepta o rechaza.'):format(creatorName, amount))
+        end
     end
 
     MySQL.insert.await([[
@@ -6219,46 +7404,108 @@ lib.callback.register('dp-phone:server:bankChatPayRequest', function(src, data)
     if not Player then return { ok = false, message = 'Jugador no cargado.' } end
     local cid = Player.PlayerData.citizenid
     local uid = tostring((data and data.paymentUid) or '')
-    if uid == '' then return { ok = false, message = 'Solicitud inválida.' } end
+    local decision = tostring((data and data.decision) or 'accept'):lower()
+    if decision ~= 'reject' then decision = 'accept' end
+    if uid == '' then return { ok = false, message = 'Operación inválida.' } end
 
-    local pay = MySQL.single.await('SELECT * FROM dp_phone_bank_chat_payments WHERE payment_uid = ? AND mode = "request" LIMIT 1', { uid })
+    local pay = MySQL.single.await('SELECT * FROM dp_phone_bank_chat_payments WHERE payment_uid = ? LIMIT 1', { uid })
     if not pay then
-        return { ok = false, message = 'Esta solicitud de pago no existe.' }
+        return { ok = false, message = 'Esta operación de pago no existe.' }
     end
     if pay.creator_cid == cid then
-        return { ok = false, message = 'No puedes pagar tu propia solicitud.' }
+        return { ok = false, message = 'No puedes aceptar ni rechazar tu propia operación.' }
     end
 
-    -- 1 única vez por persona (en 1-a-1 y en grupos!)
-    local already = MySQL.single.await('SELECT id FROM dp_phone_bank_chat_payers WHERE payment_uid = ? AND payer_cid = ? LIMIT 1', { uid, cid })
+    -- 1 única respuesta por persona (en 1-a-1 y en grupos)
+    local already = MySQL.single.await('SELECT id, decision FROM dp_phone_bank_chat_payers WHERE payment_uid = ? AND payer_cid = ? LIMIT 1', { uid, cid })
     if already then
-        return { ok = false, alreadyPaid = true, message = 'Ya has aceptado y pagado esta solicitud.' }
+        return {
+            ok = false,
+            alreadyPaid = already.decision ~= 'rejected',
+            alreadyRejected = already.decision == 'rejected',
+            message = already.decision == 'rejected' and 'Ya rechazaste esta operación.' or 'Ya aceptaste esta operación.'
+        }
     end
 
-    -- Si es 1-a-1, además verificar que no haya sido pagada ya por nadie
+    -- En 1-a-1 solo puede responderse una vez
     if not dbBool(pay.is_group) then
-        local anyPaid = MySQL.scalar.await('SELECT COUNT(*) FROM dp_phone_bank_chat_payers WHERE payment_uid = ?', { uid }) or 0
-        if anyPaid > 0 then
-            return { ok = false, alreadyPaid = true, message = 'Esta solicitud ya fue pagada.' }
+        local existing = MySQL.single.await('SELECT decision FROM dp_phone_bank_chat_payers WHERE payment_uid = ? LIMIT 1', { uid })
+        if existing then
+            return {
+                ok = false,
+                alreadyPaid = existing.decision ~= 'rejected',
+                alreadyRejected = existing.decision == 'rejected',
+                message = existing.decision == 'rejected' and 'Esta operación ya fue rechazada.' or 'Esta operación ya fue aceptada.'
+            }
         end
     end
 
-    local payerName = bankGetPlayerDisplayName(Player)
-    local ok, err = bankRemovePersonalMoney(Player, pay.amount, ('Pago chat a %s'):format(pay.creator_name))
-    if not ok then return { ok = false, message = err } end
-    bankAddPersonalMoney(pay.creator_cid, pay.amount, ('Cobro chat de %s'):format(payerName))
+    local actorName = bankGetPlayerDisplayName(Player)
 
-    MySQL.insert.await('INSERT INTO dp_phone_bank_chat_payers (payment_uid, payer_cid, payer_name) VALUES (?, ?, ?)', {
-        uid, cid, payerName
+    if decision == 'reject' then
+        MySQL.insert.await('INSERT INTO dp_phone_bank_chat_payers (payment_uid, payer_cid, payer_name, decision) VALUES (?, ?, ?, ?)', {
+            uid, cid, actorName, 'rejected'
+        })
+        local label = pay.mode == 'send' and 'envío' or 'solicitud'
+        bankNotifyCitizen(pay.creator_cid, 'Operación Rechazada', ('%s ha rechazado tu %s de $%d en Mensajes'):format(actorName, label, pay.amount))
+        local paidCount = MySQL.scalar.await("SELECT COUNT(*) FROM dp_phone_bank_chat_payers WHERE payment_uid = ? AND decision = 'accepted'", { uid }) or 0
+        local rejectedCount = MySQL.scalar.await("SELECT COUNT(*) FROM dp_phone_bank_chat_payers WHERE payment_uid = ? AND decision = 'rejected'", { uid }) or 1
+        local creatorP = QBCore.Functions.GetPlayerByCitizenId(pay.creator_cid)
+        if creatorP and creatorP.PlayerData and creatorP.PlayerData.source then
+            TriggerClientEvent('dp-phone:client:bankChatPayUpdate', creatorP.PlayerData.source, {
+                paymentUid = uid,
+                paidCount = paidCount,
+                rejectedCount = rejectedCount
+            })
+        end
+        return {
+            ok = true,
+            paymentUid = uid,
+            decision = 'rejected',
+            paidByMe = false,
+            rejectedByMe = true,
+            paidCount = paidCount,
+            rejectedCount = rejectedCount
+        }
+    end
+
+    -- ACEPTAR: ahora sí se mueve el dinero
+    if pay.mode == 'send' then
+        -- Descontar al remitente (creator_cid) y abonar al receptor (Player)
+        local ok, err = bankRemovePersonalMoneyByCid(pay.creator_cid, pay.amount, ('Envío chat aceptado por %s'):format(actorName))
+        if not ok then return { ok = false, message = err } end
+        bankAddPersonalMoney(cid, pay.amount, ('Envío chat recibido de %s'):format(pay.creator_name))
+        bankNotifyCitizen(pay.creator_cid, 'Envío Aceptado', ('%s ha aceptado tu envío de $%d en Mensajes'):format(actorName, pay.amount))
+    else
+        -- Solicitud: descontar al que acepta (Player) y abonar al solicitante (creator_cid)
+        local ok, err = bankRemovePersonalMoney(Player, pay.amount, ('Pago chat a %s'):format(pay.creator_name))
+        if not ok then return { ok = false, message = err } end
+        bankAddPersonalMoney(pay.creator_cid, pay.amount, ('Cobro chat de %s'):format(actorName))
+        bankNotifyCitizen(pay.creator_cid, 'Ingreso Recibido', ('%s ha aceptado y pagado tu solicitud de $%d en Mensajes'):format(actorName, pay.amount))
+    end
+
+    MySQL.insert.await('INSERT INTO dp_phone_bank_chat_payers (payment_uid, payer_cid, payer_name, decision) VALUES (?, ?, ?, ?)', {
+        uid, cid, actorName, 'accepted'
     })
-    bankNotifyCitizen(pay.creator_cid, 'Ingreso Recibido', ('%s ha pagado tu solicitud de $%d en Mensajes'):format(payerName, pay.amount))
 
-    local paidCount = MySQL.scalar.await('SELECT COUNT(*) FROM dp_phone_bank_chat_payers WHERE payment_uid = ?', { uid }) or 1
+    local paidCount = MySQL.scalar.await("SELECT COUNT(*) FROM dp_phone_bank_chat_payers WHERE payment_uid = ? AND decision = 'accepted'", { uid }) or 1
+    local rejectedCount = MySQL.scalar.await("SELECT COUNT(*) FROM dp_phone_bank_chat_payers WHERE payment_uid = ? AND decision = 'rejected'", { uid }) or 0
+    local creatorP = QBCore.Functions.GetPlayerByCitizenId(pay.creator_cid)
+    if creatorP and creatorP.PlayerData and creatorP.PlayerData.source then
+        TriggerClientEvent('dp-phone:client:bankChatPayUpdate', creatorP.PlayerData.source, {
+            paymentUid = uid,
+            paidCount = paidCount,
+            rejectedCount = rejectedCount
+        })
+    end
     return {
         ok = true,
         paymentUid = uid,
+        decision = 'accepted',
         paidByMe = true,
-        paidCount = paidCount
+        rejectedByMe = false,
+        paidCount = paidCount,
+        rejectedCount = rejectedCount
     }
 end)
 
@@ -6271,9 +7518,15 @@ lib.callback.register('dp-phone:server:bankChatPaymentsStatus', function(src, da
     for _, uid in ipairs(uids) do
         local u = tostring(uid or '')
         if u ~= '' then
-            local count = MySQL.scalar.await('SELECT COUNT(*) FROM dp_phone_bank_chat_payers WHERE payment_uid = ?', { u }) or 0
-            local mine = MySQL.single.await('SELECT id FROM dp_phone_bank_chat_payers WHERE payment_uid = ? AND payer_cid = ? LIMIT 1', { u, cid }) ~= nil
-            statuses[u] = { paidCount = count, paidByMe = mine }
+            local paidCount = MySQL.scalar.await("SELECT COUNT(*) FROM dp_phone_bank_chat_payers WHERE payment_uid = ? AND decision = 'accepted'", { u }) or 0
+            local rejectedCount = MySQL.scalar.await("SELECT COUNT(*) FROM dp_phone_bank_chat_payers WHERE payment_uid = ? AND decision = 'rejected'", { u }) or 0
+            local myRow = MySQL.single.await('SELECT decision FROM dp_phone_bank_chat_payers WHERE payment_uid = ? AND payer_cid = ? LIMIT 1', { u, cid })
+            statuses[u] = {
+                paidCount = paidCount,
+                rejectedCount = rejectedCount,
+                paidByMe = myRow ~= nil and myRow.decision == 'accepted',
+                rejectedByMe = myRow ~= nil and myRow.decision == 'rejected',
+            }
         end
     end
     return { ok = true, statuses = statuses }
@@ -6318,3 +7571,2023 @@ RegisterCommand('testpaycheck', function(src)
         ('Has recibido $%d de Nómina (%s)'):format(payment, jobLabel)
     )
 end, false)
+
+-- Comando de demostración / pruebas integrales para poblar datos reales en un IMEI y SIM concretos
+RegisterCommand('dp_seed_demo', function(src, args)
+    if src ~= 0 and not (QBCore.Functions.HasPermission(src, 'admin') or QBCore.Functions.HasPermission(src, 'god') or IsPlayerAceAllowed(src, 'command')) then
+        return
+    end
+    local targetImei = tostring((args and args[1]) or 'IMEI-17333YX')
+    local targetSim = tostring((args and args[2]) or '108-8626-831')
+
+    -- Resolver citizenid del jugador conectado (si hay alguno con ese IMEI o el primer jugador online)
+    local targetCid = nil
+    local targetPlayerSrc = findOnlineSrcByImeiFast(targetImei)
+    if targetPlayerSrc then
+        local P = QBCore.Functions.GetPlayer(targetPlayerSrc)
+        targetCid = P and P.PlayerData and P.PlayerData.citizenid or nil
+    end
+    if not targetCid then
+        for _, pSrc in pairs(QBCore.Functions.GetPlayers()) do
+            local P = QBCore.Functions.GetPlayer(pSrc)
+            if P and P.PlayerData and P.PlayerData.citizenid then
+                targetCid = P.PlayerData.citizenid
+                targetPlayerSrc = pSrc
+                break
+            end
+        end
+    end
+
+    -- 1. Contactos completos con foto, email y dirección
+    local demoContacts = {
+        { name = 'Elena Morales', number = '555-0190-210', email = 'elena.morales@dpmail.com', address = 'Vinewood Hills 42, Los Santos' },
+        { name = 'Marco Rossi', number = '555-0191-320', email = 'marco.rossi@dpmail.com', address = 'Alta Street 14, Apt 8' },
+        { name = 'Sofía Delgado', number = '555-0192-430', email = 'sofia.delgado@dpmail.com', address = 'Del Perro Pier 9' },
+    }
+    for _, c in ipairs(demoContacts) do
+        local exists = MySQL.scalar.await('SELECT id FROM dp_phone_contacts WHERE sim_number = ? AND number = ? LIMIT 1', { targetSim, c.number })
+        if not exists then
+            MySQL.insert.await(
+                'INSERT INTO dp_phone_contacts (sim_number, name, number, email, address_text) VALUES (?, ?, ?, ?, ?)',
+                { targetSim, c.name, c.number, c.email, c.address }
+            )
+        end
+    end
+
+    -- 2. Mensajes (recibidos de madrugada no leídos, enviados con 1 y 2 checks, tarjeta de contacto, solicitud/envío dinero, IBAN, ubicación)
+    local payUidReq = ('pay_demo_req_%d'):format(os.time())
+    local payUidSend = ('pay_demo_snd_%d'):format(os.time())
+    pcall(function()
+        MySQL.insert.await([[
+            INSERT INTO dp_phone_bank_chat_payments (payment_uid, is_group, chat_key, creator_cid, creator_name, creator_sim, target_sim, mode, amount, reason)
+            VALUES (?, 0, ?, 'DEMO_MARCO', 'Marco Rossi', '555-0191-320', ?, 'request', 450, 'Reparto de cena')
+        ]], { payUidReq, '555-0191-320', targetSim })
+        MySQL.insert.await([[
+            INSERT INTO dp_phone_bank_chat_payments (payment_uid, is_group, chat_key, creator_cid, creator_name, creator_sim, target_sim, mode, amount, reason)
+            VALUES (?, 0, ?, 'DEMO_MARCO', 'Marco Rossi', '555-0191-320', ?, 'send', 1200, 'Pago taller pendiente')
+        ]], { payUidSend, '555-0191-320', targetSim })
+    end)
+
+    local contactToken = ('[[DP_CONTACT|ct_demo_%d|Sof%%C3%%ADa%%20Delgado|555-0192-430||sofia.delgado%%40dpmail.com|Del%%20Perro%%20Pier%%209]]'):format(os.time())
+    local demoMsgs = {
+        { from = '555-0190-210', to = targetSim, text = 'Oye, te escribo de madrugada: mañana tenemos reunión en el Ayuntamiento a las 10:00.', loc = nil, read = 0, delivered = 1 },
+        { from = '555-0190-210', to = targetSim, text = contactToken, loc = nil, read = 0, delivered = 1 },
+        { from = targetSim, to = '555-0190-210', text = 'Perfecto Elena, mañana lo revisamos todo.', loc = nil, read = 1, delivered = 1 },
+        { from = '555-0191-320', to = targetSim, text = 'Te paso mi cuenta bancaria y los dos pagos para que los aceptes o rechaces 1 por 1:', loc = nil, read = 0, delivered = 1 },
+        { from = '555-0191-320', to = targetSim, text = '[[DP_IBAN|Cuenta Personal Marco|US03QBCore1122334455]]', loc = nil, read = 0, delivered = 1 },
+        { from = '555-0191-320', to = targetSim, text = ('[[DP_PAY|%s|request|450|0]]'):format(payUidReq), loc = nil, read = 0, delivered = 1 },
+        { from = '555-0191-320', to = targetSim, text = ('[[DP_PAY|%s|send|1200|0]]'):format(payUidSend), loc = nil, read = 0, delivered = 1 },
+        { from = '555-0192-430', to = targetSim, text = 'Te dejo mi ubicación exacta en Plaza Cubo para quedar luego.', loc = '195.50,-933.70', read = 0, delivered = 1 },
+        { from = targetSim, to = '555-0192-430', text = 'Recibido Sofía, salgo en 5 minutos (mensaje pendiente de entrega 1 check).', loc = nil, read = 0, delivered = 0 },
+    }
+    for _, m in ipairs(demoMsgs) do
+        MySQL.insert.await(
+            'INSERT INTO dp_phone_messages (sim_number, target_number, message, location, is_read, is_delivered) VALUES (?, ?, ?, ?, ?, ?)',
+            { m.from, m.to, m.text, m.loc, m.read, m.delivered }
+        )
+    end
+
+    -- 3. Historial de llamadas (entrante, saliente, perdida)
+    local demoCalls = {
+        { caller = '555-0190-210', receiver = targetSim, status = 'missed', duration = 0 },
+        { caller = targetSim, receiver = '555-0191-320', status = 'answered', duration = 142 },
+        { caller = '555-0192-430', receiver = targetSim, status = 'answered', duration = 68 },
+        { caller = targetSim, receiver = '555-0190-210', status = 'answered', duration = 315 },
+    }
+    for _, cl in ipairs(demoCalls) do
+        MySQL.insert.await(
+            'INSERT INTO dp_phone_calls (caller, receiver, status, duration) VALUES (?, ?, ?, ?)',
+            { cl.caller, cl.receiver, cl.status, cl.duration }
+        )
+    end
+
+    -- 3b. Buzón de voz de prueba
+    MySQL.insert.await([[
+        INSERT INTO dp_phone_voicemails (from_number, to_number, sender_name, message_text, duration, is_listened)
+        VALUES (?, ?, 'Elena Morales', 'Hola, te llamé para confirmar la reunión de mañana en el Ayuntamiento. Devuélveme la llamada cuando puedas.', 18, 0)
+    ]], { '555-0190-210', targetSim })
+    MySQL.insert.await([[
+        INSERT INTO dp_phone_voicemails (from_number, to_number, sender_name, message_text, duration, is_listened)
+        VALUES (?, ?, 'Marco Rossi', 'El coche ya está listo en el taller, pásate cuando quieras a recogerlo.', 11, 1)
+    ]], { '555-0191-320', targetSim })
+
+    -- 4. Notas del IMEI
+    MySQL.insert.await(
+        'INSERT INTO dp_phone_notes (imei, title, content, color, is_pinned) VALUES (?, ?, ?, ?, ?)',
+        { targetImei, 'Checklist pruebas DP-Phone', '1. Probar mensajes offline y doble check\n2. Probar tarjetas de contacto y pagos\n3. Revisar Captura en Galería y metadatos', '#ffffff', 1 }
+    )
+    MySQL.insert.await(
+        'INSERT INTO dp_phone_notes (imei, title, content, color, is_pinned) VALUES (?, ?, ?, ?, ?)',
+        { targetImei, 'Códigos de acceso taller', 'Puerta trasera: 4829 · Garaje norte operativo.', '#ffffff', 0 }
+    )
+
+    -- 5. Clasificaciones de juegos (Víbora)
+    local demoRank = {
+        { imei = targetImei, user = 'AlessandroV', score = 2480, secs = 1420 },
+        { imei = 'IMEI-DEMO-RANK1', user = 'ElenaM_LS', score = 2890, secs = 1980 },
+        { imei = 'IMEI-DEMO-RANK2', user = 'MarcoRossi', score = 1920, secs = 1105 },
+        { imei = 'IMEI-DEMO-RANK3', user = 'SofiaDelgado', score = 1410, secs = 840 },
+    }
+    for _, rk in ipairs(demoRank) do
+        MySQL.query.await([[
+            INSERT INTO dp_phone_game_users (imei, username, max_score, total_time_played)
+            VALUES (?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE max_score = GREATEST(max_score, VALUES(max_score))
+        ]], { rk.imei, rk.user, rk.score, rk.secs })
+    end
+
+    -- 6. Banco (facturas pendientes + préstamo activo + movimientos) si conocemos el citizenid
+    if targetCid then
+        MySQL.insert.await([[
+            INSERT INTO dp_phone_bank_invoices (citizenid, issuer, title, amount, due_date, status, postpone_count)
+            VALUES (?, 'Benny\'s Original Motorworks', 'Revisión completa y frenos', 650, DATE_ADD(NOW(), INTERVAL 3 DAY), 'pending', 0)
+        ]], { targetCid })
+        MySQL.insert.await([[
+            INSERT INTO dp_phone_bank_invoices (citizenid, issuer, title, amount, due_date, status, postpone_count)
+            VALUES (?, 'Aseguradora Los Santos', 'Póliza mensual vehículo', 320, DATE_ADD(NOW(), INTERVAL 5 DAY), 'pending', 0)
+        ]], { targetCid })
+        MySQL.insert.await([[
+            INSERT INTO dp_phone_bank_loans (citizenid, title, principal, total_amount, installment_amount, total_installments, paid_installments, interest_rate, next_due_date, status)
+            VALUES (?, 'Financiación Vehículo Deportivo', 12000, 12960, 2160, 6, 2, 8, DATE_ADD(NOW(), INTERVAL 4 DAY), 'active')
+        ]], { targetCid })
+        MySQL.insert.await(
+            'INSERT INTO bank_statements (citizenid, account_name, amount, reason, statement_type) VALUES (?, ?, ?, ?, ?)',
+            { targetCid, 'Personal', 1655, 'Nómina (LSPD)', 'deposit' }
+        )
+        MySQL.insert.await(
+            'INSERT INTO bank_statements (citizenid, account_name, amount, reason, statement_type) VALUES (?, ?, ?, ?, ?)',
+            { targetCid, 'Personal', 450, 'Transferencia recibida · Elena Morales', 'deposit' }
+        )
+        MySQL.insert.await(
+            'INSERT INTO bank_statements (citizenid, account_name, amount, reason, statement_type) VALUES (?, ?, ?, ?, ?)',
+            { targetCid, 'Personal', 280, 'Pago gasolina · LTD Grove', 'withdraw' }
+        )
+        bankNotifyCitizen(targetCid, 'Datos de prueba cargados', 'Se han cargado movimientos, facturas, préstamos y chats de prueba.')
+    end
+
+    print(('^2[DP-Phone] ^7Demo seed completado para IMEI=%s SIM=%s CID=%s^0'):format(targetImei, targetSim, tostring(targetCid)))
+end, false)
+
+-- ==========================================================
+-- APP EVENTOS (EMPRESAS Y USUARIOS · ZONAS + MINI-MAPA + GPS)
+-- ==========================================================
+local EVENT_CATEGORIES = {
+    Paintball = true,
+    Carreras = true,
+    Fiesta = true,
+    Torneo = true,
+    Quedada = true,
+    Corporativo = true,
+    Subasta = true,
+    Otro = true
+}
+
+local function initEventsTables()
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_events` (
+            `id` INT AUTO_INCREMENT PRIMARY KEY,
+            `creator_cid` VARCHAR(64) NOT NULL,
+            `creator_name` VARCHAR(120) NOT NULL,
+            `organizer_type` VARCHAR(20) NOT NULL DEFAULT 'user',
+            `organizer_label` VARCHAR(120) NOT NULL,
+            `job_name` VARCHAR(64) DEFAULT NULL,
+            `title` VARCHAR(160) NOT NULL,
+            `category` VARCHAR(40) NOT NULL DEFAULT 'Quedada',
+            `description` TEXT NOT NULL,
+            `zone_name` VARCHAR(120) NOT NULL DEFAULT 'Los Santos',
+            `address` VARCHAR(160) NOT NULL DEFAULT '',
+            `coord_x` DOUBLE NOT NULL DEFAULT 0,
+            `coord_y` DOUBLE NOT NULL DEFAULT 0,
+            `coord_z` DOUBLE NOT NULL DEFAULT 30,
+            `event_date` VARCHAR(60) NOT NULL DEFAULT 'Hoy · 21:00',
+            `entry_fee` INT NOT NULL DEFAULT 0,
+            `max_capacity` INT NOT NULL DEFAULT 0,
+            `status` VARCHAR(20) NOT NULL DEFAULT 'active',
+            `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            INDEX `idx_events_status_created` (`status`, `created_at`),
+            INDEX `idx_events_creator` (`creator_cid`, `status`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_event_rsvps` (
+            `event_id` INT NOT NULL,
+            `citizenid` VARCHAR(64) NOT NULL,
+            `attendee_name` VARCHAR(120) NOT NULL,
+            `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`event_id`, `citizenid`),
+            INDEX `idx_rsvp_event` (`event_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ]])
+
+    local count = MySQL.scalar.await('SELECT COUNT(*) FROM dp_phone_events') or 0
+    if count == 0 then
+        local e1 = MySQL.insert.await([[
+            INSERT INTO dp_phone_events
+                (creator_cid, creator_name, organizer_type, organizer_label, job_name, title, category, description, zone_name, address, coord_x, coord_y, coord_z, event_date, entry_fee, max_capacity, status)
+            VALUES
+                ('SEED_EVT_1', 'LS Tactical Arena', 'company', 'LS Tactical Arena', 'paintball',
+                 'Torneo Paintball 5v5 Nocturno', 'Paintball',
+                 'Competición abierta por equipos de 5 jugadores en el recinto industrial de La Mesa. Incluye marcadora táctica, chaleco protector y recargas ilimitadas.\n\nPremio al equipo ganador: $25.000 + trofeo oficial.\nSe ruega llegar 15 minutos antes para el registro de escuadras.',
+                 'La Mesa · Arena Industrial', 'Popular St / Supply St', 812.4, -2157.8, 29.6, 'Hoy · 21:30', 250, 30, 'active')
+        ]])
+        local e2 = MySQL.insert.await([[
+            INSERT INTO dp_phone_events
+                (creator_cid, creator_name, organizer_type, organizer_label, job_name, title, category, description, zone_name, address, coord_x, coord_y, coord_z, event_date, entry_fee, max_capacity, status)
+            VALUES
+                ('SEED_EVT_2', 'LS Customs Central', 'company', 'LS Customs Central', 'mechanic',
+                 'Concentración Tuning & Drift LSIA', 'Carreras',
+                 'Exhibición de deportivos modificados, pruebas de aceleración 1/4 de milla y concurso de drift controlado en la pista sur del aeropuerto.\n\nAsistencia mecánica gratuita en boxes y servicio de bebidas.',
+                 'Aeropuerto Internacional LSIA', 'Pista Sur · Hangar 4', -1336.2, -3044.5, 13.9, 'Mañana · 22:00', 0, 50, 'active')
+        ]])
+        local e3 = MySQL.insert.await([[
+            INSERT INTO dp_phone_events
+                (creator_cid, creator_name, organizer_type, organizer_label, job_name, title, category, description, zone_name, address, coord_x, coord_y, coord_z, event_date, entry_fee, max_capacity, status)
+            VALUES
+                ('SEED_EVT_3', 'Elena Morales', 'user', 'Elena Morales', NULL,
+                 'Quedada Fotográfica al Atardecer', 'Quedada',
+                 'Reunión abierta para fotógrafos, conductores de clásicos y vecinos en el mirador del Observatorio Galileo. Trae tu coche o cámara del móvil para la sesión grupal.',
+                 'Observatorio Galileo', 'Galileo Rd · Mirador Sur', -425.6, 1123.4, 325.8, 'Sábado · 19:45', 0, 0, 'active')
+        ]])
+        if e1 then
+            MySQL.query.await('INSERT IGNORE INTO dp_phone_event_rsvps (event_id, citizenid, attendee_name) VALUES (?, ?, ?), (?, ?, ?), (?, ?, ?)',
+                { e1, 'SEED_R1', 'Marco Rossi', e1, 'SEED_R2', 'Elena Morales', e1, 'SEED_R3', 'Sofía Delgado' })
+        end
+        if e2 then
+            MySQL.query.await('INSERT IGNORE INTO dp_phone_event_rsvps (event_id, citizenid, attendee_name) VALUES (?, ?, ?), (?, ?, ?)',
+                { e2, 'SEED_R1', 'Marco Rossi', e2, 'SEED_R4', 'Carlos Vega' })
+        end
+        if e3 then
+            MySQL.query.await('INSERT IGNORE INTO dp_phone_event_rsvps (event_id, citizenid, attendee_name) VALUES (?, ?, ?)',
+                { e3, 'SEED_R2', 'Elena Morales' })
+        end
+    end
+end
+
+CreateThread(function()
+    Wait(500)
+    pcall(initEventsTables)
+end)
+
+local function buildEventsList(viewerCid)
+    local rows = MySQL.query.await([[
+        SELECT id, creator_cid, creator_name, organizer_type, organizer_label, job_name,
+               title, category, description, zone_name, address,
+               coord_x, coord_y, coord_z, event_date, entry_fee, max_capacity, status,
+               DATE_FORMAT(created_at, '%Y-%m-%dT%H:%i:%sZ') AS created_at
+        FROM dp_phone_events
+        WHERE status = 'active'
+        ORDER BY id DESC
+        LIMIT 80
+    ]]) or {}
+
+    local rsvps = MySQL.query.await([[
+        SELECT r.event_id, r.citizenid, r.attendee_name
+        FROM dp_phone_event_rsvps r
+        JOIN dp_phone_events e ON e.id = r.event_id
+        WHERE e.status = 'active'
+        ORDER BY r.created_at DESC
+    ]]) or {}
+
+    local byEvent = {}
+    for _, r in ipairs(rsvps) do
+        local eid = tonumber(r.event_id)
+        if eid then
+            local bucket = byEvent[eid]
+            if not bucket then
+                bucket = { count = 0, attending = false, names = {} }
+                byEvent[eid] = bucket
+            end
+            bucket.count = bucket.count + 1
+            if viewerCid and r.citizenid == viewerCid then
+                bucket.attending = true
+            end
+            if #bucket.names < 12 then
+                bucket.names[#bucket.names + 1] = r.attendee_name
+            end
+        end
+    end
+
+    local list = {}
+    for _, e in ipairs(rows) do
+        local eid = tonumber(e.id)
+        local b = byEvent[eid] or { count = 0, attending = false, names = {} }
+        list[#list + 1] = {
+            id = eid,
+            creatorCid = e.creator_cid,
+            creatorName = e.creator_name,
+            organizerType = e.organizer_type == 'company' and 'company' or 'user',
+            organizerLabel = e.organizer_label,
+            jobName = e.job_name,
+            title = e.title,
+            category = e.category,
+            description = e.description,
+            zoneName = e.zone_name,
+            address = e.address or '',
+            coordX = tonumber(e.coord_x) or 0,
+            coordY = tonumber(e.coord_y) or 0,
+            coordZ = tonumber(e.coord_z) or 30,
+            eventDate = e.event_date,
+            entryFee = tonumber(e.entry_fee) or 0,
+            maxCapacity = tonumber(e.max_capacity) or 0,
+            attendeesCount = b.count,
+            attendeesPreview = b.names,
+            isAttending = b.attending,
+            isOwner = viewerCid ~= nil and e.creator_cid == viewerCid,
+            createdAt = e.created_at
+        }
+    end
+    return list
+end
+
+lib.callback.register('dp-phone:server:eventsGetAll', function(source)
+    local Player = QBCore.Functions.GetPlayer(source)
+    if not Player then
+        return { ok = false, message = 'Jugador no disponible.' }
+    end
+    local cid = Player.PlayerData.citizenid
+    local charinfo = Player.PlayerData.charinfo or {}
+    local fullName = (tostring(charinfo.firstname or '') .. ' ' .. tostring(charinfo.lastname or '')):gsub('^%s+', ''):gsub('%s+$', '')
+    if fullName == '' then fullName = GetPlayerName(source) or 'Ciudadano' end
+
+    local job = Player.PlayerData.job or {}
+    local jobName = tostring(job.name or 'unemployed')
+    local jobLabel = tostring(job.label or jobName)
+    local canCompany = jobName ~= '' and jobName ~= 'unemployed'
+
+    return {
+        ok = true,
+        events = buildEventsList(cid),
+        me = {
+            cid = cid,
+            name = fullName,
+            jobName = jobName,
+            jobLabel = jobLabel,
+            canCreateCompany = canCompany
+        }
+    }
+end)
+
+lib.callback.register('dp-phone:server:eventsCreate', function(source, data)
+    local Player = QBCore.Functions.GetPlayer(source)
+    if not Player or type(data) ~= 'table' then
+        return { ok = false, message = 'Datos inválidos.' }
+    end
+    local cid = Player.PlayerData.citizenid
+    local charinfo = Player.PlayerData.charinfo or {}
+    local fullName = (tostring(charinfo.firstname or '') .. ' ' .. tostring(charinfo.lastname or '')):gsub('^%s+', ''):gsub('%s+$', '')
+    if fullName == '' then fullName = GetPlayerName(source) or 'Ciudadano' end
+
+    local activeMine = MySQL.scalar.await('SELECT COUNT(*) FROM dp_phone_events WHERE creator_cid = ? AND status = "active"', { cid }) or 0
+    if activeMine >= 5 then
+        return { ok = false, message = 'Ya tienes 5 eventos activos. Cancela uno antes de crear otro.' }
+    end
+
+    local title = tostring(data.title or ''):gsub('^%s+', ''):gsub('%s+$', ''):sub(1, 160)
+    local description = tostring(data.description or ''):gsub('^%s+', ''):gsub('%s+$', ''):sub(1, 2000)
+    local zoneName = tostring(data.zoneName or ''):gsub('^%s+', ''):gsub('%s+$', ''):sub(1, 120)
+    local address = tostring(data.address or ''):gsub('^%s+', ''):gsub('%s+$', ''):sub(1, 160)
+    local eventDate = tostring(data.eventDate or ''):gsub('^%s+', ''):gsub('%s+$', ''):sub(1, 60)
+    local category = tostring(data.category or 'Quedada')
+    if not EVENT_CATEGORIES[category] then category = 'Otro' end
+
+    if #title < 4 then
+        return { ok = false, message = 'El título debe tener al menos 4 caracteres.' }
+    end
+    if #description < 10 then
+        return { ok = false, message = 'Añade una descripción más detallada (mín. 10 caracteres).' }
+    end
+    if zoneName == '' then zoneName = 'Los Santos' end
+    if eventDate == '' then eventDate = 'Hoy · 21:00' end
+
+    local coordX = tonumber(data.coordX) or 0.0
+    local coordY = tonumber(data.coordY) or 0.0
+    local coordZ = tonumber(data.coordZ) or 30.0
+    local entryFee = math.max(0, math.min(1000000, math.floor(tonumber(data.entryFee) or 0)))
+    local maxCapacity = math.max(0, math.min(500, math.floor(tonumber(data.maxCapacity) or 0)))
+
+    local job = Player.PlayerData.job or {}
+    local jobName = tostring(job.name or 'unemployed')
+    local jobLabel = tostring(job.label or jobName)
+
+    local orgType = data.organizerType == 'company' and 'company' or 'user'
+    local orgLabel = fullName
+    local storedJob = nil
+    if orgType == 'company' then
+        local customCompany = tostring(data.organizerLabel or ''):gsub('^%s+', ''):gsub('%s+$', ''):sub(1, 120)
+        if customCompany ~= '' then
+            orgLabel = customCompany
+        elseif jobName ~= '' and jobName ~= 'unemployed' then
+            orgLabel = jobLabel
+        else
+            orgType = 'user'
+        end
+        if orgType == 'company' and jobName ~= '' and jobName ~= 'unemployed' then
+            storedJob = jobName
+        end
+    end
+
+    local newId = MySQL.insert.await([[
+        INSERT INTO dp_phone_events
+            (creator_cid, creator_name, organizer_type, organizer_label, job_name, title, category, description, zone_name, address, coord_x, coord_y, coord_z, event_date, entry_fee, max_capacity, status)
+        VALUES
+            (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')
+    ]], { cid, fullName, orgType, orgLabel, storedJob, title, category, description, zoneName, address, coordX, coordY, coordZ, eventDate, entryFee, maxCapacity })
+
+    if not newId then
+        return { ok = false, message = 'No se pudo guardar el evento.' }
+    end
+
+    MySQL.query.await('INSERT IGNORE INTO dp_phone_event_rsvps (event_id, citizenid, attendee_name) VALUES (?, ?, ?)', { newId, cid, fullName })
+
+    TriggerClientEvent('dp-phone:client:eventsUpdated', -1, { kind = 'created', eventId = newId, title = title, organizer = orgLabel })
+    return { ok = true, eventId = newId, events = buildEventsList(cid) }
+end)
+
+lib.callback.register('dp-phone:server:eventsToggleRsvp', function(source, data)
+    local Player = QBCore.Functions.GetPlayer(source)
+    if not Player or type(data) ~= 'table' then
+        return { ok = false, message = 'Datos inválidos.' }
+    end
+    local cid = Player.PlayerData.citizenid
+    local eventId = tonumber(data.eventId)
+    if not eventId then
+        return { ok = false, message = 'Evento no válido.' }
+    end
+
+    local evt = MySQL.single.await('SELECT id, max_capacity, status FROM dp_phone_events WHERE id = ? LIMIT 1', { eventId })
+    if not evt or evt.status ~= 'active' then
+        return { ok = false, message = 'Este evento ya no está activo.' }
+    end
+
+    local exists = MySQL.scalar.await('SELECT 1 FROM dp_phone_event_rsvps WHERE event_id = ? AND citizenid = ? LIMIT 1', { eventId, cid })
+    local attending = false
+    if exists then
+        MySQL.query.await('DELETE FROM dp_phone_event_rsvps WHERE event_id = ? AND citizenid = ?', { eventId, cid })
+        attending = false
+    else
+        local maxCap = tonumber(evt.max_capacity) or 0
+        if maxCap > 0 then
+            local current = MySQL.scalar.await('SELECT COUNT(*) FROM dp_phone_event_rsvps WHERE event_id = ?', { eventId }) or 0
+            if current >= maxCap then
+                return { ok = false, message = 'Aforo completo para este evento.' }
+            end
+        end
+        local charinfo = Player.PlayerData.charinfo or {}
+        local fullName = (tostring(charinfo.firstname or '') .. ' ' .. tostring(charinfo.lastname or '')):gsub('^%s+', ''):gsub('%s+$', '')
+        if fullName == '' then fullName = GetPlayerName(source) or 'Ciudadano' end
+        MySQL.query.await('INSERT IGNORE INTO dp_phone_event_rsvps (event_id, citizenid, attendee_name) VALUES (?, ?, ?)', { eventId, cid, fullName })
+        attending = true
+    end
+
+    TriggerClientEvent('dp-phone:client:eventsUpdated', -1, { kind = 'rsvp', eventId = eventId })
+    return { ok = true, attending = attending, events = buildEventsList(cid) }
+end)
+
+lib.callback.register('dp-phone:server:eventsDelete', function(source, data)
+    local Player = QBCore.Functions.GetPlayer(source)
+    if not Player or type(data) ~= 'table' then
+        return { ok = false, message = 'Datos inválidos.' }
+    end
+    local cid = Player.PlayerData.citizenid
+    local eventId = tonumber(data.eventId)
+    if not eventId then
+        return { ok = false, message = 'Evento no válido.' }
+    end
+
+    local evt = MySQL.single.await('SELECT id, creator_cid FROM dp_phone_events WHERE id = ? LIMIT 1', { eventId })
+    if not evt then
+        return { ok = false, message = 'Evento no encontrado.' }
+    end
+    local isAdmin = QBCore.Functions.HasPermission(source, 'admin') or QBCore.Functions.HasPermission(source, 'god')
+    if evt.creator_cid ~= cid and not isAdmin then
+        return { ok = false, message = 'Solo el organizador puede cancelar este evento.' }
+    end
+
+    MySQL.update.await('UPDATE dp_phone_events SET status = "cancelled" WHERE id = ?', { eventId })
+    TriggerClientEvent('dp-phone:client:eventsUpdated', -1, { kind = 'deleted', eventId = eventId })
+    return { ok = true, events = buildEventsList(cid) }
+end)
+
+-- ==========================================================
+-- APP ROCKOLA (VINCULADA CON DP-BOOMBOX_V2 Y XSOUND)
+-- ==========================================================
+local function rockolaGenShareCode()
+    local chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+    local code = ''
+    for _ = 1, 8 do
+        local idx = math.random(1, #chars)
+        code = code .. chars:sub(idx, idx)
+    end
+    return code
+end
+
+local function rockolaLoadPlaylists(cid)
+    local playlists = MySQL.query.await([[
+        SELECT p.id, p.name, p.owner, p.share_code,
+               IF(p.owner = ?, 1, 0) AS is_owner,
+               IFNULL(MAX(j.perm_add), 0) AS perm_add,
+               IFNULL(MAX(j.perm_delete), 0) AS perm_delete
+        FROM dp_listas_repro p
+        LEFT JOIN dp_listas_jugadores j ON p.id = j.playlist AND j.license = ?
+        WHERE p.owner = ? OR j.license = ?
+        GROUP BY p.id
+        ORDER BY p.id DESC
+    ]], { cid, cid, cid, cid }) or {}
+
+    if #playlists == 0 then
+        return {}
+    end
+
+    local ids = {}
+    for _, pl in ipairs(playlists) do
+        ids[#ids + 1] = tonumber(pl.id)
+    end
+
+    local songsRows = MySQL.query.await(([[
+        SELECT lc.id AS link_id, lc.playlist, c.id AS song_id, c.url, c.name, c.author, c.maxDuration
+        FROM dp_listas_canciones lc
+        JOIN dp_canciones c ON c.id = lc.song
+        WHERE lc.playlist IN (%s)
+        ORDER BY lc.id ASC
+    ]]):format(table.concat(ids, ','))) or {}
+
+    local byPlaylist = {}
+    for _, s in ipairs(songsRows) do
+        local pid = tonumber(s.playlist)
+        if pid then
+            byPlaylist[pid] = byPlaylist[pid] or {}
+            byPlaylist[pid][#byPlaylist[pid] + 1] = {
+                linkId = tonumber(s.link_id),
+                id = tonumber(s.song_id),
+                url = s.url,
+                name = s.name,
+                author = s.author or 'Desconocido',
+                duration = tonumber(s.maxDuration) or 0
+            }
+        end
+    end
+
+    local out = {}
+    for _, pl in ipairs(playlists) do
+        local pid = tonumber(pl.id)
+        local isOwner = tonumber(pl.is_owner) == 1
+        out[#out + 1] = {
+            id = pid,
+            name = pl.name,
+            shareCode = pl.share_code or '',
+            isOwner = isOwner,
+            canAdd = isOwner or tonumber(pl.perm_add) == 1,
+            canDelete = isOwner or tonumber(pl.perm_delete) == 1,
+            songs = byPlaylist[pid] or {}
+        }
+    end
+    return out
+end
+
+lib.callback.register('dp-phone:server:rockolaBootstrap', function(src)
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player then
+        return { ok = false, message = 'Jugador no disponible.' }
+    end
+    local cid = Player.PlayerData.citizenid
+    local okLoad, playlists = pcall(rockolaLoadPlaylists, cid)
+    local speakerItem = Player.Functions.GetItemByName('speaker')
+    return {
+        ok = true,
+        playlists = okLoad and playlists or {},
+        hasSpeakerItem = speakerItem ~= nil and (tonumber(speakerItem.amount) or 0) > 0,
+        boomboxStarted = GetResourceState('DP-Boombox_v2') == 'started'
+    }
+end)
+
+lib.callback.register('dp-phone:server:rockolaCreatePlaylist', function(src, data)
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player or type(data) ~= 'table' then
+        return { ok = false, message = 'Datos inválidos.' }
+    end
+    local cid = Player.PlayerData.citizenid
+    local name = tostring(data.name or ''):gsub('^%s+', ''):gsub('%s+$', ''):sub(1, 50)
+    if #name < 2 then
+        return { ok = false, message = 'El nombre de la playlist debe tener al menos 2 caracteres.' }
+    end
+    local code = rockolaGenShareCode()
+    local newId = MySQL.insert.await(
+        'INSERT INTO dp_listas_repro (name, owner, share_code) VALUES (?, ?, ?)',
+        { name, cid, code }
+    )
+    if not newId then
+        return { ok = false, message = 'No se pudo crear la playlist.' }
+    end
+    return { ok = true, playlistId = newId, playlists = rockolaLoadPlaylists(cid) }
+end)
+
+lib.callback.register('dp-phone:server:rockolaImportPlaylist', function(src, data)
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player or type(data) ~= 'table' then
+        return { ok = false, message = 'Datos inválidos.' }
+    end
+    local cid = Player.PlayerData.citizenid
+    local code = tostring(data.shareCode or ''):gsub('%s+', ''):upper():sub(1, 15)
+    if #code < 4 then
+        return { ok = false, message = 'Introduce un código de playlist válido.' }
+    end
+    local pl = MySQL.single.await('SELECT id, owner FROM dp_listas_repro WHERE share_code = ? LIMIT 1', { code })
+    if not pl then
+        return { ok = false, message = 'No se encontró ninguna playlist con ese código.' }
+    end
+    if pl.owner == cid then
+        return { ok = false, message = 'Ya eres el propietario de esta playlist.' }
+    end
+    local exists = MySQL.scalar.await(
+        'SELECT 1 FROM dp_listas_jugadores WHERE playlist = ? AND license = ? LIMIT 1',
+        { pl.id, cid }
+    )
+    if not exists then
+        MySQL.insert.await(
+            'INSERT INTO dp_listas_jugadores (license, playlist, perm_rename, perm_add, perm_delete, perm_manage) VALUES (?, ?, 0, 1, 0, 0)',
+            { cid, pl.id }
+        )
+    end
+    return { ok = true, playlistId = tonumber(pl.id), playlists = rockolaLoadPlaylists(cid) }
+end)
+
+lib.callback.register('dp-phone:server:rockolaAddSong', function(src, data)
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player or type(data) ~= 'table' then
+        return { ok = false, message = 'Datos inválidos.' }
+    end
+    local cid = Player.PlayerData.citizenid
+    local pid = tonumber(data.playlistId)
+    local rawUrl = tostring(data.url or ''):gsub('^%s+', ''):gsub('%s+$', '')
+    local title = tostring(data.title or ''):gsub('^%s+', ''):gsub('%s+$', ''):sub(1, 145)
+    local author = tostring(data.author or 'YouTube / Audio'):gsub('^%s+', ''):gsub('%s+$', ''):sub(1, 48)
+    if not pid or rawUrl == '' then
+        return { ok = false, message = 'Indica una URL o enlace de YouTube válido.' }
+    end
+
+    -- Compatibilidad total con DP-Boombox_v2 (dp_canciones.url guarda hasta 50 chars: YouTube ID o URL corta)
+    local ytId = rawUrl:match('v=([%w%-_]+)') or rawUrl:match('youtu%.be/([%w%-_]+)') or rawUrl:match('shorts/([%w%-_]+)')
+    local storedUrl = ytId and ('https://youtu.be/' .. ytId) or rawUrl:sub(1, 50)
+    if title == '' then
+        title = ytId and ('Pista YouTube · ' .. ytId) or 'Pista de audio'
+    end
+
+    local perm = MySQL.single.await([[
+        SELECT p.owner, IFNULL(j.perm_add, 0) AS perm_add
+        FROM dp_listas_repro p
+        LEFT JOIN dp_listas_jugadores j ON p.id = j.playlist AND j.license = ?
+        WHERE p.id = ? LIMIT 1
+    ]], { cid, pid })
+    if not perm or (perm.owner ~= cid and tonumber(perm.perm_add) ~= 1) then
+        return { ok = false, message = 'No tienes permiso para añadir canciones a esta playlist.' }
+    end
+
+    local songId = MySQL.scalar.await('SELECT id FROM dp_canciones WHERE url = ? LIMIT 1', { storedUrl })
+    if not songId then
+        songId = MySQL.insert.await(
+            'INSERT INTO dp_canciones (url, name, author, maxDuration) VALUES (?, ?, ?, 0)',
+            { storedUrl, title, author }
+        )
+    end
+    if not songId then
+        return { ok = false, message = 'No se pudo guardar la canción.' }
+    end
+    MySQL.insert.await('INSERT INTO dp_listas_canciones (playlist, song) VALUES (?, ?)', { pid, songId })
+    return { ok = true, playlists = rockolaLoadPlaylists(cid) }
+end)
+
+lib.callback.register('dp-phone:server:rockolaRemoveSong', function(src, data)
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player or type(data) ~= 'table' then
+        return { ok = false, message = 'Datos inválidos.' }
+    end
+    local cid = Player.PlayerData.citizenid
+    local pid = tonumber(data.playlistId)
+    local linkId = tonumber(data.linkId)
+    if not pid or not linkId then
+        return { ok = false, message = 'Canción inválida.' }
+    end
+    local perm = MySQL.single.await([[
+        SELECT p.owner, IFNULL(j.perm_delete, 0) AS perm_delete
+        FROM dp_listas_repro p
+        LEFT JOIN dp_listas_jugadores j ON p.id = j.playlist AND j.license = ?
+        WHERE p.id = ? LIMIT 1
+    ]], { cid, pid })
+    if not perm or (perm.owner ~= cid and tonumber(perm.perm_delete) ~= 1) then
+        return { ok = false, message = 'Sin permiso para eliminar canciones.' }
+    end
+    MySQL.query.await('DELETE FROM dp_listas_canciones WHERE id = ? AND playlist = ?', { linkId, pid })
+    return { ok = true, playlists = rockolaLoadPlaylists(cid) }
+end)
+
+lib.callback.register('dp-phone:server:rockolaDeletePlaylist', function(src, data)
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player or type(data) ~= 'table' then
+        return { ok = false, message = 'Datos inválidos.' }
+    end
+    local cid = Player.PlayerData.citizenid
+    local pid = tonumber(data.playlistId)
+    if not pid then
+        return { ok = false, message = 'Playlist inválida.' }
+    end
+    local pl = MySQL.single.await('SELECT id, owner FROM dp_listas_repro WHERE id = ? LIMIT 1', { pid })
+    if not pl then
+        return { ok = false, message = 'Playlist no encontrada.' }
+    end
+    if pl.owner == cid then
+        MySQL.query.await('DELETE FROM dp_listas_repro WHERE id = ?', { pid })
+    else
+        MySQL.query.await('DELETE FROM dp_listas_jugadores WHERE playlist = ? AND license = ?', { pid, cid })
+    end
+    return { ok = true, playlists = rockolaLoadPlaylists(cid) }
+end)
+
+-- ==========================================================
+-- APP GARAJE (ASOCIADA A DP-GARAGES · ENTREGA, GPS, TELEMETRÍA)
+-- ==========================================================
+local GARAGE_DELIVERY_FEE = 750
+local GARAGE_TRANSFER_FEE = 500
+
+local DP_GARAGE_COORDS = {
+    ['PinkCage Motel']       = { label = 'PinkCage Motel',       x = 275.44,   y = -345.57,  z = 45.17 },
+    ['Casino']               = { label = 'Casino',               x = 967.34,   y = 7.45,     z = 81.16 },
+    ['North Rockford Drive'] = { label = 'North Rockford Drive', x = -1159.57, y = -739.40,  z = 19.89 },
+    ['Spanish Ave']          = { label = 'Spanish Ave',          x = 67.83,    y = 12.26,    z = 69.21 },
+    ['Clinton Ave']          = { label = 'Clinton Ave',          x = 361.87,   y = 297.84,   z = 103.88 },
+    ['Airport']              = { label = 'Aeropuerto LSIA',      x = -787.60,  y = -2038.23, z = 9.04 },
+    ['Legion Square']        = { label = 'Plaza Legión',         x = 215.12,   y = -810.05,  z = 30.73 },
+    ['Pillbox Garage']       = { label = 'Garaje Pillbox',       x = 213.68,   y = -809.12,  z = 31.01 },
+    ['Paleto Bay']           = { label = 'Paleto Bay',           x = 105.35,   y = 6613.59,  z = 32.39 },
+    ['Sandy Shores']         = { label = 'Sandy Shores',         x = 1737.40,  y = 3710.12,  z = 34.13 },
+    ['impound']              = { label = 'Depósito Municipal',   x = 409.18,   y = -1623.02, z = 29.29 },
+}
+
+local function garageEnsurePhotoCol()
+    if not columnExists('player_vehicles', 'phone_photo') then
+        pcall(function()
+            MySQL.query.await('ALTER TABLE `player_vehicles` ADD COLUMN `phone_photo` VARCHAR(350) DEFAULT NULL')
+        end)
+    end
+end
+
+CreateThread(function()
+    Wait(900)
+    pcall(garageEnsurePhotoCol)
+end)
+
+local function garageBuildPayload(Player)
+    local cid = Player.PlayerData.citizenid
+    local rows = MySQL.query.await([[
+        SELECT id, vehicle, plate, garage, state, fuel, engine, body, depotprice,
+               drivingdistance, mods,
+               COALESCE(is_favorite, 0) AS is_favorite,
+               custom_name,
+               phone_photo
+        FROM player_vehicles
+        WHERE citizenid = ?
+        ORDER BY COALESCE(is_favorite, 0) DESC, id DESC
+    ]], { cid }) or {}
+
+    local sharedVehs = QBCore.Shared and QBCore.Shared.Vehicles or {}
+    local list = {}
+
+    for _, r in ipairs(rows) do
+        local model = tostring(r.vehicle or 'adder'):lower()
+        local meta = sharedVehs[model] or sharedVehs[r.vehicle] or {}
+        local displayName = (r.custom_name and r.custom_name ~= '') and r.custom_name or (meta.name or model:upper())
+        local gKey = tostring(r.garage or 'PinkCage Motel')
+        local gInfo = DP_GARAGE_COORDS[gKey] or DP_GARAGE_COORDS['PinkCage Motel']
+
+        local modsTbl = {}
+        if type(r.mods) == 'string' and r.mods ~= '' then
+            local okM, dec = pcall(json.decode, r.mods)
+            if okM and type(dec) == 'table' then modsTbl = dec end
+        end
+
+        local fuelPct = math.max(0, math.min(100, math.floor(tonumber(r.fuel) or 100)))
+        local engRaw = tonumber(r.engine) or 1000
+        local bodyRaw = tonumber(r.body) or 1000
+        local enginePct = math.max(0, math.min(100, math.floor((engRaw > 100 and (engRaw / 10) or engRaw) + 0.5)))
+        local bodyPct = math.max(0, math.min(100, math.floor((bodyRaw > 100 and (bodyRaw / 10) or bodyRaw) + 0.5)))
+        local stateNum = tonumber(r.state) or 1
+
+        list[#list + 1] = {
+            id = tonumber(r.id),
+            model = model,
+            plate = tostring(r.plate or ''),
+            name = displayName,
+            modelName = meta.name or model:upper(),
+            brand = meta.brand or 'Los Santos',
+            category = meta.category or 'vehículo',
+            price = tonumber(meta.price) or 0,
+            garage = gKey,
+            garageLabel = stateNum == 2 and 'Depósito Municipal' or (gInfo and gInfo.label or gKey),
+            coordX = stateNum == 2 and DP_GARAGE_COORDS['impound'].x or (gInfo and gInfo.x or 215.12),
+            coordY = stateNum == 2 and DP_GARAGE_COORDS['impound'].y or (gInfo and gInfo.y or -810.05),
+            state = stateNum, -- 0 = fuera, 1 = en garaje, 2 = depósito
+            fuel = fuelPct,
+            engine = enginePct,
+            body = bodyPct,
+            depotPrice = tonumber(r.depotprice) or 500,
+            km = math.floor((tonumber(r.drivingdistance) or 0) / 1000),
+            isFavorite = tonumber(r.is_favorite) == 1,
+            customPhoto = r.phone_photo or '',
+            mods = r.mods or '{}',
+            tuning = {
+                engine = (tonumber(modsTbl.modEngine) or -1) + 1,
+                brakes = (tonumber(modsTbl.modBrakes) or -1) + 1,
+                transmission = (tonumber(modsTbl.modTransmission) or -1) + 1,
+                suspension = (tonumber(modsTbl.modSuspension) or -1) + 1,
+                armor = (tonumber(modsTbl.modArmor) or -1) + 1,
+                turbo = modsTbl.modTurbo == 1 or modsTbl.modTurbo == true
+            }
+        }
+    end
+
+    local garageOptions = {}
+    for k, v in pairs(DP_GARAGE_COORDS) do
+        if k ~= 'impound' then
+            garageOptions[#garageOptions + 1] = { id = k, label = v.label }
+        end
+    end
+    table.sort(garageOptions, function(a, b) return a.label < b.label end)
+
+    return {
+        ok = true,
+        deliveryFee = GARAGE_DELIVERY_FEE,
+        transferFee = GARAGE_TRANSFER_FEE,
+        garages = garageOptions,
+        vehicles = list
+    }
+end
+
+lib.callback.register('dp-phone:server:garageBootstrap', function(src)
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player then return { ok = false, message = 'Jugador no disponible.' } end
+    return garageBuildPayload(Player)
+end)
+
+lib.callback.register('dp-phone:server:garageToggleFavorite', function(src, data)
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player or type(data) ~= 'table' then return { ok = false } end
+    local plate = tostring(data.plate or '')
+    local fav = data.favorite == true and 1 or 0
+    MySQL.update.await('UPDATE player_vehicles SET is_favorite = ? WHERE plate = ? AND citizenid = ?', { fav, plate, Player.PlayerData.citizenid })
+    return garageBuildPayload(Player)
+end)
+
+lib.callback.register('dp-phone:server:garageRename', function(src, data)
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player or type(data) ~= 'table' then return { ok = false, message = 'Datos inválidos.' } end
+    local plate = tostring(data.plate or '')
+    local newName = tostring(data.name or ''):gsub('^%s+', ''):gsub('%s+$', ''):sub(1, 50)
+    if #newName < 2 then return { ok = false, message = 'El nombre debe tener al menos 2 caracteres.' } end
+    MySQL.update.await('UPDATE player_vehicles SET custom_name = ? WHERE plate = ? AND citizenid = ?', { newName, plate, Player.PlayerData.citizenid })
+    return garageBuildPayload(Player)
+end)
+
+lib.callback.register('dp-phone:server:garageSetPhoto', function(src, data)
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player or type(data) ~= 'table' then return { ok = false } end
+    local plate = tostring(data.plate or '')
+    local url = tostring(data.photoUrl or ''):gsub('^%s+', ''):gsub('%s+$', ''):sub(1, 350)
+    MySQL.update.await('UPDATE player_vehicles SET phone_photo = ? WHERE plate = ? AND citizenid = ?', { url ~= '' and url or nil, plate, Player.PlayerData.citizenid })
+    return garageBuildPayload(Player)
+end)
+
+lib.callback.register('dp-phone:server:garageTransfer', function(src, data)
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player or type(data) ~= 'table' then return { ok = false, message = 'Datos inválidos.' } end
+    local plate = tostring(data.plate or '')
+    local targetGarage = tostring(data.targetGarage or '')
+    if not DP_GARAGE_COORDS[targetGarage] or targetGarage == 'impound' then
+        return { ok = false, message = 'Garaje de destino no válido.' }
+    end
+    local veh = MySQL.single.await('SELECT state, garage FROM player_vehicles WHERE plate = ? AND citizenid = ? LIMIT 1', { plate, Player.PlayerData.citizenid })
+    if not veh then return { ok = false, message = 'Vehículo no encontrado.' } end
+    if tonumber(veh.state) ~= 1 then return { ok = false, message = 'Solo puedes transferir vehículos que estén guardados en garaje.' } end
+    if veh.garage == targetGarage then return { ok = false, message = 'El vehículo ya se encuentra en ese garaje.' } end
+
+    local paid = Player.Functions.RemoveMoney('bank', GARAGE_TRANSFER_FEE, 'Transferencia de garaje móvil')
+        or Player.Functions.RemoveMoney('cash', GARAGE_TRANSFER_FEE, 'Transferencia de garaje móvil')
+    if not paid then
+        return { ok = false, message = ('Necesitas $%d para transferir el vehículo.'):format(GARAGE_TRANSFER_FEE) }
+    end
+
+    MySQL.update.await('UPDATE player_vehicles SET garage = ? WHERE plate = ? AND citizenid = ?', { targetGarage, plate, Player.PlayerData.citizenid })
+    local payload = garageBuildPayload(Player)
+    payload.toast = ('Vehículo transferido a %s por $%d.'):format(DP_GARAGE_COORDS[targetGarage].label, GARAGE_TRANSFER_FEE)
+    return payload
+end)
+
+lib.callback.register('dp-phone:server:garageRequestDelivery', function(src, data)
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player or type(data) ~= 'table' then return { ok = false, message = 'Datos inválidos.' } end
+    local plate = tostring(data.plate or '')
+    local veh = MySQL.single.await([[
+        SELECT id, vehicle, plate, state, fuel, engine, body, mods
+        FROM player_vehicles
+        WHERE plate = ? AND citizenid = ?
+        LIMIT 1
+    ]], { plate, Player.PlayerData.citizenid })
+    if not veh then
+        return { ok = false, message = 'Vehículo no encontrado.' }
+    end
+    if tonumber(veh.state) ~= 1 then
+        return { ok = false, message = 'El vehículo debe estar guardado en un garaje para solicitar entrega a domicilio.' }
+    end
+
+    local paid = Player.Functions.RemoveMoney('bank', GARAGE_DELIVERY_FEE, 'Entrega de vehículo a domicilio (DP-Phone)')
+        or Player.Functions.RemoveMoney('cash', GARAGE_DELIVERY_FEE, 'Entrega de vehículo a domicilio (DP-Phone)')
+    if not paid then
+        return { ok = false, message = ('Saldo insuficiente. La entrega cuesta $%d.'):format(GARAGE_DELIVERY_FEE) }
+    end
+
+    MySQL.update.await('UPDATE player_vehicles SET state = 0 WHERE id = ?', { veh.id })
+
+    local payload = garageBuildPayload(Player)
+    payload.spawnVehicle = {
+        model = veh.vehicle,
+        plate = veh.plate,
+        fuel = tonumber(veh.fuel) or 100,
+        engine = tonumber(veh.engine) or 1000,
+        body = tonumber(veh.body) or 1000,
+        mods = veh.mods or '{}'
+    }
+    payload.toast = ('Entrega solicitada por $%d. Tu vehículo está llegando.'):format(GARAGE_DELIVERY_FEE)
+    return payload
+end)
+
+-- =========================================================================
+-- MENSAJES · VER UNA SOLA VEZ (VIEW ONCE · PERSISTENTE EN SQL + TIEMPO REAL)
+-- =========================================================================
+CreateThread(function()
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_viewonce_opened` (
+            `message_uid` VARCHAR(80) NOT NULL,
+            `viewer_sim` VARCHAR(32) NOT NULL,
+            `opened_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`message_uid`, `viewer_sim`),
+            KEY `idx_vo_viewer` (`viewer_sim`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ]])
+end)
+
+lib.callback.register('dp-phone:server:getViewOnceOpened', function(src)
+    local mySim = getActiveSimForSource and getActiveSimForSource(src) or nil
+    if not mySim or mySim == '' then
+        local Player = QBCore.Functions.GetPlayer(src)
+        mySim = Player and Player.PlayerData and Player.PlayerData.charinfo and Player.PlayerData.charinfo.phone or ''
+    end
+    if not mySim or mySim == '' then return { ok = true, uids = {} } end
+    local rows = MySQL.query.await('SELECT message_uid FROM dp_phone_viewonce_opened WHERE viewer_sim = ? ORDER BY opened_at DESC LIMIT 500', { mySim }) or {}
+    local uids = {}
+    for _, r in ipairs(rows) do
+        if r.message_uid then uids[#uids + 1] = r.message_uid end
+    end
+    return { ok = true, uids = uids }
+end)
+
+lib.callback.register('dp-phone:server:markViewOnceOpened', function(src, data)
+    if type(data) ~= 'table' or not data.uid then return { ok = false } end
+    local uid = tostring(data.uid):sub(1, 80)
+    local mySim = getActiveSimForSource and getActiveSimForSource(src) or nil
+    if not mySim or mySim == '' then
+        local Player = QBCore.Functions.GetPlayer(src)
+        mySim = Player and Player.PlayerData and Player.PlayerData.charinfo and Player.PlayerData.charinfo.phone or ''
+    end
+    if not mySim or mySim == '' then return { ok = false } end
+
+    local existing = MySQL.scalar.await('SELECT 1 FROM dp_phone_viewonce_opened WHERE message_uid = ? AND viewer_sim = ? LIMIT 1', { uid, mySim })
+    if existing then
+        return { ok = true, alreadyOpened = true }
+    end
+
+    MySQL.insert.await('INSERT IGNORE INTO dp_phone_viewonce_opened (message_uid, viewer_sim) VALUES (?, ?)', { uid, mySim })
+
+    local peerSim = tostring(data.peerSim or '')
+    if peerSim ~= '' and peerSim ~= mySim and findOnlineSourceBySim then
+        local targetSrc = findOnlineSourceBySim(peerSim)
+        if targetSrc then
+            TriggerClientEvent('dp-phone:client:viewOnceOpened', targetSrc, { uid = uid, viewerSim = mySim })
+        end
+    end
+
+    return { ok = true, alreadyOpened = false }
+end)
+
+-- =========================================================================
+-- APP SOCIAL (RED SOCIAL COMPLETA: LOCAL IMEI + CORREO, FEED, STORIES, SCROLL UP, PERFIL, VERIFICADOS Y LOGROS)
+-- =========================================================================
+local SOCIAL_OFFICIAL_JOBS = {
+    police = 'Organismo público · LSPD',
+    bcso = 'Organismo público · BCSO',
+    sasp = 'Organismo público · SASP',
+    ambulance = 'Organismo público · EMS',
+    government = 'Organismo público · Gobierno',
+    judge = 'Organismo público · Tribunal',
+    lawyer = 'Organismo público · Justicia',
+    mayor = 'Organismo público · Alcaldía',
+}
+
+local function socialGetJobBadge(Player)
+    if not Player or not Player.PlayerData or not Player.PlayerData.job then return '' end
+    local jobName = tostring(Player.PlayerData.job.name or ''):lower()
+    return SOCIAL_OFFICIAL_JOBS[jobName] or ''
+end
+
+local function socialSanitizeHandle(raw)
+    local h = tostring(raw or ''):lower():gsub('^@+', ''):gsub('[^a-z0-9_%.]', '')
+    return h:sub(1, 24)
+end
+
+local function socialGetAchievementsForAccount(accId, followersCount, postsCount, mediaCount, likesReceived, storiesCount, commentsCount)
+    local unlocked = {}
+    if postsCount >= 1 then unlocked[#unlocked + 1] = 'first_post' end
+    if mediaCount >= 3 then unlocked[#unlocked + 1] = 'photographer' end
+    if followersCount >= 5 then unlocked[#unlocked + 1] = 'influencer' end
+    if likesReceived >= 10 then unlocked[#unlocked + 1] = 'viral' end
+    if storiesCount >= 1 then unlocked[#unlocked + 1] = 'storyteller' end
+    if commentsCount >= 3 then unlocked[#unlocked + 1] = 'conversationalist' end
+    return unlocked
+end
+
+CreateThread(function()
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_social_accounts` (
+            `id` INT NOT NULL AUTO_INCREMENT,
+            `handle` VARCHAR(32) NOT NULL UNIQUE,
+            `display_name` VARCHAR(64) NOT NULL,
+            `bio` VARCHAR(240) NOT NULL DEFAULT '',
+            `avatar_url` TEXT DEFAULT NULL,
+            `account_mode` VARCHAR(16) NOT NULL DEFAULT 'local',
+            `imei` VARCHAR(64) DEFAULT NULL,
+            `email` VARCHAR(120) DEFAULT NULL,
+            `password` VARCHAR(120) DEFAULT NULL,
+            `job_badge` VARCHAR(64) NOT NULL DEFAULT '',
+            `is_verified` TINYINT(1) NOT NULL DEFAULT 0,
+            `is_private` TINYINT(1) NOT NULL DEFAULT 0,
+            `pinned_achievements` TEXT DEFAULT NULL,
+            `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`id`),
+            KEY `idx_social_imei` (`imei`),
+            KEY `idx_social_email` (`email`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_social_sessions` (
+            `imei` VARCHAR(64) NOT NULL,
+            `account_id` INT NOT NULL,
+            `is_active` TINYINT(1) NOT NULL DEFAULT 0,
+            `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            PRIMARY KEY (`imei`, `account_id`),
+            KEY `idx_soc_sess_imei` (`imei`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_social_follows` (
+            `follower_id` INT NOT NULL,
+            `following_id` INT NOT NULL,
+            `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`follower_id`, `following_id`),
+            KEY `idx_soc_following` (`following_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_social_posts` (
+            `id` INT NOT NULL AUTO_INCREMENT,
+            `account_id` INT NOT NULL,
+            `title` VARCHAR(140) NOT NULL DEFAULT '',
+            `content` TEXT NOT NULL,
+            `mentions` VARCHAR(255) NOT NULL DEFAULT '',
+            `media_url` TEXT DEFAULT NULL,
+            `media_type` VARCHAR(16) DEFAULT NULL,
+            `quote_post_id` INT DEFAULT NULL,
+            `repost_of_id` INT DEFAULT NULL,
+            `is_draft` TINYINT(1) NOT NULL DEFAULT 0,
+            `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`id`),
+            KEY `idx_soc_posts_acc` (`account_id`, `created_at`),
+            KEY `idx_soc_posts_draft` (`is_draft`, `created_at`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_social_likes` (
+            `post_id` INT NOT NULL,
+            `account_id` INT NOT NULL,
+            `reaction` VARCHAR(16) NOT NULL DEFAULT 'like',
+            `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`post_id`, `account_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_social_comments` (
+            `id` INT NOT NULL AUTO_INCREMENT,
+            `post_id` INT NOT NULL,
+            `account_id` INT NOT NULL,
+            `content` TEXT NOT NULL,
+            `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`id`),
+            KEY `idx_soc_comm_post` (`post_id`, `created_at`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_social_stories` (
+            `id` INT NOT NULL AUTO_INCREMENT,
+            `account_id` INT NOT NULL,
+            `media_url` TEXT NOT NULL,
+            `media_type` VARCHAR(16) NOT NULL DEFAULT 'image',
+            `caption` VARCHAR(160) NOT NULL DEFAULT '',
+            `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`id`),
+            KEY `idx_soc_stories_acc` (`account_id`, `created_at`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_social_story_views` (
+            `story_id` INT NOT NULL,
+            `account_id` INT NOT NULL,
+            `viewed_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`story_id`, `account_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_social_reports` (
+            `id` INT NOT NULL AUTO_INCREMENT,
+            `post_id` INT NOT NULL,
+            `reporter_account_id` INT NOT NULL,
+            `reason` VARCHAR(160) NOT NULL DEFAULT 'Contenido inapropiado',
+            `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ]])
+
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `dp_phone_social_bookmarks` (
+            `account_id` INT NOT NULL,
+            `post_id` INT NOT NULL,
+            `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`account_id`, `post_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ]])
+
+    -- Migraciones suaves de campos RP (portada, afiliación, estado RP, ubicación)
+    local socialCols = {
+        { tbl = 'dp_phone_social_accounts', col = 'banner_url', def = 'TEXT DEFAULT NULL' },
+        { tbl = 'dp_phone_social_accounts', col = 'affiliation', def = "VARCHAR(80) NOT NULL DEFAULT ''" },
+        { tbl = 'dp_phone_social_accounts', col = 'rp_status', def = "VARCHAR(80) NOT NULL DEFAULT ''" },
+        { tbl = 'dp_phone_social_accounts', col = 'rp_location', def = "VARCHAR(80) NOT NULL DEFAULT ''" },
+        { tbl = 'dp_phone_social_posts', col = 'rp_location', def = "VARCHAR(80) NOT NULL DEFAULT ''" },
+    }
+    for _, sc in ipairs(socialCols) do
+        local hasCol = MySQL.scalar.await([[
+            SELECT COUNT(*) FROM information_schema.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?
+        ]], { sc.tbl, sc.col }) or 0
+        if hasCol == 0 then
+            MySQL.query.await(('ALTER TABLE `%s` ADD COLUMN `%s` %s'):format(sc.tbl, sc.col, sc.def))
+        end
+    end
+
+    -- Cuentas oficiales verificadas de Los Santos (idempotente: crea las que falten)
+    local officialSeeds = {
+        {
+            handle = 'lspd_oficial',
+            displayName = 'LSPD Oficial',
+            bio = 'Departamento de Policía de Los Santos · Avisos ciudadanos, seguridad vial y emergencias 911.',
+            avatar = 'https://docs.fivem.net/vehicles/police3.webp',
+            banner = 'https://docs.fivem.net/vehicles/police2.webp',
+            affiliation = 'Los Santos Police Dept.',
+            rpStatus = 'En servicio · 24/7',
+            rpLocation = 'Mission Row',
+            jobBadge = 'Organismo público · LSPD',
+            pinned = '["first_post","influencer","viral"]',
+            postContent = 'Reforzamos la vigilancia nocturna en el centro de Los Santos. Respeta los límites de velocidad y reporta cualquier incidencia al 911. #LSPD #LosSantos #Seguridad',
+            postMentions = '@weazel_news @ems_ls',
+            postLoc = 'Legion Square',
+            postMedia = 'https://docs.fivem.net/vehicles/police3.webp',
+            storyMedia = 'https://docs.fivem.net/vehicles/police2.webp',
+            storyCaption = 'Patrulla nocturna activa en Vinewood y Legion Square'
+        },
+        {
+            handle = 'ems_ls',
+            displayName = 'EMS · Pillbox Hill',
+            bio = 'Servicio Médico de Emergencias de San Andreas. Guardias 24h en Hospital Pillbox Hill.',
+            avatar = 'https://docs.fivem.net/vehicles/ambulance.webp',
+            banner = 'https://docs.fivem.net/vehicles/ambulance.webp',
+            affiliation = 'Pillbox Hill Medical Center',
+            rpStatus = 'Guardia activa',
+            rpLocation = 'Pillbox Hill',
+            jobBadge = 'Organismo público · EMS',
+            pinned = '["first_post","influencer"]',
+            postContent = 'Recordatorio ciudadano: cede siempre el paso a ambulancias con sirenas activas. Campaña de donación de sangre abierta esta semana en Pillbox Hill. #EMS #SaludLS #LosSantos',
+            postMentions = '@lspd_oficial @gobierno_ls',
+            postLoc = 'Pillbox Hill',
+            postMedia = 'https://docs.fivem.net/vehicles/ambulance.webp',
+            storyMedia = 'https://docs.fivem.net/vehicles/ambulance.webp',
+            storyCaption = 'Equipo médico listo para el turno de noche en Pillbox'
+        },
+        {
+            handle = 'lscustoms_ls',
+            displayName = 'Los Santos Customs',
+            bio = 'Taller oficial de mecánica, pintura, chapa y mejoras de rendimiento en Burton y La Mesa.',
+            avatar = 'https://docs.fivem.net/vehicles/jester4.webp',
+            banner = 'https://docs.fivem.net/vehicles/jester4.webp',
+            affiliation = 'Los Santos Customs',
+            rpStatus = 'Taller abierto',
+            rpLocation = 'Burton',
+            jobBadge = 'Empresa oficial · Motor',
+            pinned = '["first_post","photographer"]',
+            postContent = '¡Nuevos kits de turbo y llantas deportivas recién llegados a Burton! Pasa hoy por revisión gratuita de frenos y suspensión. #LSCustoms #TuningLS #LosSantos',
+            postMentions = '@bennys_ls',
+            postLoc = 'Burton',
+            postMedia = 'https://docs.fivem.net/vehicles/jester4.webp',
+            storyMedia = 'https://docs.fivem.net/vehicles/comet6.webp',
+            storyCaption = 'Acabado satinado recién salido de cabina en LSC Burton'
+        },
+        {
+            handle = 'bennys_ls',
+            displayName = "Benny's Motorworks",
+            bio = 'Preparaciones a medida, suspensión hidráulica, lowriders y concentraciones nocturnas en Strawberry.',
+            avatar = 'https://docs.fivem.net/vehicles/elegy.webp',
+            banner = 'https://docs.fivem.net/vehicles/sultanrs.webp',
+            affiliation = "Benny's Original Motorworks",
+            rpStatus = 'En el taller',
+            rpLocation = 'Strawberry',
+            jobBadge = 'Empresa oficial · Motor',
+            pinned = '["first_post","photographer"]',
+            postContent = "Encuentro Benny's x Mirror Park este viernes a las 22:00. Trae tu mejor preparación para la sesión de fotos oficial. #TuningLS #Bennys #LosSantos",
+            postMentions = '@lspd_oficial @lscustoms_ls',
+            postLoc = 'Mirror Park',
+            postMedia = 'https://docs.fivem.net/vehicles/elegy.webp',
+            storyMedia = 'https://docs.fivem.net/vehicles/sultanrs.webp',
+            storyCaption = 'Recién salido del banco de potencia en Strawberry'
+        },
+        {
+            handle = 'weazel_news',
+            displayName = 'Weazel News LS',
+            bio = 'Última hora en San Andreas. Directos, reportajes, cultura urbana y eventos de la ciudad.',
+            avatar = 'https://docs.fivem.net/vehicles/rumpo.webp',
+            banner = 'https://docs.fivem.net/vehicles/rumpo.webp',
+            affiliation = 'Weazel News Network',
+            rpStatus = 'En directo',
+            rpLocation = 'Little Seoul',
+            jobBadge = 'Prensa oficial · Weazel',
+            pinned = '["first_post","storyteller"]',
+            postContent = 'Se espera una gran noche en el muelle de Del Perro con conciertos y competición de drifting. ¿Qué plan tienes hoy en la ciudad? #WeazelNews #LosSantos #Eventos',
+            postMentions = '@bennys_ls',
+            postLoc = 'Del Perro Pier',
+            postMedia = 'https://docs.fivem.net/vehicles/rumpo.webp',
+            storyMedia = 'https://docs.fivem.net/vehicles/rumpo.webp',
+            storyCaption = 'Unidad móvil de Weazel News rumbo a Del Perro Pier'
+        },
+        {
+            handle = 'gobierno_ls',
+            displayName = 'Ayuntamiento de LS',
+            bio = 'Comunicados oficiales del Gobierno de Los Santos, licencias comerciales y agenda ciudadana.',
+            avatar = 'https://docs.fivem.net/vehicles/washington.webp',
+            banner = 'https://docs.fivem.net/vehicles/washington.webp',
+            affiliation = 'Gobierno de Los Santos',
+            rpStatus = 'Atención ciudadana',
+            rpLocation = 'Rockford Hills',
+            jobBadge = 'Organismo público · Gobierno',
+            pinned = '["first_post","influencer"]',
+            postContent = 'Abierto el plazo de registro para nuevos negocios y eventos culturales en Legion Square y Vinewood. Consulta requisitos en el Ayuntamiento. #GobiernoLS #LosSantos #Eventos',
+            postMentions = '@weazel_news',
+            postLoc = 'Rockford Hills',
+            postMedia = nil,
+            storyMedia = 'https://docs.fivem.net/vehicles/washington.webp',
+            storyCaption = 'Agenda oficial de la semana en el Ayuntamiento de LS'
+        },
+        {
+            handle = 'dynasty8_ls',
+            displayName = 'Dynasty 8 Real Estate',
+            bio = 'Propiedades exclusivas, apartamentos en Vinewood Hills, garajes privados y locales comerciales.',
+            avatar = 'https://docs.fivem.net/vehicles/superd.webp',
+            banner = 'https://docs.fivem.net/vehicles/superd.webp',
+            affiliation = 'Dynasty 8',
+            rpStatus = 'Visitas disponibles',
+            rpLocation = 'Vinewood Hills',
+            jobBadge = 'Empresa oficial · Inmobiliaria',
+            pinned = '["first_post"]',
+            postContent = 'Nuevas viviendas con vistas a toda la ciudad disponibles en Vinewood Hills y Eclipse Towers. Escribe para concertar visita privada. #Dynasty8 #Vinewood #LosSantos',
+            postMentions = '',
+            postLoc = 'Vinewood Hills',
+            postMedia = 'https://docs.fivem.net/vehicles/superd.webp',
+            storyMedia = 'https://docs.fivem.net/vehicles/superd.webp',
+            storyCaption = 'Nueva cartera de apartamentos disponibles en Vinewood'
+        }
+    }
+
+    local officialIds = {}
+    for _, o in ipairs(officialSeeds) do
+        local existing = MySQL.single.await('SELECT id FROM dp_phone_social_accounts WHERE handle = ? LIMIT 1', { o.handle })
+        local aid = existing and tonumber(existing.id) or nil
+        if not aid then
+            aid = MySQL.insert.await([[
+                INSERT INTO dp_phone_social_accounts (handle, display_name, bio, avatar_url, banner_url, affiliation, rp_status, rp_location, account_mode, job_badge, is_verified, is_private, pinned_achievements)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'email', ?, 1, 0, ?)
+            ]], { o.handle, o.displayName, o.bio, o.avatar, o.banner, o.affiliation, o.rpStatus, o.rpLocation, o.jobBadge, o.pinned })
+        else
+            MySQL.update.await([[
+                UPDATE dp_phone_social_accounts
+                SET banner_url = IF(banner_url IS NULL OR banner_url = '', ?, banner_url),
+                    affiliation = IF(affiliation = '', ?, affiliation),
+                    rp_status = IF(rp_status = '', ?, rp_status),
+                    rp_location = IF(rp_location = '', ?, rp_location),
+                    job_badge = IF(job_badge = '', ?, job_badge),
+                    is_verified = 1
+                WHERE id = ?
+            ]], { o.banner, o.affiliation, o.rpStatus, o.rpLocation, o.jobBadge, aid })
+        end
+        if aid then
+            officialIds[o.handle] = aid
+            local hasPost = MySQL.scalar.await('SELECT COUNT(*) FROM dp_phone_social_posts WHERE account_id = ? AND is_draft = 0', { aid }) or 0
+            if hasPost == 0 then
+                MySQL.insert.await([[
+                    INSERT INTO dp_phone_social_posts (account_id, title, content, mentions, rp_location, media_url, media_type)
+                    VALUES (?, '', ?, ?, ?, ?, ?)
+                ]], { aid, o.postContent, o.postMentions, o.postLoc, o.postMedia, o.postMedia and 'image' or nil })
+            end
+            local hasActiveStory = MySQL.scalar.await('SELECT COUNT(*) FROM dp_phone_social_stories WHERE account_id = ? AND created_at >= (NOW() - INTERVAL 24 HOUR)', { aid }) or 0
+            if hasActiveStory == 0 and o.storyMedia then
+                MySQL.insert.await([[
+                    INSERT INTO dp_phone_social_stories (account_id, media_url, media_type, caption)
+                    VALUES (?, ?, 'image', '')
+                ]], { aid, o.storyMedia })
+            end
+            if (o.handle == 'lspd_oficial' or o.handle == 'bennys_ls') and hasActiveStory < 2 then
+                local secondImg = o.handle == 'lspd_oficial'
+                    and 'https://docs.fivem.net/vehicles/police3.webp'
+                    or 'https://docs.fivem.net/vehicles/elegy.webp'
+                MySQL.insert.await([[
+                    INSERT INTO dp_phone_social_stories (account_id, media_url, media_type, caption)
+                    VALUES (?, ?, 'image', '')
+                ]], { aid, secondImg })
+            end
+        end
+    end
+
+    -- Semilla de pruebas para la cuenta del usuario (@pruebas): seguir a LSPD + oficiales y crear posts con imágenes si no tiene
+    local userAcc = MySQL.single.await('SELECT id FROM dp_phone_social_accounts WHERE handle = ? LIMIT 1', { 'pruebas' })
+    if userAcc and userAcc.id then
+        local uid = tonumber(userAcc.id)
+        for _, h in ipairs({ 'lspd_oficial', 'ems_ls', 'weazel_news', 'bennys_ls', 'lscustoms_ls' }) do
+            local tid = officialIds[h]
+            if tid and tid ~= uid then
+                MySQL.insert.await('INSERT IGNORE INTO dp_phone_social_follows (follower_id, following_id) VALUES (?, ?)', { uid, tid })
+            end
+        end
+        local uPosts = MySQL.scalar.await('SELECT COUNT(*) FROM dp_phone_social_posts WHERE account_id = ? AND is_draft = 0', { uid }) or 0
+        if uPosts == 0 then
+            MySQL.insert.await([[
+                INSERT INTO dp_phone_social_posts (account_id, title, content, mentions, rp_location, media_url, media_type)
+                VALUES (?, '', ?, ?, ?, ?, 'image')
+            ]], { uid, 'Probando mi nuevo deportivo por las colinas de Vinewood antes de bajar al centro. #LosSantos #TuningLS #Vinewood', '@bennys_ls @lscustoms_ls', 'Vinewood Hills', 'https://docs.fivem.net/vehicles/krieger.webp' })
+            MySQL.insert.await([[
+                INSERT INTO dp_phone_social_posts (account_id, title, content, mentions, rp_location, media_url, media_type)
+                VALUES (?, '', ?, ?, ?, ?, 'image')
+            ]], { uid, 'Tarde tranquila por Mirror Park preparando nuevos proyectos para la ciudad. #MirrorPark #LosSantos #VidaLS', '@weazel_news', 'Mirror Park', 'https://docs.fivem.net/vehicles/italigtb.webp' })
+            MySQL.insert.await([[
+                INSERT INTO dp_phone_social_posts (account_id, title, content, mentions, rp_location, media_url, media_type)
+                VALUES (?, '', ?, ?, ?, ?, 'image')
+            ]], { uid, '¡Nos vemos esta noche en el muelle de Del Perro! A ver quién trae el mejor coche. #Eventos #DelPerro #LosSantos', '@bennys_ls', 'Del Perro Pier', 'https://docs.fivem.net/vehicles/sultanrs.webp' })
+        end
+    end
+end)
+
+local function socialFetchAccountSummary(accId)
+    local row = MySQL.single.await('SELECT id, handle, display_name, bio, avatar_url, banner_url, affiliation, rp_status, rp_location, account_mode, imei, email, job_badge, is_verified, is_private, pinned_achievements, created_at FROM dp_phone_social_accounts WHERE id = ? LIMIT 1', { accId })
+    if not row then return nil end
+    local followers = MySQL.scalar.await('SELECT COUNT(*) FROM dp_phone_social_follows WHERE following_id = ?', { accId }) or 0
+    local following = MySQL.scalar.await('SELECT COUNT(*) FROM dp_phone_social_follows WHERE follower_id = ?', { accId }) or 0
+    local postsCount = MySQL.scalar.await('SELECT COUNT(*) FROM dp_phone_social_posts WHERE account_id = ? AND is_draft = 0', { accId }) or 0
+    local mediaCount = MySQL.scalar.await('SELECT COUNT(*) FROM dp_phone_social_posts WHERE account_id = ? AND is_draft = 0 AND media_url IS NOT NULL AND media_url <> ""', { accId }) or 0
+    local likesReceived = MySQL.scalar.await('SELECT COUNT(*) FROM dp_phone_social_likes l INNER JOIN dp_phone_social_posts p ON p.id = l.post_id WHERE p.account_id = ?', { accId }) or 0
+    local storiesCount = MySQL.scalar.await('SELECT COUNT(*) FROM dp_phone_social_stories WHERE account_id = ?', { accId }) or 0
+    local commentsCount = MySQL.scalar.await('SELECT COUNT(*) FROM dp_phone_social_comments WHERE account_id = ?', { accId }) or 0
+
+    -- Auto-verificación por requisitos mínimos (>= 10 seguidores y >= 5 posts)
+    local verified = (tonumber(row.is_verified) == 1) or (followers >= 10 and postsCount >= 5)
+    local pinned = {}
+    if type(row.pinned_achievements) == 'string' and row.pinned_achievements ~= '' then
+        local okP, dec = pcall(json.decode, row.pinned_achievements)
+        if okP and type(dec) == 'table' then pinned = dec end
+    end
+
+    return {
+        id = tonumber(row.id),
+        handle = row.handle,
+        displayName = row.display_name,
+        bio = row.bio or '',
+        avatarUrl = row.avatar_url or '',
+        bannerUrl = row.banner_url or '',
+        affiliation = row.affiliation or '',
+        rpStatus = row.rp_status or '',
+        rpLocation = row.rp_location or '',
+        accountMode = row.account_mode or 'local',
+        hasEmail = (row.email ~= nil and row.email ~= ''),
+        email = row.email or '',
+        jobBadge = row.job_badge or '',
+        isVerified = verified,
+        isPrivate = tonumber(row.is_private) == 1,
+        followersCount = tonumber(followers) or 0,
+        followingCount = tonumber(following) or 0,
+        postsCount = tonumber(postsCount) or 0,
+        likesReceived = tonumber(likesReceived) or 0,
+        unlockedAchievements = socialGetAchievementsForAccount(accId, followers, postsCount, mediaCount, likesReceived, storiesCount, commentsCount),
+        pinnedAchievements = pinned,
+        createdAt = tostring(row.created_at or '')
+    }
+end
+
+local function socialBuildBootstrap(src, imei)
+    local cleanImei = tostring(imei or '')
+    local sessions = {}
+    local activeAccount = nil
+
+    if cleanImei ~= '' then
+        local sessRows = MySQL.query.await([[
+            SELECT s.account_id, s.is_active
+            FROM dp_phone_social_sessions s
+            INNER JOIN dp_phone_social_accounts a ON a.id = s.account_id
+            WHERE s.imei = ?
+            ORDER BY s.is_active DESC, s.updated_at DESC
+        ]], { cleanImei }) or {}
+
+        for _, sr in ipairs(sessRows) do
+            local summary = socialFetchAccountSummary(sr.account_id)
+            if summary then
+                summary.isActiveSession = tonumber(sr.is_active) == 1
+                sessions[#sessions + 1] = summary
+                if not activeAccount and summary.isActiveSession then
+                    activeAccount = summary
+                end
+            end
+        end
+        if not activeAccount and #sessions > 0 then
+            activeAccount = sessions[1]
+            MySQL.update.await('UPDATE dp_phone_social_sessions SET is_active = 1 WHERE imei = ? AND account_id = ?', { cleanImei, activeAccount.id })
+        end
+    end
+
+    local activeId = activeAccount and activeAccount.id or 0
+    local followingMap = {}
+    local bookmarkMap = {}
+    if activeId > 0 then
+        local fRows = MySQL.query.await('SELECT following_id FROM dp_phone_social_follows WHERE follower_id = ?', { activeId }) or {}
+        for _, fr in ipairs(fRows) do
+            followingMap[tonumber(fr.following_id)] = true
+        end
+        local bRows = MySQL.query.await('SELECT post_id FROM dp_phone_social_bookmarks WHERE account_id = ?', { activeId }) or {}
+        for _, br in ipairs(bRows) do
+            bookmarkMap[tonumber(br.post_id)] = true
+        end
+    end
+
+    -- Posts públicos (o propios) + metadatos de autor, likes, comentarios y cita
+    local rawPosts = MySQL.query.await([[
+        SELECT p.*, a.handle, a.display_name, a.avatar_url, a.is_verified, a.is_private, a.job_badge,
+               (SELECT COUNT(*) FROM dp_phone_social_likes l WHERE l.post_id = p.id) AS likes_count,
+               (SELECT COUNT(*) FROM dp_phone_social_comments c WHERE c.post_id = p.id) AS comments_count,
+               (SELECT COUNT(*) FROM dp_phone_social_posts r WHERE r.repost_of_id = p.id AND r.is_draft = 0) AS reposts_count,
+               (SELECT reaction FROM dp_phone_social_likes l2 WHERE l2.post_id = p.id AND l2.account_id = ? LIMIT 1) AS my_reaction
+        FROM dp_phone_social_posts p
+        INNER JOIN dp_phone_social_accounts a ON a.id = p.account_id
+        WHERE p.is_draft = 0
+          AND (a.is_private = 0 OR p.account_id = ?)
+        ORDER BY p.created_at DESC, p.id DESC
+        LIMIT 80
+    ]], { activeId, activeId }) or {}
+
+    local posts = {}
+    local postIds = {}
+    for _, r in ipairs(rawPosts) do
+        local pid = tonumber(r.id)
+        postIds[#postIds + 1] = pid
+        posts[#posts + 1] = {
+            id = pid,
+            accountId = tonumber(r.account_id),
+            authorHandle = r.handle,
+            authorName = r.display_name,
+            authorAvatar = r.avatar_url or '',
+            authorVerified = tonumber(r.is_verified) == 1,
+            authorJobBadge = r.job_badge or '',
+            isFollowingAuthor = followingMap[tonumber(r.account_id)] == true,
+            title = r.title or '',
+            content = r.content or '',
+            mentions = r.mentions or '',
+            rpLocation = r.rp_location or '',
+            mediaUrl = r.media_url or '',
+            mediaType = r.media_type or '',
+            isBookmarked = bookmarkMap[pid] == true,
+            quotePostId = r.quote_post_id and tonumber(r.quote_post_id) or nil,
+            repostOfId = r.repost_of_id and tonumber(r.repost_of_id) or nil,
+            likesCount = tonumber(r.likes_count) or 0,
+            commentsCount = tonumber(r.comments_count) or 0,
+            repostsCount = tonumber(r.reposts_count) or 0,
+            myReaction = r.my_reaction or nil,
+            createdAt = tostring(r.created_at or ''),
+            comments = {}
+        }
+    end
+
+    -- Cargar comentarios recientes de los posts listados en 1 sola consulta (sin N+1)
+    if #postIds > 0 then
+        local placeholders = {}
+        for i = 1, #postIds do placeholders[i] = '?' end
+        local cRows = MySQL.query.await(([[
+            SELECT c.id, c.post_id, c.account_id, c.content, c.created_at,
+                   a.handle, a.display_name, a.avatar_url, a.is_verified
+            FROM dp_phone_social_comments c
+            INNER JOIN dp_phone_social_accounts a ON a.id = c.account_id
+            WHERE c.post_id IN (%s)
+            ORDER BY c.created_at ASC
+            LIMIT 300
+        ]]):format(table.concat(placeholders, ',')), postIds) or {}
+
+        local byPost = {}
+        for _, cr in ipairs(cRows) do
+            local pid = tonumber(cr.post_id)
+            byPost[pid] = byPost[pid] or {}
+            byPost[pid][#byPost[pid] + 1] = {
+                id = tonumber(cr.id),
+                postId = pid,
+                accountId = tonumber(cr.account_id),
+                authorHandle = cr.handle,
+                authorName = cr.display_name,
+                authorAvatar = cr.avatar_url or '',
+                authorVerified = tonumber(cr.is_verified) == 1,
+                content = cr.content or '',
+                createdAt = tostring(cr.created_at or '')
+            }
+        end
+        for _, p in ipairs(posts) do
+            p.comments = byPost[p.id] or {}
+        end
+    end
+
+    -- Historias activas (últimas 24h) + estado visto/no visto individual por historia
+    local viewedStoryMap = {}
+    if activeId > 0 then
+        local vRows = MySQL.query.await('SELECT story_id FROM dp_phone_social_story_views WHERE account_id = ?', { activeId }) or {}
+        for _, vr in ipairs(vRows) do
+            viewedStoryMap[tonumber(vr.story_id)] = true
+        end
+    end
+
+    local rawStories = MySQL.query.await([[
+        SELECT s.*, a.handle, a.display_name, a.avatar_url, a.is_verified
+        FROM dp_phone_social_stories s
+        INNER JOIN dp_phone_social_accounts a ON a.id = s.account_id
+        WHERE s.created_at >= (NOW() - INTERVAL 24 HOUR)
+          AND (a.is_private = 0 OR s.account_id = ?)
+        ORDER BY s.created_at ASC, s.id ASC
+        LIMIT 80
+    ]], { activeId }) or {}
+
+    local stories = {}
+    for _, sr in ipairs(rawStories) do
+        local sid = tonumber(sr.account_id)
+        local stId = tonumber(sr.id)
+        stories[#stories + 1] = {
+            id = stId,
+            accountId = sid,
+            authorHandle = sr.handle,
+            authorName = sr.display_name,
+            authorAvatar = sr.avatar_url or '',
+            authorVerified = tonumber(sr.is_verified) == 1,
+            isFollowing = followingMap[sid] == true or sid == activeId,
+            isViewed = viewedStoryMap[stId] == true,
+            mediaUrl = sr.media_url or '',
+            mediaType = sr.media_type or 'image',
+            createdAt = tostring(sr.created_at or '')
+        }
+    end
+
+    -- Borradores de la cuenta activa
+    local drafts = {}
+    if activeId > 0 then
+        local dRows = MySQL.query.await('SELECT id, title, content, mentions, media_url, media_type, created_at FROM dp_phone_social_posts WHERE account_id = ? AND is_draft = 1 ORDER BY id DESC LIMIT 20', { activeId }) or {}
+        for _, dr in ipairs(dRows) do
+            drafts[#drafts + 1] = {
+                id = tonumber(dr.id),
+                title = dr.title or '',
+                content = dr.content or '',
+                mentions = dr.mentions or '',
+                mediaUrl = dr.media_url or '',
+                mediaType = dr.media_type or '',
+                createdAt = tostring(dr.created_at or '')
+            }
+        end
+    end
+
+    -- Directorio ligero de cuentas para búsqueda, menciones y sugerencias
+    local rawUsers = MySQL.query.await([[
+        SELECT a.id, a.handle, a.display_name, a.bio, a.avatar_url, a.banner_url, a.affiliation, a.rp_status, a.rp_location, a.job_badge, a.is_verified, a.is_private, a.pinned_achievements, a.created_at,
+               (SELECT COUNT(*) FROM dp_phone_social_follows f WHERE f.following_id = a.id) AS followers_count,
+               (SELECT COUNT(*) FROM dp_phone_social_follows f2 WHERE f2.follower_id = a.id) AS following_count,
+               (SELECT COUNT(*) FROM dp_phone_social_posts p WHERE p.account_id = a.id AND p.is_draft = 0) AS posts_count
+        FROM dp_phone_social_accounts a
+        ORDER BY a.is_verified DESC, followers_count DESC, a.id DESC
+        LIMIT 80
+    ]]) or {}
+
+    local users = {}
+    for _, u in ipairs(rawUsers) do
+        local uid = tonumber(u.id)
+        local uPinned = {}
+        if type(u.pinned_achievements) == 'string' and u.pinned_achievements ~= '' then
+            local okP, dec = pcall(json.decode, u.pinned_achievements)
+            if okP and type(dec) == 'table' then uPinned = dec end
+        end
+        users[#users + 1] = {
+            id = uid,
+            handle = u.handle,
+            displayName = u.display_name,
+            bio = u.bio or '',
+            avatarUrl = u.avatar_url or '',
+            bannerUrl = u.banner_url or '',
+            affiliation = u.affiliation or '',
+            rpStatus = u.rp_status or '',
+            rpLocation = u.rp_location or '',
+            jobBadge = u.job_badge or '',
+            isVerified = tonumber(u.is_verified) == 1,
+            isPrivate = tonumber(u.is_private) == 1,
+            isFollowing = followingMap[uid] == true,
+            followersCount = tonumber(u.followers_count) or 0,
+            followingCount = tonumber(u.following_count) or 0,
+            postsCount = tonumber(u.posts_count) or 0,
+            pinnedAchievements = uPinned,
+            createdAt = tostring(u.created_at or '')
+        }
+    end
+
+    -- Correos disponibles en este IMEI para vincular rápido (columna real: a.email)
+    local linkedEmails = {}
+    if cleanImei ~= '' then
+        local okMail, mRows = pcall(function()
+            return MySQL.query.await([[
+                SELECT a.email
+                FROM dp_phone_mail_sessions s
+                INNER JOIN dp_phone_mail_accounts a ON a.id = s.account_id
+                WHERE s.imei = ?
+            ]], { cleanImei }) or {}
+        end)
+        if okMail and type(mRows) == 'table' then
+            for _, mr in ipairs(mRows) do
+                if mr.email then linkedEmails[#linkedEmails + 1] = mr.email end
+            end
+        end
+    end
+
+    return {
+        ok = true,
+        activeAccount = activeAccount,
+        sessions = sessions,
+        posts = posts,
+        stories = stories,
+        drafts = drafts,
+        users = users,
+        availableEmails = linkedEmails
+    }
+end
+
+lib.callback.register('dp-phone:server:socialBootstrap', function(src, data)
+    local imei = type(data) == 'table' and data.imei or ''
+    return socialBuildBootstrap(src, imei)
+end)
+
+lib.callback.register('dp-phone:server:socialRegister', function(src, data)
+    if type(data) ~= 'table' then return { ok = false, message = 'Datos inválidos.' } end
+    local Player = QBCore.Functions.GetPlayer(src)
+    local imei = tostring(data.imei or '')
+    local mode = data.mode == 'email' and 'email' or 'local'
+    local handle = socialSanitizeHandle(data.handle)
+    local displayName = tostring(data.displayName or ''):gsub('^%s+', ''):gsub('%s+$', ''):sub(1, 60)
+    local bio = tostring(data.bio or ''):sub(1, 220)
+    local email = mode == 'email' and tostring(data.email or ''):lower():gsub('%s+', ''):sub(1, 120) or nil
+    local password = mode == 'email' and tostring(data.password or ''):sub(1, 120) or nil
+
+    if #handle < 3 then
+        return { ok = false, message = 'El usuario (@handle) debe tener al menos 3 caracteres válidos (letras, números o _).' }
+    end
+    if #displayName < 2 then displayName = handle end
+    if mode == 'email' then
+        if not email or not email:find('@', 1, true) then
+            return { ok = false, message = 'Introduce un correo electrónico válido.' }
+        end
+        if not password or #password < 4 then
+            return { ok = false, message = 'La contraseña debe tener al menos 4 caracteres.' }
+        end
+        local emailExists = MySQL.scalar.await('SELECT id FROM dp_phone_social_accounts WHERE email = ? LIMIT 1', { email })
+        if emailExists then
+            return { ok = false, message = 'Ese correo ya está vinculado a otra cuenta de Social.' }
+        end
+    end
+
+    local exists = MySQL.scalar.await('SELECT id FROM dp_phone_social_accounts WHERE handle = ? LIMIT 1', { handle })
+    if exists then
+        return { ok = false, message = 'Ese nombre de usuario (@' .. handle .. ') ya está en uso.' }
+    end
+
+    local jobBadge = socialGetJobBadge(Player)
+    local accId = MySQL.insert.await([[
+        INSERT INTO dp_phone_social_accounts (handle, display_name, bio, account_mode, imei, email, password, job_badge)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ]], { handle, displayName, bio, mode, mode == 'local' and imei or nil, email, password, jobBadge })
+
+    if not accId then return { ok = false, message = 'No se pudo crear la cuenta.' } end
+
+    if imei ~= '' then
+        MySQL.update.await('UPDATE dp_phone_social_sessions SET is_active = 0 WHERE imei = ?', { imei })
+        MySQL.insert.await('INSERT INTO dp_phone_social_sessions (imei, account_id, is_active) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE is_active = 1', { imei, accId })
+    end
+
+    local payload = socialBuildBootstrap(src, imei)
+    payload.toast = 'Cuenta @' .. handle .. ' creada correctamente.'
+    return payload
+end)
+
+lib.callback.register('dp-phone:server:socialLogin', function(src, data)
+    if type(data) ~= 'table' then return { ok = false, message = 'Datos inválidos.' } end
+    local imei = tostring(data.imei or '')
+    local identifier = tostring(data.email or ''):lower():gsub('%s+', '')
+    local password = tostring(data.password or '')
+    if identifier == '' or password == '' then
+        return { ok = false, message = 'Introduce correo y contraseña.' }
+    end
+
+    local row = MySQL.single.await('SELECT id, handle, password FROM dp_phone_social_accounts WHERE (email = ? OR handle = ?) AND account_mode = "email" LIMIT 1', { identifier, socialSanitizeHandle(identifier) })
+    if not row then
+        return { ok = false, message = 'No existe ninguna cuenta con correo asociada a esos datos.' }
+    end
+    if tostring(row.password or '') ~= password then
+        return { ok = false, message = 'Contraseña incorrecta.' }
+    end
+
+    if imei ~= '' then
+        MySQL.update.await('UPDATE dp_phone_social_sessions SET is_active = 0 WHERE imei = ?', { imei })
+        MySQL.insert.await('INSERT INTO dp_phone_social_sessions (imei, account_id, is_active) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE is_active = 1', { imei, row.id })
+    end
+
+    local payload = socialBuildBootstrap(src, imei)
+    payload.toast = 'Sesión iniciada como @' .. row.handle
+    return payload
+end)
+
+lib.callback.register('dp-phone:server:socialSwitchAccount', function(src, data)
+    if type(data) ~= 'table' then return { ok = false } end
+    local imei = tostring(data.imei or '')
+    local accountId = tonumber(data.accountId) or 0
+    if imei == '' or accountId <= 0 then return { ok = false } end
+    MySQL.update.await('UPDATE dp_phone_social_sessions SET is_active = 0 WHERE imei = ?', { imei })
+    MySQL.update.await('UPDATE dp_phone_social_sessions SET is_active = 1 WHERE imei = ? AND account_id = ?', { imei, accountId })
+    return socialBuildBootstrap(src, imei)
+end)
+
+lib.callback.register('dp-phone:server:socialLogout', function(src, data)
+    if type(data) ~= 'table' then return { ok = false } end
+    local imei = tostring(data.imei or '')
+    local accountId = tonumber(data.accountId) or 0
+    if imei == '' or accountId <= 0 then return { ok = false } end
+    MySQL.query.await('DELETE FROM dp_phone_social_sessions WHERE imei = ? AND account_id = ?', { imei, accountId })
+    return socialBuildBootstrap(src, imei)
+end)
+
+lib.callback.register('dp-phone:server:socialCreatePost', function(src, data)
+    if type(data) ~= 'table' then return { ok = false, message = 'Datos inválidos.' } end
+    local imei = tostring(data.imei or '')
+    local accountId = tonumber(data.accountId) or 0
+    local title = tostring(data.title or ''):sub(1, 140)
+    local content = tostring(data.content or ''):sub(1, 1200)
+    local mentions = tostring(data.mentions or ''):sub(1, 250)
+    local rpLocation = tostring(data.rpLocation or ''):sub(1, 80)
+    local mediaUrl = tostring(data.mediaUrl or '')
+    local mediaType = mediaUrl ~= '' and (data.mediaType == 'video' and 'video' or 'image') or nil
+    local isDraft = data.isDraft and 1 or 0
+    local draftId = tonumber(data.draftId) or 0
+    local quotePostId = tonumber(data.quotePostId) or nil
+
+    if accountId <= 0 then return { ok = false, message = 'Inicia sesión primero.' } end
+    if content == '' and mediaUrl == '' and title == '' then
+        return { ok = false, message = 'Añade texto, título o multimedia.' }
+    end
+
+    if draftId > 0 then
+        MySQL.update.await([[
+            UPDATE dp_phone_social_posts
+            SET title = ?, content = ?, mentions = ?, rp_location = ?, media_url = ?, media_type = ?, is_draft = ?
+            WHERE id = ? AND account_id = ?
+        ]], { title, content, mentions, rpLocation, mediaUrl ~= '' and mediaUrl or nil, mediaType, isDraft, draftId, accountId })
+    else
+        MySQL.insert.await([[
+            INSERT INTO dp_phone_social_posts (account_id, title, content, mentions, rp_location, media_url, media_type, quote_post_id, is_draft)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ]], { accountId, title, content, mentions, rpLocation, mediaUrl ~= '' and mediaUrl or nil, mediaType, quotePostId, isDraft })
+    end
+
+    if isDraft == 0 then
+        TriggerClientEvent('dp-phone:client:socialNewPost', -1, { accountId = accountId })
+    end
+
+    local payload = socialBuildBootstrap(src, imei)
+    payload.toast = isDraft == 1 and 'Guardado en borradores.' or 'Publicación compartida en el muro.'
+    return payload
+end)
+
+lib.callback.register('dp-phone:server:socialDeleteDraft', function(src, data)
+    if type(data) ~= 'table' then return { ok = false } end
+    MySQL.query.await('DELETE FROM dp_phone_social_posts WHERE id = ? AND account_id = ? AND is_draft = 1', { tonumber(data.draftId) or 0, tonumber(data.accountId) or 0 })
+    return socialBuildBootstrap(src, data.imei)
+end)
+
+lib.callback.register('dp-phone:server:socialToggleLike', function(src, data)
+    if type(data) ~= 'table' then return { ok = false } end
+    local postId = tonumber(data.postId) or 0
+    local accountId = tonumber(data.accountId) or 0
+    local reaction = tostring(data.reaction or 'like'):sub(1, 16)
+    if postId <= 0 or accountId <= 0 then return { ok = false } end
+
+    local existing = MySQL.single.await('SELECT reaction FROM dp_phone_social_likes WHERE post_id = ? AND account_id = ? LIMIT 1', { postId, accountId })
+    if existing and existing.reaction == reaction then
+        MySQL.query.await('DELETE FROM dp_phone_social_likes WHERE post_id = ? AND account_id = ?', { postId, accountId })
+    else
+        MySQL.insert.await('INSERT INTO dp_phone_social_likes (post_id, account_id, reaction) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE reaction = VALUES(reaction)', { postId, accountId, reaction })
+    end
+    return socialBuildBootstrap(src, data.imei)
+end)
+
+lib.callback.register('dp-phone:server:socialAddComment', function(src, data)
+    if type(data) ~= 'table' then return { ok = false } end
+    local postId = tonumber(data.postId) or 0
+    local accountId = tonumber(data.accountId) or 0
+    local content = tostring(data.content or ''):gsub('^%s+', ''):gsub('%s+$', ''):sub(1, 500)
+    if postId <= 0 or accountId <= 0 or content == '' then return { ok = false, message = 'Escribe un comentario.' } end
+    MySQL.insert.await('INSERT INTO dp_phone_social_comments (post_id, account_id, content) VALUES (?, ?, ?)', { postId, accountId, content })
+    return socialBuildBootstrap(src, data.imei)
+end)
+
+lib.callback.register('dp-phone:server:socialRepost', function(src, data)
+    if type(data) ~= 'table' then return { ok = false } end
+    local postId = tonumber(data.postId) or 0
+    local accountId = tonumber(data.accountId) or 0
+    if postId <= 0 or accountId <= 0 then return { ok = false } end
+    local orig = MySQL.single.await('SELECT title, content, mentions, media_url, media_type FROM dp_phone_social_posts WHERE id = ? AND is_draft = 0 LIMIT 1', { postId })
+    if not orig then return { ok = false } end
+    MySQL.insert.await([[
+        INSERT INTO dp_phone_social_posts (account_id, title, content, mentions, media_url, media_type, repost_of_id, is_draft)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 0)
+    ]], { accountId, orig.title or '', orig.content or '', orig.mentions or '', orig.media_url, orig.media_type, postId })
+    TriggerClientEvent('dp-phone:client:socialNewPost', -1, { accountId = accountId })
+    local payload = socialBuildBootstrap(src, data.imei)
+    payload.toast = 'Publicación reposteada en tu perfil.'
+    return payload
+end)
+
+lib.callback.register('dp-phone:server:socialToggleFollow', function(src, data)
+    if type(data) ~= 'table' then return { ok = false } end
+    local followerId = tonumber(data.accountId) or 0
+    local targetId = tonumber(data.targetAccountId) or 0
+    if followerId <= 0 or targetId <= 0 or followerId == targetId then return { ok = false } end
+    local exists = MySQL.scalar.await('SELECT 1 FROM dp_phone_social_follows WHERE follower_id = ? AND following_id = ? LIMIT 1', { followerId, targetId })
+    if exists then
+        MySQL.query.await('DELETE FROM dp_phone_social_follows WHERE follower_id = ? AND following_id = ?', { followerId, targetId })
+    else
+        MySQL.insert.await('INSERT IGNORE INTO dp_phone_social_follows (follower_id, following_id) VALUES (?, ?)', { followerId, targetId })
+    end
+    return socialBuildBootstrap(src, data.imei)
+end)
+
+lib.callback.register('dp-phone:server:socialAddStory', function(src, data)
+    if type(data) ~= 'table' then return { ok = false } end
+    local accountId = tonumber(data.accountId) or 0
+    local mediaUrl = tostring(data.mediaUrl or '')
+    local mediaType = data.mediaType == 'video' and 'video' or 'image'
+    if accountId <= 0 or mediaUrl == '' then return { ok = false, message = 'Selecciona una foto o vídeo.' } end
+    MySQL.insert.await('INSERT INTO dp_phone_social_stories (account_id, media_url, media_type, caption) VALUES (?, ?, ?, "")', { accountId, mediaUrl, mediaType })
+    TriggerClientEvent('dp-phone:client:socialNewPost', -1, { accountId = accountId, isStory = true })
+    local payload = socialBuildBootstrap(src, data.imei)
+    payload.toast = 'Historia publicada por 24 horas.'
+    return payload
+end)
+
+lib.callback.register('dp-phone:server:socialMarkStoryViewed', function(src, data)
+    if type(data) ~= 'table' then return { ok = false } end
+    local storyId = tonumber(data.storyId) or 0
+    local accountId = tonumber(data.accountId) or 0
+    if storyId <= 0 or accountId <= 0 then return { ok = false } end
+    MySQL.insert.await('INSERT IGNORE INTO dp_phone_social_story_views (story_id, account_id) VALUES (?, ?)', { storyId, accountId })
+    return { ok = true }
+end)
+
+lib.callback.register('dp-phone:server:socialUpdateProfile', function(src, data)
+    if type(data) ~= 'table' then return { ok = false, message = 'Datos inválidos.' } end
+    local Player = QBCore.Functions.GetPlayer(src)
+    local accountId = tonumber(data.accountId) or 0
+    if accountId <= 0 then return { ok = false } end
+
+    local displayName = tostring(data.displayName or ''):gsub('^%s+', ''):gsub('%s+$', ''):sub(1, 60)
+    local bio = tostring(data.bio or ''):sub(1, 220)
+    local avatarUrl = tostring(data.avatarUrl or '')
+    local bannerUrl = tostring(data.bannerUrl or '')
+    local affiliation = tostring(data.affiliation or ''):sub(1, 80)
+    local rpStatus = tostring(data.rpStatus or ''):sub(1, 80)
+    local rpLocation = tostring(data.rpLocation or ''):sub(1, 80)
+    local isPrivate = data.isPrivate and 1 or 0
+    local jobBadge = socialGetJobBadge(Player)
+    local pinnedJson = nil
+    if type(data.pinnedAchievements) == 'table' then
+        pinnedJson = json.encode(data.pinnedAchievements)
+    end
+
+    if data.linkEmailAction == 'link' then
+        local email = tostring(data.email or ''):lower():gsub('%s+', ''):sub(1, 120)
+        local pass = tostring(data.password or ''):sub(1, 120)
+        if not email:find('@', 1, true) or #pass < 4 then
+            return { ok = false, message = 'Introduce un correo válido y contraseña de mínimo 4 caracteres.' }
+        end
+        local taken = MySQL.scalar.await('SELECT id FROM dp_phone_social_accounts WHERE email = ? AND id <> ? LIMIT 1', { email, accountId })
+        if taken then return { ok = false, message = 'Ese correo ya está vinculado a otra cuenta.' } end
+        MySQL.update.await('UPDATE dp_phone_social_accounts SET account_mode = "email", email = ?, password = ? WHERE id = ?', { email, pass, accountId })
+    elseif data.linkEmailAction == 'unlink' then
+        MySQL.update.await('UPDATE dp_phone_social_accounts SET account_mode = "local", email = NULL, password = NULL, imei = ? WHERE id = ?', { tostring(data.imei or ''), accountId })
+    elseif data.pinnedOnly then
+        MySQL.update.await('UPDATE dp_phone_social_accounts SET pinned_achievements = ? WHERE id = ?', { pinnedJson, accountId })
+    else
+        MySQL.update.await([[
+            UPDATE dp_phone_social_accounts
+            SET display_name = COALESCE(NULLIF(?, ''), display_name),
+                bio = ?,
+                avatar_url = ?,
+                banner_url = ?,
+                affiliation = ?,
+                rp_status = ?,
+                rp_location = ?,
+                is_private = ?,
+                job_badge = IF(? <> '', ?, job_badge),
+                pinned_achievements = COALESCE(?, pinned_achievements)
+            WHERE id = ?
+        ]], { displayName, bio, avatarUrl ~= '' and avatarUrl or nil, bannerUrl ~= '' and bannerUrl or nil, affiliation, rpStatus, rpLocation, isPrivate, jobBadge, jobBadge, pinnedJson, accountId })
+    end
+
+    local payload = socialBuildBootstrap(src, data.imei)
+    payload.toast = 'Perfil actualizado.'
+    return payload
+end)
+
+lib.callback.register('dp-phone:server:socialToggleBookmark', function(src, data)
+    if type(data) ~= 'table' then return { ok = false } end
+    local accountId = tonumber(data.accountId) or 0
+    local postId = tonumber(data.postId) or 0
+    if accountId <= 0 or postId <= 0 then return { ok = false } end
+    local exists = MySQL.scalar.await('SELECT 1 FROM dp_phone_social_bookmarks WHERE account_id = ? AND post_id = ? LIMIT 1', { accountId, postId })
+    if exists then
+        MySQL.query.await('DELETE FROM dp_phone_social_bookmarks WHERE account_id = ? AND post_id = ?', { accountId, postId })
+    else
+        MySQL.insert.await('INSERT IGNORE INTO dp_phone_social_bookmarks (account_id, post_id) VALUES (?, ?)', { accountId, postId })
+    end
+    return socialBuildBootstrap(src, data.imei)
+end)
+
+lib.callback.register('dp-phone:server:socialReportPost', function(src, data)
+    if type(data) ~= 'table' then return { ok = false } end
+    MySQL.insert.await('INSERT INTO dp_phone_social_reports (post_id, reporter_account_id, reason) VALUES (?, ?, ?)', {
+        tonumber(data.postId) or 0,
+        tonumber(data.accountId) or 0,
+        tostring(data.reason or 'Contenido inapropiado'):sub(1, 160)
+    })
+    return { ok = true, toast = 'Publicación denunciada para revisión.' }
+end)
+
+lib.callback.register('dp-phone:server:socialSaveToGallery', function(src, data)
+    if type(data) ~= 'table' then return { ok = false } end
+    local imei = tostring(data.imei or '')
+    local url = tostring(data.mediaUrl or '')
+    if imei == '' or url == '' then return { ok = false } end
+    MySQL.insert.await('INSERT INTO dp_phone_gallery (imei, image_url) VALUES (?, ?)', { imei, url })
+    return { ok = true, toast = 'Guardado en tu Galería.' }
+end)
+
+-- Comando de administración para verificar / quitar verificado a cualquier cuenta de Social
+QBCore.Commands.Add('dp_social_verify', 'Verificar o quitar verificado a una cuenta de Social (Admin)', {
+    { name = 'handle', help = 'Usuario sin @ (ej. lspd_oficial)' },
+    { name = 'estado', help = '1 = verificar, 0 = quitar' }
+}, true, function(source, args)
+    local handle = socialSanitizeHandle(args[1])
+    local state = tonumber(args[2] or 1) == 0 and 0 or 1
+    if handle == '' then return end
+    local updated = MySQL.update.await('UPDATE dp_phone_social_accounts SET is_verified = ? WHERE handle = ?', { state, handle })
+    if source > 0 then
+        TriggerClientEvent('QBCore:Notify', source, updated > 0 and ('Cuenta @' .. handle .. (state == 1 and ' verificada.' or ' sin verificación.')) or 'Usuario no encontrado.', updated > 0 and 'success' or 'error')
+    end
+end, 'admin')

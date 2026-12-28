@@ -69,7 +69,9 @@ function formatNumber(value) {
 
 const isFullNumber = (value) => digitsOnly(value).length === 10;
 const contactByNumber = (number) => comms.contacts.find((c) => c.number === number);
-const displayName = (number, fallback) => contactByNumber(number)?.name || fallback || number;
+const publicProfileByNumber = (number) => (comms.publicProfiles && number ? comms.publicProfiles[number] : null);
+const displayName = (number, fallback) =>
+  contactByNumber(number)?.name || publicProfileByNumber(number)?.name || fallback || number;
 
 function initials(name) {
   const text = String(name || "").trim();
@@ -296,6 +298,8 @@ async function loadCommsData() {
     comms.number = data.number || null;
     comms.contacts = Array.isArray(data.contacts) ? data.contacts : [];
     comms.contacts.sort((a, b) => a.name.localeCompare(b.name, "es"));
+    comms.publicProfiles =
+      data.publicProfiles && typeof data.publicProfiles === "object" ? data.publicProfiles : {};
     comms.loaded = true;
   }
 }

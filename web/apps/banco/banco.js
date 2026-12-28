@@ -27,6 +27,24 @@
     requests: [],
     invoices: [],
     loans: [],
+    cardless: {
+      windowLimit: 5000,
+      maxSingle: 2500,
+      windowMinutes: 60,
+      usedInWindow: 0,
+      remainingInWindow: 5000,
+      nextResetSeconds: 0,
+      recent: [],
+    },
+    nearAtm: {
+      checked: false,
+      nearAtm: false,
+      distance: null,
+      atmLabel: null,
+      street: "",
+    },
+    atmAmount: "500",
+    atmBusy: false,
   };
 
   function esc(str) {
@@ -85,6 +103,18 @@
       loans: [
         { id: 1, title: "Préstamo Vehículo Deportivo", principal: 20000, total_amount: 21600, installment_amount: 3600, total_installments: 6, paid_installments: 2, interest_rate: 8, status: "active", next_due_label: "28/12/2026" },
       ],
+      cardless: {
+        windowLimit: 5000,
+        maxSingle: 2500,
+        windowMinutes: 60,
+        usedInWindow: 1200,
+        remainingInWindow: 3800,
+        nextResetSeconds: 2400,
+        recent: [
+          { id: 1, account_name: "Personal", amount: 700, atm_label: "Cajero Fleeca · Hawick Ave", time_label: "25/12 18:10" },
+          { id: 2, account_name: "Personal", amount: 500, atm_label: "Cajero Automático · Alta St", time_label: "25/12 17:52" },
+        ],
+      },
     };
   }
 
@@ -110,6 +140,59 @@
     }
   }
 
+  function syncBankPersistentNotifications() {
+    const items = [];
+    const pendingInvs = (bankState.invoices || []).filter((i) => i && i.status !== "paid");
+    pendingInvs.forEach((inv) => {
+      const amt = Number(inv.amount || 0).toLocaleString("es-ES");
+      items.push({
+        id: `bank_inv_${inv.id}`,
+        bankItemId: inv.id,
+        appId: "bank",
+        bankTab: "invoices",
+        appName: "Banco",
+        icon: "file-text",
+        title: `Factura sin pagar · $${amt}`,
+        message: `${inv.title || inv.concept || "Factura pendiente"}${inv.issuer ? " · " + inv.issuer : ""}`,
+        time: "Pendiente",
+      });
+    });
+
+    const activeLoans = (bankState.loans || []).filter((l) => l && l.status === "active");
+    activeLoans.forEach((loan) => {
+      const totalInst = Number(loan.total_installments || loan.totalInstallments || 0);
+      const paidInst = Number(loan.paid_installments || loan.paidInstallments || 0);
+      const leftInst = Math.max(0, totalInst - paidInst);
+      const instAmt = Number(loan.installment_amount || loan.installmentAmount || 0);
+      const remaining = leftInst > 0 && instAmt > 0 ? leftInst * instAmt : Number(loan.remaining ?? loan.amount ?? 0);
+      const remStr = remaining.toLocaleString("es-ES");
+      const dueLabel = loan.next_due_label || loan.nextDueDate || "";
+      items.push({
+        id: `bank_loan_${loan.id}`,
+        bankItemId: loan.id,
+        appId: "bank",
+        bankTab: "loans",
+        appName: "Banco",
+        icon: "building-bank",
+        title: `Préstamo activo · $${remStr}`,
+        message: `${loan.title || loan.concept || "Préstamo bancario"}${totalInst > 0 ? ` · Quedan ${leftInst}/${totalInst} cuotas` : ""}`,
+        time: dueLabel || "Activo",
+      });
+    });
+
+    window.DPPhonePersistentBankNotifs = items;
+    window.DPPhonePendingBankCount = items.length;
+    if (typeof window.renderDesktopApps === "function") {
+      window.renderDesktopApps();
+    }
+    if (typeof window.renderLockScreenCover === "function") {
+      window.renderLockScreenCover();
+    }
+    if (typeof window.renderNotificationCenter === "function") {
+      window.renderNotificationCenter();
+    }
+  }
+
   function applyBankData(res) {
     if (!res || !res.ok) return;
     bankState.citizenid = res.citizenid || "";
@@ -121,9 +204,13 @@
     bankState.requests = Array.isArray(res.requests) ? res.requests : [];
     bankState.invoices = Array.isArray(res.invoices) ? res.invoices : [];
     bankState.loans = Array.isArray(res.loans) ? res.loans : [];
+    if (res.cardless && typeof res.cardless === "object") {
+      bankState.cardless = res.cardless;
+    }
     if (!bankState.accounts.some((a) => a.accountName === bankState.selectedAccount)) {
       bankState.selectedAccount = bankState.accounts[0]?.accountName || "Personal";
     }
+    syncBankPersistentNotifications();
     if (res.toast && typeof showNotification === "function") {
       showNotification({ appName: "Banco", icon: "building-bank", title: "DP-Banking", message: res.toast, duration: 3200 });
     }
@@ -521,7 +608,163 @@
     `;
   }
 
+  function renderAtmTab(acc) {
+    const cl = bankState.cardless || {
+      windowLimit: 5000,
+      maxSingle: 2500,
+      windowMinutes: 60,
+      usedInWindow: 0,
+      remainingInWindow: 5000,
+      nextResetSeconds: 0,
+      recent: [],
+    };
+    const atm = bankState.nearAtm || { nearAtm: false };
+    const usedPct = cl.windowLimit > 0 ? Math.min(100, Math.round((cl.usedInWindow / cl.windowLimit) * 100)) : 0;
+    const resetMins = cl.nextResetSeconds > 0 ? Math.max(1, Math.ceil(cl.nextResetSeconds / 60)) : 0;
+    const canWithdraw = atm.nearAtm && cl.remainingInWindow > 0 && !bankState.atmBusy;
+
+    return `
+      <div class="bank-split">
+        <div class="bank-panel">
+          <div class="bank-panel-head">
+            <h3>Retiro sin tarjeta · ${esc(acc.label)}</h3>
+            <button type="button" class="bank-btn bank-btn-sm" data-bank-action="check-atm">
+              <span data-iconify="crosshair"></span> Detectar cajero
+            </button>
+          </div>
+          <div class="bank-panel-body" style="padding:14px; gap:12px;">
+            <div class="bank-atm-status ${atm.nearAtm ? "is-ready" : ""}">
+              <div class="bank-atm-status-left">
+                <span class="bank-eyebrow">${atm.nearAtm ? "CONEXIÓN NFC ACTIVA" : "SIN CAJERO EN RANGO (MÁX. 3M)"}</span>
+                <strong>${
+                  atm.nearAtm
+                    ? `${esc(atm.atmLabel || "Cajero Automático")}${atm.distance != null ? ` (${atm.distance}m)` : ""}`
+                    : "Acércate a un cajero cercano para retirar efectivo"
+                }</strong>
+                ${
+                  atm.nearAtm && atm.street
+                    ? `<span class="bank-row-sub">${esc(atm.street)} · No necesitas tarjeta física</span>`
+                    : `<span class="bank-row-sub">Compatible con todos los cajeros Fleeca y públicos de la ciudad.</span>`
+                }
+              </div>
+              <span class="bank-tag">${atm.nearAtm ? "LISTO" : "FUERA DE RANGO"}</span>
+            </div>
+
+            <div class="bank-field">
+              <label>IMPORTE A RETIRAR EN EFECTIVO (MÁX. ${fmtUsd(cl.maxSingle)} / OPERACIÓN)</label>
+              <input type="number" id="bank-atm-amount" class="bank-input" min="1" max="${Math.min(cl.maxSingle, cl.remainingInWindow || cl.maxSingle)}" value="${esc(bankState.atmAmount)}" placeholder="Ej. 500" />
+            </div>
+
+            <div class="bank-presets">
+              ${[100, 250, 500, 1000, 2500]
+                .map((v) => `<button type="button" class="bank-btn bank-btn-sm" data-bank-atm-preset="${v}">${fmtUsd(v)}</button>`)
+                .join("")}
+            </div>
+
+            <button type="button" class="bank-btn bank-btn-primary" data-bank-action="submit-cardless" ${canWithdraw ? "" : "disabled"}>
+              <span data-iconify="credit-card"></span>
+              <span>${
+                bankState.atmBusy
+                  ? "Procesando retiro..."
+                  : !atm.nearAtm
+                    ? "Acércate a un cajero para retirar"
+                    : cl.remainingInWindow <= 0
+                      ? `Límite horario alcanzado (${resetMins} min)`
+                      : "Retirar efectivo sin tarjeta"
+              }</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="bank-panel">
+          <div class="bank-panel-head">
+            <h3>Límite por tiempo (${cl.windowMinutes} min)</h3>
+            <span class="bank-tag">${usedPct}% usado</span>
+          </div>
+          <div class="bank-panel-body" style="padding:14px; gap:12px;">
+            <div>
+              <div class="bank-atm-limit-row">
+                <span>Disponible ahora</span>
+                <strong>${fmtUsd(cl.remainingInWindow)} / ${fmtUsd(cl.windowLimit)}</strong>
+              </div>
+              <div class="bank-progress-track" style="margin-top:6px;">
+                <div class="bank-progress-fill" style="width:${usedPct}%"></div>
+              </div>
+            </div>
+
+            <div class="bank-atm-kpis">
+              <div class="bank-atm-kpi">
+                <span>USADO ESTA HORA</span>
+                <strong>${fmtUsd(cl.usedInWindow)}</strong>
+              </div>
+              <div class="bank-atm-kpi">
+                <span>PRÓXIMA LIBERACIÓN</span>
+                <strong>${resetMins > 0 ? `En ~${resetMins} min` : "Cupo completo"}</strong>
+              </div>
+            </div>
+
+            <div class="bank-eyebrow" style="margin-top:2px;">ÚLTIMOS RETIROS SIN TARJETA</div>
+            <div class="bank-atm-history">
+              ${
+                (cl.recent || []).length
+                  ? cl.recent
+                      .map(
+                        (r) => `
+                      <div class="bank-row">
+                        <div class="bank-row-left">
+                          <div class="bank-row-ico" data-iconify="arrow-up-right"></div>
+                          <div style="min-width:0;">
+                            <div class="bank-row-title">${esc(r.atm_label || "Cajero Automático")}</div>
+                            <div class="bank-row-sub">${esc(r.account_name || "Personal")} · ${esc(r.time_label || "")}</div>
+                          </div>
+                        </div>
+                        <div class="bank-row-right">
+                          <div class="bank-amount is-out">-${fmtUsd(r.amount)}</div>
+                        </div>
+                      </div>`
+                      )
+                      .join("")
+                  : `<div class="bank-empty" style="padding:14px;">Aún no has realizado retiros sin tarjeta.</div>`
+              }
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  async function refreshNearAtm() {
+    const res = await bankNui("bankCheckNearAtm");
+    if (res && typeof res === "object" && "nearAtm" in res) {
+      bankState.nearAtm = { checked: true, ...res };
+    } else if (window.DP_BANK_PREVIEW_MODE) {
+      bankState.nearAtm = {
+        checked: true,
+        nearAtm: true,
+        distance: 1.1,
+        atmLabel: "Cajero Fleeca",
+        street: "Hawick Ave / Meteor St",
+      };
+    } else {
+      bankState.nearAtm = { checked: true, nearAtm: false, distance: null, atmLabel: null, street: "" };
+    }
+    const root = document.getElementById("bank-app");
+    if (root && !root.hidden && bankState.tab === "atm") {
+      renderBankApp();
+    }
+  }
+
   function renderBankApp() {
+    const root = document.getElementById("bank-app");
+    if (!root) return;
+    if (typeof window.dpPreserveScroll === "function") {
+      window.dpPreserveScroll(root, renderBankAppInner);
+    } else {
+      renderBankAppInner();
+    }
+  }
+
+  function renderBankAppInner() {
     const root = document.getElementById("bank-app");
     if (!root) return;
     const acc = getActiveAccount();
@@ -531,6 +774,7 @@
     let tabHtml = "";
     if (bankState.tab === "movements") tabHtml = renderMovementsTab(acc);
     else if (bankState.tab === "transfer") tabHtml = renderTransferTab(acc);
+    else if (bankState.tab === "atm") tabHtml = renderAtmTab(acc);
     else if (bankState.tab === "invoices") tabHtml = renderInvoicesTab();
     else if (bankState.tab === "loans") tabHtml = renderLoansTab();
 
@@ -553,6 +797,9 @@
           </button>
           <button type="button" class="bank-main-tab ${bankState.tab === "transfer" ? "is-active" : ""}" data-bank-tab="transfer">
             <span data-iconify="send"></span><span>Transferir</span>
+          </button>
+          <button type="button" class="bank-main-tab ${bankState.tab === "atm" ? "is-active" : ""}" data-bank-tab="atm">
+            <span data-iconify="crosshair"></span><span>Cajero</span>
           </button>
           <button type="button" class="bank-main-tab ${bankState.tab === "invoices" ? "is-active" : ""}" data-bank-tab="invoices">
             <span data-iconify="file-text"></span><span>Facturas</span>
@@ -651,6 +898,9 @@
     if (e.target?.id === "bank-loan-amount") {
       bankState.loanAmount = Math.max(1000, Math.min(50000, Number(e.target.value) || 1000));
     }
+    if (e.target?.id === "bank-atm-amount") {
+      bankState.atmAmount = e.target.value || "";
+    }
   });
 
   document.addEventListener("click", async (e) => {
@@ -669,6 +919,9 @@
     if (tabBtn) {
       bankState.tab = tabBtn.dataset.bankTab;
       renderBankApp();
+      if (bankState.tab === "atm") {
+        refreshNearAtm();
+      }
       return;
     }
 
@@ -689,20 +942,14 @@
     const copyBtn = e.target.closest("[data-bank-copy-iban]");
     if (copyBtn) {
       const iban = copyBtn.dataset.bankCopyIban || "";
-      try {
-        const ta = document.createElement("textarea");
-        ta.value = iban;
-        ta.setAttribute("readonly", "");
-        ta.style.position = "fixed";
-        ta.style.opacity = "0";
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand("copy");
-        document.body.removeChild(ta);
-      } catch {}
-      if (typeof showNotification === "function") {
-        showNotification({ appName: "Banco", icon: "copy", title: "IBAN copiado", message: iban, duration: 2400 });
+      if (typeof window.dpCopyToClipboard === "function") {
+        window.dpCopyToClipboard(iban);
       }
+      const prevHtml = copyBtn.innerHTML;
+      copyBtn.textContent = "Copiado ✓";
+      setTimeout(() => {
+        if (copyBtn.isConnected) copyBtn.innerHTML = prevHtml;
+      }, 1400);
       return;
     }
 
@@ -710,6 +957,14 @@
     if (preset) {
       const inp = document.getElementById("bank-tr-amount");
       if (inp) inp.value = preset.dataset.bankPreset;
+      return;
+    }
+
+    const atmPreset = e.target.closest("[data-bank-atm-preset]");
+    if (atmPreset) {
+      bankState.atmAmount = atmPreset.dataset.bankAtmPreset;
+      const inp = document.getElementById("bank-atm-amount");
+      if (inp) inp.value = bankState.atmAmount;
       return;
     }
 
@@ -834,6 +1089,33 @@
         }
         applyBankData(res);
         renderBankApp();
+      } else if (act === "check-atm") {
+        await refreshNearAtm();
+      } else if (act === "submit-cardless") {
+        const amt = Math.floor(Number(document.getElementById("bank-atm-amount")?.value || bankState.atmAmount || 0));
+        if (amt <= 0) {
+          if (typeof showNotification === "function") {
+            showNotification({ appName: "Banco", icon: "alert-circle", title: "Importe inválido", message: "Introduce una cantidad mayor a $0.", duration: 3000 });
+          }
+          return;
+        }
+        bankState.atmBusy = true;
+        renderBankApp();
+        const res = await bankNui("bankCardlessWithdraw", {
+          fromAccount: bankState.selectedAccount,
+          amount: amt,
+        });
+        bankState.atmBusy = false;
+        if (!res || !res.ok) {
+          if (typeof showNotification === "function") {
+            showNotification({ appName: "Banco", icon: "alert-circle", title: "Retiro denegado", message: res?.message || "No se pudo completar el retiro.", duration: 3600 });
+          }
+          await refreshNearAtm();
+          renderBankApp();
+          return;
+        }
+        applyBankData(res);
+        renderBankApp();
       } else if (act === "submit-loan") {
         const title = document.getElementById("bank-loan-title")?.value || "";
         const amount = Number(document.getElementById("bank-loan-amount")?.value || bankState.loanAmount);
@@ -862,10 +1144,25 @@
   });
 
   (window.DP_APP_HANDLERS ||= {}).bank = openBankApp;
+  window.DPPhoneRefreshBankPersistentNotifs = async function () {
+    try {
+      const res = await bankNui("bankBootstrap");
+      applyBankData(res);
+    } catch (_) {}
+  };
+  window.DPPhoneOpenBankTab = function (tab, itemId) {
+    openBankApp();
+    if (tab) {
+      bankState.tab = tab;
+      if (tab === "loans" && itemId) bankState.selectedLoanId = Number(itemId);
+      renderBankApp();
+    }
+  };
   window.DP_BANK_DEBUG = {
     setTab(t) {
       bankState.tab = t;
       renderBankApp();
+      if (t === "atm") refreshNearAtm();
     },
   };
 })();

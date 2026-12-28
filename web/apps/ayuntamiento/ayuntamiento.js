@@ -213,16 +213,15 @@
         <aside class="mun-panel">
           <div class="mun-sec-head">
             <div>
-              <span class="mun-kicker">PERMISOS Y EDICIÓN (MUESTRA)</span>
+              <span class="mun-kicker">PERMISOS Y EDICIÓN</span>
               <h3>Panel de estado y gobierno</h3>
             </div>
-            <span class="mun-pill">MODO DEMO</span>
           </div>
 
           <div class="mun-role-box">
             <div class="mun-role-row">
               <span>Acceso actual</span>
-              <strong>Ciudadano / Prueba abierta</strong>
+              <strong>Ciudadano</strong>
             </div>
             <div class="mun-role-row">
               <span>Edición oficial</span>
@@ -231,11 +230,11 @@
           </div>
 
           <p class="mun-helper-copy">
-            En la versión final, cualquier jugador podrá consultar trámites y juicios, mientras que editar expedientes, publicar vistas o gestionar actas quedará reservado a Policía, Estado, Admins y Owner. Por ahora todos los botones de prueba están activos.
+            Cualquier ciudadano puede consultar trámites y juicios. La edición de expedientes, publicación de vistas y gestión de actas corresponde a Policía, Estado y Administración.
           </p>
 
           <div class="mun-stack-btns">
-            <button type="button" class="mun-btn light" data-mun-demo="Pedir cita en Ayuntamiento (muestra)">
+            <button type="button" class="mun-btn light" data-mun-demo="Cita previa solicitada en Ayuntamiento">
               ${icon("calendar", "ui-icon")}
               <span>Pedir cita previa</span>
             </button>
@@ -243,9 +242,9 @@
               ${icon("gavel", "ui-icon")}
               <span>Ir a Tribunal judicial</span>
             </button>
-            <button type="button" class="mun-btn" data-mun-demo="Editar registro oficial (permiso Estado/Policia/Admin - demo)">
+            <button type="button" class="mun-btn" data-mun-demo="Editar registro oficial">
               ${icon("edit", "ui-icon")}
-              <span>Editar expediente (Demo)</span>
+              <span>Editar expediente</span>
             </button>
           </div>
         </aside>
@@ -291,7 +290,7 @@
           ${
             activeCase
               ? `
-            <span class="mun-kicker">DETALLE DEL JUICIO (MUESTRA)</span>
+            <span class="mun-kicker">DETALLE DEL JUICIO</span>
             <h3>${esc(activeCase.caseCode)}</h3>
             <p class="mun-helper-copy">${esc(activeCase.title)}</p>
             <div class="mun-role-box">
@@ -301,13 +300,13 @@
               <div class="mun-role-row"><span>Estado</span><strong>${esc(activeCase.status)}</strong></div>
             </div>
             <div class="mun-card-foot">
-              <button type="button" class="mun-btn light" data-mun-demo="Marcar recordatorio de juicio ${esc(activeCase.caseCode)}">
+              <button type="button" class="mun-btn light" data-mun-demo="Recordatorio activado para juicio ${esc(activeCase.caseCode)}">
                 ${icon("bell", "ui-icon")}
                 <span>Recordar</span>
               </button>
-              <button type="button" class="mun-btn" data-mun-demo="Editar juicio ${esc(activeCase.caseCode)} (Demo)">
+              <button type="button" class="mun-btn" data-mun-demo="Editar juicio ${esc(activeCase.caseCode)}">
                 ${icon("edit", "ui-icon")}
-                <span>Editar (Demo)</span>
+                <span>Editar</span>
               </button>
             </div>
           `
@@ -354,7 +353,7 @@
                 ${icon("file-text", "ui-icon")}
                 <span>Ficha</span>
               </button>
-              <button type="button" class="mun-btn" data-mun-demo="Editar imputado ${esc(d.name)} (Demo)">
+              <button type="button" class="mun-btn" data-mun-demo="Editar imputado ${esc(d.name)}">
                 ${icon("edit", "ui-icon")}
                 <span>Editar</span>
               </button>
@@ -399,7 +398,7 @@
                 ${icon("eye", "ui-icon")}
                 <span>Ver detalle</span>
               </button>
-              <button type="button" class="mun-btn" data-mun-demo="Publicar / editar vista ${esc(h.code)} (Demo)">
+              <button type="button" class="mun-btn" data-mun-demo="Publicar / editar vista ${esc(h.code)}">
                 ${icon("edit", "ui-icon")}
                 <span>Gestionar vista</span>
               </button>
@@ -450,6 +449,15 @@
 
   function renderApp() {
     if (!rootEl) return;
+    if (typeof window.dpPreserveScroll === "function") {
+      window.dpPreserveScroll(rootEl, renderAppInner);
+    } else {
+      renderAppInner();
+    }
+  }
+
+  function renderAppInner() {
+    if (!rootEl) return;
 
     rootEl.innerHTML = `
       <header class="mun-header">
@@ -459,7 +467,6 @@
             <span class="mun-kicker">IFRUIT OS · GOBIERNO Y JUSTICIA</span>
             <div class="mun-title-row">
               <h2>Ayuntamiento</h2>
-              <span class="mun-pill">MAQUETA VISUAL</span>
             </div>
           </div>
         </div>
@@ -476,7 +483,7 @@
         </nav>
 
         <div class="mun-header-meta">
-          <span>Acceso: <strong>Todos (Demo)</strong></span>
+          <span>Acceso: <strong>Ciudadano</strong></span>
         </div>
       </header>
 
@@ -484,7 +491,7 @@
         sampleStatus
           ? `
         <div class="mun-banner">
-          <span>Acción de muestra: <strong>${esc(sampleStatus)}</strong></span>
+          <span><strong>${esc(sampleStatus)}</strong></span>
           <button type="button" class="mun-banner-close" id="mun-clear-banner">Cerrar</button>
         </div>
       `

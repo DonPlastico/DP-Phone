@@ -390,41 +390,204 @@ const SETTINGS_TABS = {
     title: "Apariencia y Fundas",
     content: `
         <div class="appearance-sections-wrapper">
+          <!-- BLOQUE 1 (ARRIBA): FONDOS UNIFICADOS (BLOQUEO + PRINCIPAL) -->
+          <div class="appearance-section-group appearance-wallpapers-group" id="appearance-wallpapers-group">
+            <div class="appearance-group-title-bar">
+              <div class="settings-section-banner-left">
+                <span class="settings-section-banner-icon" data-iconify="photo"></span>
+                <div>
+                  <h3 class="settings-submenu-title">Fondos de Pantalla y Bloqueo</h3>
+                  <p class="settings-submenu-desc">Previsualiza tu pantalla bloqueada y tu escritorio real y personaliza ambos con los mismos fondos, galería o enlace.</p>
+                </div>
+              </div>
+              <span class="appearance-block-badge">PANTALLAS</span>
+            </div>
+
+            <!-- VISTA RESUMEN: 2 PANTALLAS REALES COMPACTAS + BOTÓN CAMBIAR -->
+            <div class="wp-overview-stage" id="wp-overview-stage">
+              <div class="wp-stage-tray">
+                <div class="wp-dual-showcase" id="wp-overview-previews">
+                  <button type="button" class="wp-screen-card" data-wp-quick-target="lock" title="Personalizar pantalla de bloqueo">
+                    <div class="wp-screen-bezel">
+                      <div class="wp-screen-canvas" id="wp-preview-lock-bg">
+                        <div class="wp-real-lock" id="wp-preview-lock-ui"></div>
+                      </div>
+                    </div>
+                    <div class="wp-screen-meta">
+                      <span class="wp-screen-name">Pantalla de bloqueo</span>
+                      <span class="wp-screen-tag" id="wp-preview-lock-label">Fondo 0</span>
+                    </div>
+                  </button>
+
+                  <button type="button" class="wp-screen-card" data-wp-quick-target="home" title="Personalizar pantalla principal">
+                    <div class="wp-screen-bezel">
+                      <div class="wp-screen-canvas" id="wp-preview-home-bg">
+                        <div class="wp-real-home" id="wp-preview-home-ui"></div>
+                      </div>
+                    </div>
+                    <div class="wp-screen-meta">
+                      <span class="wp-screen-name">Pantalla principal</span>
+                      <span class="wp-screen-tag" id="wp-preview-home-label">Fondo 0</span>
+                    </div>
+                  </button>
+                </div>
+
+                <div class="wp-overview-cta-row">
+                  <button type="button" class="wp-primary-cta" id="btn-open-wallpaper-studio">
+                    <span class="ui-icon" data-iconify="photo"></span>
+                    <span>Cambiar fondo de pantalla</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- VISTA ESTUDIO: PREVIEWS COMPACTAS + 3 PESTAÑAS SEPARADAS (FONDOS / MI GALERÍA / ENLACE URL) + BUSCADOR -->
+            <div class="wp-studio-stage" id="wp-studio-stage" hidden>
+              <div class="wp-studio-topbar">
+                <button type="button" class="wp-ghost-btn" id="btn-close-wallpaper-studio">
+                  <span class="ui-icon" data-iconify="chevron-left"></span>
+                  <span>Volver</span>
+                </button>
+
+                <div class="wp-target-segmented" id="wp-target-segmented" role="tablist">
+                  <button type="button" class="wp-seg-btn" data-wp-target="lock">Bloqueo</button>
+                  <button type="button" class="wp-seg-btn" data-wp-target="home">Principal</button>
+                  <button type="button" class="wp-seg-btn active" data-wp-target="both">Ambas</button>
+                </div>
+
+                <button type="button" class="wp-apply-btn" id="btn-apply-wallpaper-studio" disabled>
+                  Aplicar fondo
+                </button>
+              </div>
+
+              <div class="wp-stage-tray is-studio">
+                <div class="wp-dual-showcase is-studio" id="wp-studio-previews">
+                  <div class="wp-screen-card is-selectable" data-wp-target-pick="lock">
+                    <div class="wp-screen-card-head">
+                      <span>Bloqueo</span>
+                      <span class="wp-edit-pill">ACTIVO</span>
+                    </div>
+                    <div class="wp-screen-bezel">
+                      <div class="wp-screen-canvas" id="wp-studio-lock-bg">
+                        <div class="wp-real-lock" id="wp-studio-lock-ui"></div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="wp-screen-card is-selectable" data-wp-target-pick="home">
+                    <div class="wp-screen-card-head">
+                      <span>Principal</span>
+                      <span class="wp-edit-pill">ACTIVO</span>
+                    </div>
+                    <div class="wp-screen-bezel">
+                      <div class="wp-screen-canvas" id="wp-studio-home-bg">
+                        <div class="wp-real-home" id="wp-studio-home-ui"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- BARRA DE FUENTES SEPARADAS + BUSCADOR -->
+              <div class="wp-source-bar">
+                <div class="wp-source-tabs" role="tablist">
+                  <button type="button" class="wp-source-tab active" data-wp-source="system">
+                    <span class="ui-icon" data-iconify="layout-grid"></span>
+                    <span>Fondos del sistema</span>
+                  </button>
+                  <button type="button" class="wp-source-tab" data-wp-source="gallery">
+                    <span class="ui-icon" data-iconify="photo"></span>
+                    <span>Mi Galería</span>
+                    <span class="wp-source-count" id="wp-gallery-count">0</span>
+                  </button>
+                  <button type="button" class="wp-source-tab" data-wp-source="url">
+                    <span class="ui-icon" data-iconify="link"></span>
+                    <span>Desde enlace URL</span>
+                  </button>
+                  <button type="button" class="wp-source-tab" id="btn-wallpaper-camera" title="Hacer foto con Cámara">
+                    <span class="ui-icon" data-iconify="camera"></span>
+                    <span>Cámara</span>
+                  </button>
+                </div>
+
+                <div class="wp-search-box" id="wp-search-box">
+                  <span class="ui-icon" data-iconify="search"></span>
+                  <input type="text" id="wp-search-input" placeholder="Buscar fondo o foto..." autocomplete="off" />
+                </div>
+              </div>
+
+              <!-- PANEL 1: FONDOS DEL SISTEMA -->
+              <div class="wp-source-panel" id="wp-panel-system">
+                <div class="wallpaper-grid" id="wallpaper-grid"></div>
+              </div>
+
+              <!-- PANEL 2: MI GALERÍA -->
+              <div class="wp-source-panel" id="wp-panel-gallery" hidden>
+                <div class="wallpaper-grid" id="wp-gallery-grid"></div>
+              </div>
+
+              <!-- PANEL 3: DESDE ENLACE URL (SEPARADO) -->
+              <div class="wp-source-panel" id="wp-panel-url" hidden>
+                <div class="wp-url-composer">
+                  <div class="wp-url-composer-copy">
+                    <strong>Añadir imagen mediante enlace directo</strong>
+                    <span>Pega una URL directa (PNG, JPG o WEBP) para previsualizarla y aplicarla en bloqueo, principal o ambas.</span>
+                  </div>
+                  <div class="wp-url-composer-row">
+                    <div class="custom-wallpaper-input-wrapper wp-url-box">
+                      <span class="ui-icon" data-iconify="link"></span>
+                      <input type="text" id="custom-wallpaper-url" placeholder="https://ejemplo.com/mi-fondo.jpg" autocomplete="off" />
+                    </div>
+                    <button type="button" class="wp-url-submit-btn" id="btn-apply-custom-wallpaper">
+                      <span class="ui-icon" data-iconify="plus"></span>
+                      <span>Cargar enlace</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="wp-url-saved-head">ENLACES GUARDADOS</div>
+                <div class="wallpaper-grid" id="wp-url-grid"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- BLOQUE 2: ATAJOS DE PANTALLA DE BLOQUEO -->
+          <div class="appearance-section-group appearance-lockscreen-group" id="appearance-lockscreen-group">
+            <div class="appearance-group-title-bar">
+              <div class="settings-section-banner-left">
+                <span class="settings-section-banner-icon" data-iconify="lock"></span>
+                <div>
+                  <h3 class="settings-submenu-title">Atajos de Pantalla de Bloqueo</h3>
+                  <p class="settings-submenu-desc">Configura los 2 accesos rápidos inferiores izquierdo y derecho del Lock Screen.</p>
+                </div>
+              </div>
+              <span class="appearance-block-badge">LOCK SCREEN</span>
+            </div>
+
+            <div class="lock-shortcuts-cfg-grid">
+              <div class="lock-shortcut-col">
+                <div class="lock-cfg-col-title">ATAJO INFERIOR IZQUIERDO</div>
+                <div class="lock-shortcut-options" id="lock-shortcut-left-list"></div>
+              </div>
+              <div class="lock-shortcut-col">
+                <div class="lock-cfg-col-title">ATAJO INFERIOR DERECHO</div>
+                <div class="lock-shortcut-options" id="lock-shortcut-right-list"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- BLOQUE 3 (ABAJO): FUNDAS / MARCO DEL DISPOSITIVO -->
           <div class="appearance-section-group appearance-cases-group" id="appearance-cases-group">
             <div class="appearance-group-title-bar">
               <div class="settings-section-banner-left">
                 <span class="settings-section-banner-icon" data-iconify="palette"></span>
                 <div>
-                  <h3 class="settings-submenu-title">Fundas del Dispositivo</h3>
+                  <h3 class="settings-submenu-title">Fundas y Marco del Dispositivo</h3>
                   <p class="settings-submenu-desc">El diseño exterior del dispositivo, el borde frontal y las teclas laterales.</p>
                 </div>
               </div>
               <span class="appearance-block-badge">CARCASA</span>
             </div>
             <div class="case-grid" id="case-grid"></div>
-          </div>
-
-          <div class="appearance-section-group appearance-wallpapers-group" id="appearance-wallpapers-group">
-            <div class="appearance-group-title-bar appearance-block-header-split">
-              <div class="settings-section-banner-left">
-                <span class="settings-section-banner-icon" data-iconify="photo"></span>
-                <div>
-                  <h3 class="settings-submenu-title">Fondo de Pantalla</h3>
-                  <p class="settings-submenu-desc">Personaliza el fondo de pantalla de tu escritorio en formato compacto.</p>
-                </div>
-              </div>
-              <div class="custom-wallpaper-input-wrapper">
-                <span class="ui-icon" data-iconify="link"></span>
-                <input type="text" id="custom-wallpaper-url" placeholder="URL de imagen (PNG/JPG)..." autocomplete="off" />
-                <button id="btn-apply-custom-wallpaper" title="Aplicar imagen">
-                  <span class="ui-icon" data-iconify="check"></span>
-                </button>
-              </div>
-            </div>
-            <div class="wallpaper-grid" id="wallpaper-grid"></div>
-            <div class="wallpaper-actions" id="wallpaper-actions" hidden>
-              <button class="button primary" id="btn-apply-wallpaper">Cambiar fondo de pantalla</button>
-            </div>
           </div>
         </div>
       `,
@@ -2179,47 +2342,495 @@ settingsContentPanel.addEventListener("click", (event) => {
   }
 });
 
-function renderWallpaperGrid() {
-  const grid = document.getElementById("wallpaper-grid");
-  if (!grid) return;
+let wpStudioOpen = false;
+let wpTargetMode = "both"; // "lock" | "home" | "both"
+let wpSourceTab = "system"; // "system" | "gallery" | "url"
+let wpSearchQuery = "";
+let wpPendingCandidate = null; // { type: "default", index } | { type: "custom", url }
+let wpGalleryPhotosCache = [];
+let wpGalleryLoadedOnce = false;
 
-  let html = "";
-  customUrls.forEach((url, index) => {
-    const customIndex = -(index + 1);
-    const isActive = activeCustomUrl === url;
-    const isSelected = selectedWallpaperIndex === customIndex;
+function getHomeWallpaperData() {
+  if (activeCustomUrl) return { type: "custom", url: activeCustomUrl };
+  return { type: "default", index: Number(activeWallpaperIndex) >= 0 ? Number(activeWallpaperIndex) : 0 };
+}
 
-    html += `
-        <div class="wallpaper-item ${isActive ? "active" : ""} ${isSelected && !isActive ? "selected" : ""}" data-index="${customIndex}">
-            <img src="${url}" alt="URL CUSTOM #${index + 1}" draggable="false" onerror="this.src='images/backgrounds/bg_0.webp'" />
-            <span class="wallpaper-label">URL CUSTOM #${index + 1}</span>
-            ${isActive ? '<span class="wallpaper-check">✓</span>' : ""}
-        </div>
-      `;
+function getLockWallpaperData() {
+  const cfg =
+    typeof window.getLockScreenSettings === "function"
+      ? window.getLockScreenSettings()
+      : { wallpaper: { type: "default", index: 0 } };
+  if (cfg?.wallpaper?.type === "custom" && cfg.wallpaper.url) {
+    return { type: "custom", url: cfg.wallpaper.url };
+  }
+  return { type: "default", index: Number(cfg?.wallpaper?.index ?? 0) };
+}
+
+function wallpaperDataToCssUrl(wp) {
+  if (!wp) return 'url("images/backgrounds/bg_0.webp")';
+  if (wp.type === "custom" && wp.url) return `url("${wp.url}")`;
+  return `url("images/backgrounds/bg_${Number(wp.index) || 0}.webp")`;
+}
+
+function isSameWallpaperData(a, b) {
+  if (!a || !b) return false;
+  if (a.type === "custom" && b.type === "custom") return a.url === b.url;
+  if (a.type !== "custom" && b.type !== "custom") return Number(a.index || 0) === Number(b.index || 0);
+  return false;
+}
+
+function describeWallpaperLabel(wp) {
+  if (!wp) return "Fondo 0";
+  if (wp.type === "custom") {
+    const idx = customUrls.indexOf(wp.url);
+    return idx >= 0 ? `Personalizado #${idx + 1}` : "Imagen personalizada";
+  }
+  return `Fondo ${Number(wp.index) || 0}`;
+}
+
+function buildRealLockPreviewHtml(hh, mm, dateStr) {
+  const cfg =
+    typeof window.getLockScreenSettings === "function"
+      ? window.getLockScreenSettings()
+      : { left: "flashlight", right: "camera" };
+  const catalog = Array.isArray(window.DP_LOCK_SHORTCUTS_CATALOG) ? window.DP_LOCK_SHORTCUTS_CATALOG : [];
+  const leftItem = catalog.find((c) => c.id === cfg.left) || { icon: "sun" };
+  const rightItem = catalog.find((c) => c.id === cfg.right) || { icon: "camera" };
+  const ico = (name) => (typeof window.iconifySvg === "function" ? window.iconifySvg(name) : "");
+
+  return `
+    <div class="wp-rl-topbar">
+      <span>IFRUIT OS · BLOQUEADO</span>
+      <span class="wp-rl-top-icons">${ico("lock")}${ico("signal")}${ico("akar-icons:battery-full")}</span>
+    </div>
+    <div class="wp-rl-center">
+      <strong class="wp-rl-clock">${hh}:${mm}</strong>
+      <span class="wp-rl-date">${dateStr}</span>
+      <span class="wp-rl-empty-pill">Sin notificaciones pendientes</span>
+    </div>
+    <div class="wp-rl-bottom">
+      <span class="wp-rl-sc">${cfg.left && cfg.left !== "none" ? ico(leftItem.icon) : ""}</span>
+      <span class="wp-rl-homebar"></span>
+      <span class="wp-rl-sc">${cfg.right && cfg.right !== "none" ? ico(rightItem.icon) : ""}</span>
+    </div>
+  `;
+}
+
+function buildRealHomePreviewHtml(hh, mm, shortDate) {
+  const appsList =
+    typeof desktopApps === "function"
+      ? desktopApps()
+      : Array.isArray(window.DESKTOP_APPS)
+        ? window.DESKTOP_APPS
+        : [];
+  const ico = (name) => (typeof window.iconifySvg === "function" ? window.iconifySvg(name) : "");
+
+  const appTiles = appsList
+    .map((app) => {
+      const safeName = String(app.name || "").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      return `
+        <div class="wp-rh-app">
+          <span class="wp-rh-ico">${ico(app.icon)}</span>
+          <span class="wp-rh-name">${safeName}</span>
+        </div>`;
+    })
+    .join("");
+
+  return `
+    <div class="wp-rh-statusbar">
+      <span>${hh}:${mm} · ${shortDate}</span>
+      <span class="wp-rh-sb-right">
+        <span class="wp-rh-os">IFRUIT OS</span>
+        ${ico("signal")}${ico("akar-icons:battery-full")}
+      </span>
+    </div>
+    <div class="wp-rh-grid">${appTiles}</div>
+    <div class="wp-rh-footer">
+      <span class="wp-rl-homebar"></span>
+    </div>
+  `;
+}
+
+function updateWallpaperPreviewsUI() {
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  const days = ["DOMINGO", "LUNES", "MARTES", "MIÉRCOLES", "JUEVES", "VIERNES", "SÁBADO"];
+  const shortDays = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+  const months = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"];
+  const shortMonths = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  const dateStr = `${days[now.getDay()]} ${now.getDate()} · ${months[now.getMonth()]}`;
+  const shortDate = `${shortDays[now.getDay()]}, ${now.getDate()} ${shortMonths[now.getMonth()]}`;
+
+  const lockHtml = buildRealLockPreviewHtml(hh, mm, dateStr);
+  const homeHtml = buildRealHomePreviewHtml(hh, mm, shortDate);
+
+  ["wp-preview-lock-ui", "wp-studio-lock-ui"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = lockHtml;
+  });
+  ["wp-preview-home-ui", "wp-studio-home-ui"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = homeHtml;
   });
 
-  for (let i = 0; i < TOTAL_WALLPAPERS; i++) {
-    const isActive = i === activeWallpaperIndex && !activeCustomUrl;
-    const isSelected = i === selectedWallpaperIndex;
-    html += `
-        <div class="wallpaper-item ${isActive ? "active" : ""} ${isSelected && !isActive ? "selected" : ""}" data-index="${i}">
-            <img src="images/backgrounds/bg_${i}.webp" alt="Fondo ${i}" draggable="false" />
-            <span class="wallpaper-label">Fondo ${i}</span>
-            ${isActive ? '<span class="wallpaper-check">✓</span>' : ""}
-        </div>
-      `;
+  const currentHome = getHomeWallpaperData();
+  const currentLock = getLockWallpaperData();
+
+  const ovLock = document.getElementById("wp-preview-lock-bg");
+  const ovHome = document.getElementById("wp-preview-home-bg");
+  if (ovLock) ovLock.style.backgroundImage = wallpaperDataToCssUrl(currentLock);
+  if (ovHome) ovHome.style.backgroundImage = wallpaperDataToCssUrl(currentHome);
+
+  const lockLbl = document.getElementById("wp-preview-lock-label");
+  const homeLbl = document.getElementById("wp-preview-home-label");
+  if (lockLbl) lockLbl.textContent = describeWallpaperLabel(currentLock);
+  if (homeLbl) homeLbl.textContent = describeWallpaperLabel(currentHome);
+
+  const previewLock =
+    wpPendingCandidate && (wpTargetMode === "lock" || wpTargetMode === "both")
+      ? wpPendingCandidate
+      : currentLock;
+  const previewHome =
+    wpPendingCandidate && (wpTargetMode === "home" || wpTargetMode === "both")
+      ? wpPendingCandidate
+      : currentHome;
+
+  const stLock = document.getElementById("wp-studio-lock-bg");
+  const stHome = document.getElementById("wp-studio-home-bg");
+  if (stLock) stLock.style.backgroundImage = wallpaperDataToCssUrl(previewLock);
+  if (stHome) stHome.style.backgroundImage = wallpaperDataToCssUrl(previewHome);
+
+  document.querySelectorAll("[data-wp-target-pick]").forEach((card) => {
+    const side = card.dataset.wpTargetPick;
+    const targeted = wpTargetMode === "both" || wpTargetMode === side;
+    card.classList.toggle("is-targeted", targeted);
+    card.classList.toggle("is-dimmed", !targeted);
+  });
+
+  document.querySelectorAll("[data-wp-target]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.wpTarget === wpTargetMode);
+  });
+
+  const applyBtn = document.getElementById("btn-apply-wallpaper-studio");
+  if (applyBtn) {
+    applyBtn.disabled = !wpPendingCandidate;
+    const targetLabel =
+      wpTargetMode === "lock"
+        ? "Aplicar en bloqueo"
+        : wpTargetMode === "home"
+          ? "Aplicar en principal"
+          : "Aplicar en ambas";
+    applyBtn.textContent = targetLabel;
+  }
+}
+
+function setWallpaperStudioVisible(open, preferredTarget) {
+  wpStudioOpen = Boolean(open);
+  if (preferredTarget) wpTargetMode = preferredTarget;
+  if (!wpStudioOpen) {
+    wpPendingCandidate = null;
+  } else {
+    loadWallpaperGalleryPhotos(false);
+  }
+  const ov = document.getElementById("wp-overview-stage");
+  const st = document.getElementById("wp-studio-stage");
+  if (ov) ov.hidden = wpStudioOpen;
+  if (st) st.hidden = !wpStudioOpen;
+  syncWallpaperSourceTabsUI();
+  updateWallpaperPreviewsUI();
+  if (wpStudioOpen) renderWallpaperGrid();
+}
+
+function syncWallpaperSourceTabsUI() {
+  document.querySelectorAll("[data-wp-source]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.wpSource === wpSourceTab);
+  });
+  const pSys = document.getElementById("wp-panel-system");
+  const pGal = document.getElementById("wp-panel-gallery");
+  const pUrl = document.getElementById("wp-panel-url");
+  if (pSys) pSys.hidden = wpSourceTab !== "system";
+  if (pGal) pGal.hidden = wpSourceTab !== "gallery";
+  if (pUrl) pUrl.hidden = wpSourceTab !== "url";
+}
+
+function extractPhotoUrl(p) {
+  return String(p?.image_url || p?.url || p?.image || p?.src || "").trim();
+}
+
+function isPhotoVideoItem(p, url) {
+  return Boolean(
+    p?.isVideo ||
+      p?.type === "video" ||
+      /\.(webm|mp4|mov|mkv)(\?|$)/i.test(url) ||
+      /^data:video\//i.test(url),
+  );
+}
+
+async function loadWallpaperGalleryPhotos(forceRefresh = false) {
+  let raw = [];
+  if (!forceRefresh && typeof cameraPhotos !== "undefined" && Array.isArray(cameraPhotos) && cameraPhotos.length) {
+    raw = cameraPhotos;
+  } else if (!forceRefresh && Array.isArray(window.DPPhoneGalleryDbCache) && window.DPPhoneGalleryDbCache.length) {
+    raw = window.DPPhoneGalleryDbCache;
   }
 
-  grid.innerHTML = html;
-
-  const actions = document.getElementById("wallpaper-actions");
-  if (actions) {
-    actions.hidden =
-      (selectedWallpaperIndex === activeWallpaperIndex && !activeCustomUrl) ||
-      (activeCustomUrl &&
-        selectedWallpaperIndex < 0 &&
-        customUrls[Math.abs(selectedWallpaperIndex) - 1] === activeCustomUrl);
+  if (!raw.length || forceRefresh || !wpGalleryLoadedOnce) {
+    if (typeof nui === "function") {
+      try {
+        const res = await nui("getGalleryPhotos", { imei: window.PhoneData?.imei });
+        if (Array.isArray(res)) {
+          raw = res;
+          window.DPPhoneGalleryDbCache = res;
+        } else if (Array.isArray(res?.photos)) {
+          raw = res.photos;
+          window.DPPhoneGalleryDbCache = res.photos;
+        }
+      } catch {}
+    }
+    wpGalleryLoadedOnce = true;
   }
+
+  wpGalleryPhotosCache = raw.filter((p) => {
+    const u = extractPhotoUrl(p);
+    return Boolean(u) && !isPhotoVideoItem(p, u);
+  });
+
+  const countEl = document.getElementById("wp-gallery-count");
+  if (countEl) countEl.textContent = String(wpGalleryPhotosCache.length);
+
+  if (wpStudioOpen && wpSourceTab === "gallery") {
+    renderWallpaperGalleryGrid();
+  }
+}
+
+function buildRoleBadgesHtml(wpObj, currentHome, currentLock) {
+  const isHome = isSameWallpaperData(currentHome, wpObj);
+  const isLock = isSameWallpaperData(currentLock, wpObj);
+  if (isHome && isLock) return '<div class="wp-role-badges"><span class="wp-role-pill">AMBAS</span></div>';
+  if (!isHome && !isLock) return "";
+  return `<div class="wp-role-badges">${isLock ? '<span class="wp-role-pill">BLOQUEO</span>' : ""}${isHome ? '<span class="wp-role-pill">INICIO</span>' : ""}</div>`;
+}
+
+function renderWallpaperGalleryGrid() {
+  const grid = document.getElementById("wp-gallery-grid");
+  if (!grid) return;
+
+  const currentHome = getHomeWallpaperData();
+  const currentLock = getLockWallpaperData();
+  const q = wpSearchQuery.trim().toLowerCase();
+
+  const filtered = wpGalleryPhotosCache.filter((p, idx) => {
+    const label = String(p.title || p.created_at || p.date || `Foto #${idx + 1}`).toLowerCase();
+    const u = extractPhotoUrl(p).toLowerCase();
+    return !q || label.includes(q) || u.includes(q);
+  });
+
+  if (!filtered.length) {
+    grid.innerHTML = `<div class="wp-gallery-empty">${
+      wpGalleryPhotosCache.length
+        ? "Ninguna foto de tu galería coincide con esa búsqueda."
+        : "No se encontraron fotos en tu Galería. Haz una foto con la cámara primero."
+    }</div>`;
+    return;
+  }
+
+  grid.innerHTML = filtered
+    .map((p, idx) => {
+      const url = extractPhotoUrl(p);
+      const safeUrl = url.replace(/"/g, "&quot;");
+      const rawLabel = p.title || (p.created_at ? String(p.created_at).slice(0, 10) : `Foto #${idx + 1}`);
+      const label = String(rawLabel).replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const wpObj = { type: "custom", url };
+      const isHome = isSameWallpaperData(currentHome, wpObj);
+      const isLock = isSameWallpaperData(currentLock, wpObj);
+      const isSelected = wpPendingCandidate && isSameWallpaperData(wpPendingCandidate, wpObj);
+
+      return `
+        <div class="wallpaper-item ${isHome || isLock ? "active" : ""} ${isSelected ? "selected" : ""}" data-wp-type="custom" data-wp-url="${safeUrl}">
+          <img src="${safeUrl}" alt="${label}" draggable="false" />
+          ${buildRoleBadgesHtml(wpObj, currentHome, currentLock)}
+          <span class="wallpaper-label">${label}</span>
+          ${isSelected ? '<span class="wallpaper-check">✓</span>' : ""}
+        </div>`;
+    })
+    .join("");
+}
+
+function renderWallpaperUrlGrid() {
+  const grid = document.getElementById("wp-url-grid");
+  if (!grid) return;
+
+  const currentHome = getHomeWallpaperData();
+  const currentLock = getLockWallpaperData();
+  const q = wpSearchQuery.trim().toLowerCase();
+
+  const mergedCustoms = [...customUrls];
+  if (currentLock.type === "custom" && currentLock.url && !mergedCustoms.includes(currentLock.url)) {
+    mergedCustoms.unshift(currentLock.url);
+  }
+  if (currentHome.type === "custom" && currentHome.url && !mergedCustoms.includes(currentHome.url)) {
+    mergedCustoms.unshift(currentHome.url);
+  }
+
+  const filtered = mergedCustoms.filter((url, idx) => {
+    const label = `Enlace #${idx + 1}`.toLowerCase();
+    return !q || label.includes(q) || url.toLowerCase().includes(q);
+  });
+
+  if (!filtered.length) {
+    grid.innerHTML = '<div class="wp-gallery-empty">Aún no has guardado ningún enlace personalizado.</div>';
+    return;
+  }
+
+  grid.innerHTML = filtered
+    .map((url, idx) => {
+      const label = `Enlace #${idx + 1}`;
+      const wpObj = { type: "custom", url };
+      const isHome = isSameWallpaperData(currentHome, wpObj);
+      const isLock = isSameWallpaperData(currentLock, wpObj);
+      const isSelected = wpPendingCandidate && isSameWallpaperData(wpPendingCandidate, wpObj);
+      const safeUrl = url.replace(/"/g, "&quot;");
+
+      return `
+        <div class="wallpaper-item ${isHome || isLock ? "active" : ""} ${isSelected ? "selected" : ""}" data-wp-type="custom" data-wp-url="${safeUrl}">
+          <img src="${safeUrl}" alt="${label}" draggable="false" onerror="this.src='images/backgrounds/bg_0.webp'" />
+          ${buildRoleBadgesHtml(wpObj, currentHome, currentLock)}
+          <span class="wallpaper-label">${label}</span>
+          ${isSelected ? '<span class="wallpaper-check">✓</span>' : ""}
+        </div>`;
+    })
+    .join("");
+}
+
+function applyWallpaperSelection(wpData, targetMode) {
+  if (!wpData) return;
+  const applyHome = targetMode === "home" || targetMode === "both";
+  const applyLock = targetMode === "lock" || targetMode === "both";
+
+  if (applyHome) {
+    const desktopScreen = document.getElementById("desktop-screen");
+    if (wpData.type === "custom") {
+      if (desktopScreen) desktopScreen.style.backgroundImage = `url("${wpData.url}")`;
+      activeCustomUrl = wpData.url;
+      activeWallpaperIndex = -1;
+      selectedWallpaperIndex = -1;
+    } else {
+      const idx = Number(wpData.index) || 0;
+      if (desktopScreen) desktopScreen.style.backgroundImage = `url("images/backgrounds/bg_${idx}.webp")`;
+      activeCustomUrl = null;
+      activeWallpaperIndex = idx;
+      selectedWallpaperIndex = idx;
+    }
+    try {
+      localStorage.setItem("dpPhone.activeWallpaper", JSON.stringify(wpData));
+    } catch {}
+    if (window.PhoneData && window.PhoneData.imei) {
+      if (!window.PhoneData.hardware) window.PhoneData.hardware = {};
+      if (!window.PhoneData.hardware.settings) window.PhoneData.hardware.settings = {};
+      window.PhoneData.hardware.settings.wallpaper = wpData;
+      persistHardware();
+    }
+  }
+
+  if (applyLock) {
+    saveLockScreenSetting({ lockWallpaper: wpData });
+  }
+
+  wpPendingCandidate = null;
+  setWallpaperStudioVisible(false);
+  renderWallpaperGrid();
+
+  const destTxt =
+    targetMode === "lock"
+      ? "la pantalla de bloqueo"
+      : targetMode === "home"
+        ? "la pantalla principal"
+        : "ambas pantallas";
+  showNotification({
+    appName: "Ajustes",
+    icon: "photo",
+    title: "Fondo actualizado",
+    message: `Se aplicó correctamente en ${destTxt}.`,
+  });
+}
+
+function renderWallpaperGrid() {
+  updateWallpaperPreviewsUI();
+  const grid = document.getElementById("wallpaper-grid");
+  if (grid) {
+    const currentHome = getHomeWallpaperData();
+    const currentLock = getLockWallpaperData();
+    const q = wpSearchQuery.trim().toLowerCase();
+
+    let html = "";
+    for (let i = 0; i < TOTAL_WALLPAPERS; i++) {
+      const label = `Fondo ${i}`;
+      if (q && !label.toLowerCase().includes(q) && !String(i).includes(q)) continue;
+      const wpObj = { type: "default", index: i };
+      const isHome = isSameWallpaperData(currentHome, wpObj);
+      const isLock = isSameWallpaperData(currentLock, wpObj);
+      const isSelected = wpPendingCandidate && isSameWallpaperData(wpPendingCandidate, wpObj);
+
+      html += `
+        <div class="wallpaper-item ${isHome || isLock ? "active" : ""} ${isSelected ? "selected" : ""}" data-wp-type="default" data-wp-index="${i}">
+          <img src="images/backgrounds/bg_${i}.webp" alt="${label}" draggable="false" />
+          ${buildRoleBadgesHtml(wpObj, currentHome, currentLock)}
+          <span class="wallpaper-label">${label}</span>
+          ${isSelected ? '<span class="wallpaper-check">✓</span>' : ""}
+        </div>`;
+    }
+    grid.innerHTML = html || '<div class="wp-gallery-empty">No se encontraron fondos del sistema con ese filtro.</div>';
+  }
+  renderWallpaperGalleryGrid();
+  renderWallpaperUrlGrid();
+  renderLockScreenConfigPanel();
+}
+
+function saveLockScreenSetting(patch) {
+  if (window.PhoneData && window.PhoneData.imei) {
+    if (!window.PhoneData.hardware) window.PhoneData.hardware = {};
+    if (!window.PhoneData.hardware.settings) window.PhoneData.hardware.settings = {};
+    Object.assign(window.PhoneData.hardware.settings, patch);
+    if (typeof persistHardware === "function") persistHardware();
+  }
+  try {
+    if (patch.lockShortcutLeft) localStorage.setItem("dpPhone.lockShortcutLeft", patch.lockShortcutLeft);
+    if (patch.lockShortcutRight) localStorage.setItem("dpPhone.lockShortcutRight", patch.lockShortcutRight);
+    if (patch.lockWallpaper) localStorage.setItem("dpPhone.lockWallpaper", JSON.stringify(patch.lockWallpaper));
+  } catch {}
+  if (typeof window.applyLockScreenWallpaper === "function") window.applyLockScreenWallpaper();
+  if (typeof window.renderLockScreenCover === "function") window.renderLockScreenCover();
+}
+
+function renderLockScreenConfigPanel() {
+  const leftList = document.getElementById("lock-shortcut-left-list");
+  const rightList = document.getElementById("lock-shortcut-right-list");
+  if (!leftList && !rightList) return;
+
+  const cfg =
+    typeof window.getLockScreenSettings === "function"
+      ? window.getLockScreenSettings()
+      : { left: "flashlight", right: "camera", wallpaper: { type: "default", index: 0 } };
+
+  const catalog = Array.isArray(window.DP_LOCK_SHORTCUTS_CATALOG) ? window.DP_LOCK_SHORTCUTS_CATALOG : [];
+  const renderSideList = (el, side, currentId) => {
+    if (!el) return;
+    el.innerHTML = catalog
+      .map(
+        (item) => `
+          <button type="button" class="lock-shortcut-opt ${currentId === item.id ? "active" : ""}" data-lock-cfg-side="${side}" data-lock-cfg-id="${item.id}">
+            <span class="ui-icon" data-iconify="${item.icon}"></span>
+            <span class="lock-shortcut-opt-label">${item.label}</span>
+            ${currentId === item.id ? '<span class="lock-shortcut-opt-check">✓</span>' : ""}
+          </button>`,
+      )
+      .join("");
+    if (typeof window.renderIconifyIcons === "function") window.renderIconifyIcons(el);
+  };
+
+  renderSideList(leftList, "left", cfg.left);
+  renderSideList(rightList, "right", cfg.right);
 }
 
 function renderCaseGrid() {
@@ -2280,78 +2891,100 @@ function applyPhoneCase(caseId) {
   renderCaseGrid();
 }
 
-settingsContentPanel.addEventListener("click", (event) => {
-  const item = event.target.closest(".wallpaper-item");
-  if (item) {
-    const index = parseInt(item.dataset.index, 10);
-    if (index < 0 && activeCustomUrl === customUrls[Math.abs(index) - 1]) return;
-    if (index >= 0 && index === activeWallpaperIndex && !activeCustomUrl) return;
-    selectedWallpaperIndex = index;
+settingsContentPanel.addEventListener("input", (event) => {
+  if (event.target.id === "wp-search-input") {
+    wpSearchQuery = event.target.value || "";
     renderWallpaperGrid();
-    return;
-  }
-
-  if (event.target.id === "btn-apply-wallpaper") {
-    const desktopScreen = document.getElementById("desktop-screen");
-    if (!desktopScreen) return;
-
-    let wallpaperData;
-
-    if (selectedWallpaperIndex < 0) {
-      // ES UNA URL CUSTOM
-      const url = customUrls[Math.abs(selectedWallpaperIndex) - 1];
-      desktopScreen.style.backgroundImage = `url("${url}")`;
-      activeCustomUrl = url;
-      activeWallpaperIndex = -1;
-      wallpaperData = { type: "custom", url: url };
-      localStorage.setItem("dpPhone.activeWallpaper", JSON.stringify(wallpaperData));
-    } else {
-      // ES UN FONDO DEFAULT
-      desktopScreen.style.backgroundImage = `url("images/backgrounds/bg_${selectedWallpaperIndex}.webp")`;
-      activeCustomUrl = null;
-      activeWallpaperIndex = selectedWallpaperIndex;
-      wallpaperData = { type: "default", index: selectedWallpaperIndex };
-      localStorage.setItem("dpPhone.activeWallpaper", JSON.stringify(wallpaperData));
-    }
-
-    // --- GUARDAR EN BASE DE DATOS ---
-    if (window.PhoneData && window.PhoneData.imei) {
-      if (!window.PhoneData.hardware) window.PhoneData.hardware = {};
-      if (!window.PhoneData.hardware.settings) window.PhoneData.hardware.settings = {};
-
-      window.PhoneData.hardware.settings.wallpaper = wallpaperData;
-
-      persistHardware();
-    }
-
-    // Mantener sincronizada la configuración de notificaciones del IMEI activo
-    const hwSettings = window.PhoneData?.hardware?.settings;
-    if (hwSettings) {
-      if (!hwSettings.notifications) {
-        hwSettings.notifications = {
-          doNotDisturb: Boolean(notificationSettings?.doNotDisturb),
-          lockPreview: notificationSettings?.lockPreview !== false,
-          appSettings: notificationSettings?.appSettings || {},
-        };
-      }
-      notificationSettings = hwSettings.notifications;
-    }
-
-    renderWallpaperGrid();
-    showNotification({
-      appName: "Ajustes",
-      icon: "photo",
-      title: "Fondo actualizado",
-      message: "Se ha aplicado el nuevo fondo de pantalla.",
-    });
   }
 });
 
 settingsContentPanel.addEventListener("click", (event) => {
+  // Abrir estudio desde el botón principal o tocando cualquiera de las 2 previews activas
+  if (event.target.closest("#btn-open-wallpaper-studio")) {
+    setWallpaperStudioVisible(true, "both");
+    return;
+  }
+  const quickCard = event.target.closest("[data-wp-quick-target]");
+  if (quickCard) {
+    setWallpaperStudioVisible(true, quickCard.dataset.wpQuickTarget || "both");
+    return;
+  }
+  if (event.target.closest("#btn-close-wallpaper-studio")) {
+    setWallpaperStudioVisible(false);
+    return;
+  }
+
+  // Selector de destino: Pantalla de bloqueo / Pantalla principal / Ambas pantallas
+  const segBtn = event.target.closest("[data-wp-target]");
+  if (segBtn) {
+    wpTargetMode = segBtn.dataset.wpTarget || "both";
+    updateWallpaperPreviewsUI();
+    return;
+  }
+  const pickCard = event.target.closest("[data-wp-target-pick]");
+  if (pickCard) {
+    wpTargetMode = pickCard.dataset.wpTargetPick || "both";
+    updateWallpaperPreviewsUI();
+    return;
+  }
+
+  // Hacer foto con Cámara para usarla como fondo de pantalla / bloqueo
+  if (event.target.closest("#btn-wallpaper-camera")) {
+    window.DPPhoneOpenCameraForCallback?.(
+      (res) => {
+        if (!res?.url) return;
+        wpPendingCandidate = { type: "custom", url: res.url };
+        wpSourceTab = "gallery";
+        syncWallpaperSourceTabsUI();
+        loadWallpaperGalleryPhotos(true);
+        renderWallpaperGrid();
+        showNotification({
+          appName: "Ajustes",
+          icon: "camera",
+          title: "Foto lista",
+          message: "Vista previa actualizada. Pulsa Aplicar fondo para confirmar.",
+        });
+      },
+      { mode: "photo" },
+    );
+    return;
+  }
+
+  // Cambiar entre las 3 pestañas de origen: Fondos del sistema / Mi Galería / Desde enlace URL
+  const srcTab = event.target.closest("[data-wp-source]");
+  if (srcTab) {
+    wpSourceTab = srcTab.dataset.wpSource || "system";
+    syncWallpaperSourceTabsUI();
+    if (wpSourceTab === "gallery") {
+      loadWallpaperGalleryPhotos(true);
+    }
+    renderWallpaperGrid();
+    return;
+  }
+
+  // Seleccionar un fondo de cualquiera de los 3 grids (Sistema, Mi Galería, Enlaces URL)
+  const wpItem = event.target.closest("#wallpaper-grid .wallpaper-item, #wp-gallery-grid .wallpaper-item, #wp-url-grid .wallpaper-item");
+  if (wpItem) {
+    if (wpItem.dataset.wpType === "custom" && wpItem.dataset.wpUrl) {
+      wpPendingCandidate = { type: "custom", url: wpItem.dataset.wpUrl };
+    } else {
+      wpPendingCandidate = { type: "default", index: Number(wpItem.dataset.wpIndex) || 0 };
+    }
+    renderWallpaperGrid();
+    return;
+  }
+
+  // Aplicar fondo seleccionado al destino elegido (bloqueo / principal / ambas)
+  if (event.target.closest("#btn-apply-wallpaper-studio")) {
+    if (!wpPendingCandidate) return;
+    applyWallpaperSelection(wpPendingCandidate, wpTargetMode);
+    return;
+  }
+
+  // Añadir fondo desde enlace URL (se aplica/preselecciona para el destino elegido)
   if (event.target.closest("#btn-apply-custom-wallpaper")) {
     const input = document.getElementById("custom-wallpaper-url");
     if (!input) return;
-
     const url = input.value.trim();
     if (!url) {
       showNotification({
@@ -2365,38 +2998,31 @@ settingsContentPanel.addEventListener("click", (event) => {
 
     customUrls = customUrls.filter((u) => u !== url);
     customUrls.unshift(url);
-    if (customUrls.length > 6) customUrls.pop();
+    if (customUrls.length > 8) customUrls.pop();
     saveCustomUrls();
 
-    const desktopScreen = document.getElementById("desktop-screen");
-    if (desktopScreen) desktopScreen.style.backgroundImage = `url("${url}")`;
-
-    activeCustomUrl = url;
-    activeWallpaperIndex = -1;
-    selectedWallpaperIndex = -1;
-
-    const wallpaperData = { type: "custom", url: url };
-
-    localStorage.setItem("dpPhone.activeWallpaper", JSON.stringify(wallpaperData));
-
-    // --- GUARDAR EN BASE DE DATOS ---
-    if (window.PhoneData && window.PhoneData.imei) {
-      if (!window.PhoneData.hardware) window.PhoneData.hardware = {};
-      if (!window.PhoneData.hardware.settings) window.PhoneData.hardware.settings = {};
-
-      window.PhoneData.hardware.settings.wallpaper = wallpaperData;
-
-      persistHardware();
-    }
-
-    renderWallpaperGrid();
+    wpPendingCandidate = { type: "custom", url };
     input.value = "";
+    renderWallpaperGrid();
     showNotification({
       appName: "Ajustes",
-      icon: "photo",
-      title: "Fondo personalizado",
-      message: "La imagen se ha aplicado y guardado correctamente.",
+      icon: "link",
+      title: "Enlace cargado",
+      message: "Vista previa actualizada. Pulsa Aplicar para confirmar.",
     });
+    return;
+  }
+
+  // Atajos de pantalla de bloqueo (izquierdo / derecho)
+  const scOpt = event.target.closest("[data-lock-cfg-side]");
+  if (scOpt) {
+    const side = scOpt.dataset.lockCfgSide;
+    const id = scOpt.dataset.lockCfgId;
+    if (side === "left") saveLockScreenSetting({ lockShortcutLeft: id });
+    else saveLockScreenSetting({ lockShortcutRight: id });
+    renderLockScreenConfigPanel();
+    updateWallpaperPreviewsUI();
+    return;
   }
 });
 
@@ -2408,12 +3034,11 @@ setActiveSettingsTab = function (tabId) {
     setTimeout(window.syncPetSettingsTab, 10);
   }
   if (tabId === "wallpaper") {
-    if (activeCustomUrl) {
-      selectedWallpaperIndex = -(customUrls.indexOf(activeCustomUrl) + 1);
-    } else {
-      selectedWallpaperIndex = activeWallpaperIndex;
-    }
+    wpStudioOpen = false;
+    wpPendingCandidate = null;
+    wpSearchQuery = "";
     setTimeout(() => {
+      setWallpaperStudioVisible(false);
       renderWallpaperGrid();
       renderCaseGrid();
     }, 10);

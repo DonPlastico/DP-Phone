@@ -1181,3 +1181,192 @@
     flex-direction: column;
     gap: 7px;
 }
+
+/* ==================== BUZÓN DE VOZ (IFRUIT OS SHARP MONOCROMO) ==================== */
+#dialer-app .tel-vm-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    height: 100%;
+    padding: 4px 2px;
+    overflow: hidden;
+}
+
+#dialer-app .tel-vm-compose {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 3px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+#dialer-app .tel-vm-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+#dialer-app .tel-vm-head strong {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: #ffffff;
+}
+
+#dialer-app .tel-vm-head span {
+    font-size: 10.5px;
+    color: rgba(255, 255, 255, 0.48);
+}
+
+#dialer-app .tel-vm-form {
+    display: grid;
+    grid-template-columns: 200px 1fr auto;
+    gap: 8px;
+}
+
+#dialer-app .tel-vm-inp {
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    font-size: 12px;
+}
+
+#dialer-app .tel-vm-inp:focus {
+    border-color: #ffffff;
+    outline: none;
+}
+
+#dialer-app .tel-vm-send-btn {
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 3px;
+    background: #ffffff;
+    border: 1px solid #ffffff;
+    color: #0a0a0d;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+
+#dialer-app .tel-vm-send-btn:hover {
+    background: #e4e4e7;
+}
+
+#dialer-app .tel-vm-list {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+#dialer-app .tel-vm-card {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.02) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 3px;
+    padding: 11px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+#dialer-app .tel-vm-card.is-unread {
+    border-left: 2px solid #ffffff;
+}
+
+#dialer-app .tel-vm-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+#dialer-app .tel-vm-top strong {
+    font-size: 13px;
+    color: #ffffff;
+    margin-right: 8px;
+}
+
+#dialer-app .tel-vm-num {
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.54);
+}
+
+#dialer-app .tel-vm-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 10.5px;
+    color: rgba(255, 255, 255, 0.56);
+}
+
+#dialer-app .tel-vm-badge {
+    padding: 2px 6px;
+    border-radius: 2px;
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+}
+
+#dialer-app .tel-vm-card.is-read .tel-vm-badge {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.1);
+    color: rgba(255, 255, 255, 0.5);
+}
+
+#dialer-app .tel-vm-text {
+    margin: 0;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.84);
+    line-height: 1.45;
+}
+
+#dialer-app .tel-vm-audio {
+    width: 100%;
+    height: 30px;
+}
+
+#dialer-app .tel-vm-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+#dialer-app .tel-vm-btn {
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+#dialer-app .tel-vm-btn:hover {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #0a0a0d;
+}
+
+#dialer-app .tel-vm-empty {
+    text-align: center;
+    padding: 40px 16px;
+    color: rgba(255, 255, 255, 0.48);
+    font-size: 12px;
+    border: 1px dashed rgba(255, 255, 255, 0.12);
+    border-radius: 3px;
+}

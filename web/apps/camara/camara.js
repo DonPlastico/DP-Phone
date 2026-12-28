@@ -202,6 +202,8 @@ function exitCameraMode() {
     cameraModeActive = false;
     nui("cameraMode", { active: false }).catch(() => {}); // Lua restaura tu vista anterior
   }
+  window.DPPhoneCameraCallback = null;
+  window.DPPhoneCameraReturnTarget = null;
   phoneScreen.classList.remove("camera-active");
   phone.classList.remove("camera-mode");
   phone.querySelectorAll(".phone-case-outer, .phone-case").forEach((el) => {
@@ -244,7 +246,8 @@ function renderCameraIcons() {
 }
 
 function isVideoUrl(url) {
-  return /\.(webm|mp4|mov)(\?.*)?$/i.test(String(url || "").trim());
+  const clean = String(url || "").trim().split("#")[0];
+  return /\.(webm|mp4|mov)(\?.*)?$/i.test(clean);
 }
 
 // 1. Abrir la cámara (app "Cámara")
@@ -254,6 +257,12 @@ async function openCameraApp() {
   state.screen = "camera";
   state.appOpen = true;
   hideOverlayApps();
+  const msgSec = document.getElementById("messages-app");
+  if (msgSec) msgSec.hidden = true;
+  const appHost = document.querySelector(".application");
+  if (appHost) appHost.hidden = true;
+  const profModal = document.getElementById("dp-profile-modal");
+  if (profModal) profModal.hidden = true;
   desktopScreen.hidden = true;
   homeButton.hidden = false;
   if (typeof saveUiState === "function") saveUiState();
@@ -263,9 +272,109 @@ async function openCameraApp() {
   if (cameraGalleryView) cameraGalleryView.hidden = true;
 
   enterCameraMode();
+  requestAnimationFrame(() => cutCameraHole());
   resetZoom();
   renderCameraIcons();
 }
+
+async function resolveLatestCapturedUrl(preferredUrl, isVideo) {
+  const direct = String(preferredUrl || "").trim();
+  if (direct) return direct;
+  try {
+    if (isVideo) await new Promise((r) => setTimeout(r, 260));
+    const res = await nui("getGalleryPhotos", { imei: window.PhoneData?.imei });
+    const rows = Array.isArray(res?.photos) ? res.photos : Array.isArray(res) ? res : [];
+    if (rows.length) {
+      window.DPPhoneGalleryDbCache = rows;
+      return String(rows[0]?.image_url || "").trim();
+    }
+  } catch {}
+  return "";
+}
+
+async function maybeReturnToMessagesAfterCapture(capturedInfo) {
+  const ret = window.DPPhoneCameraReturnTarget;
+  if (ret && ret.app === "messages") {
+    window.DPPhoneCameraReturnTarget = null;
+    exitCameraMode();
+    if (cameraApp) cameraApp.hidden = true;
+    if (typeof window.DPPhoneReturnFromCameraToMessages === "function") {
+      window.DPPhoneReturnFromCameraToMessages(ret, capturedInfo || {});
+      return true;
+    }
+    return false;
+  }
+
+  const cb = window.DPPhoneCameraCallback;
+  if (cb && typeof cb.onCaptured === "function") {
+    window.DPPhoneCameraCallback = null;
+    exitCameraMode();
+    if (cameraApp) cameraApp.hidden = true;
+
+    state.screen = cb.prevScreen || "app";
+    state.appOpen = cb.prevAppOpen !== false;
+    (cb.visibleOverlays || []).forEach((el) => {
+      if (el) el.hidden = false;
+    });
+    if (cb.profileModalWasOpen) {
+      const pm = document.getElementById("dp-profile-modal");
+      if (pm) {
+        pm.hidden = false;
+        pm.classList.add("active");
+      }
+    }
+    if (typeof saveUiState === "function") saveUiState();
+
+    const isVid = capturedInfo?.type === "video";
+    const resolvedUrl = await resolveLatestCapturedUrl(capturedInfo?.url || "", isVid);
+    try {
+      cb.onCaptured({
+        url: resolvedUrl,
+        type: isVid || isVideoUrl(resolvedUrl) ? "video" : "image",
+      });
+    } catch (err) {
+      console.error("[DP-Phone] Error en callback de cámara:", err);
+    }
+    return true;
+  }
+  return false;
+}
+
+window.DPPhoneOpenCameraForCallback = function openCameraForCallback(onCaptured, opts = {}) {
+  if (typeof onCaptured !== "function") return;
+  const screenEl = phoneScreen || document.querySelector(".phone-screen");
+  const visibleOverlays = [];
+  if (screenEl) {
+    screenEl
+      .querySelectorAll(":scope > .application, :scope > section[id$='-app'], :scope > div[id$='-app']")
+      .forEach((el) => {
+        if (el.id !== "camera-app" && !el.hidden) {
+          visibleOverlays.push(el);
+        }
+      });
+  }
+  const pm = document.getElementById("dp-profile-modal");
+  const profileModalWasOpen = Boolean(pm && !pm.hidden);
+
+  window.DPPhoneCameraCallback = {
+    onCaptured,
+    prevScreen: state.screen,
+    prevAppOpen: state.appOpen,
+    visibleOverlays,
+    profileModalWasOpen,
+    allowVideo: opts.allowVideo !== false,
+  };
+
+  openCameraApp().then(() => {
+    if (opts.mode === "photo" && cameraCaptureMode !== "photo") {
+      cameraCaptureMode = "photo";
+      applyCameraButtonsState();
+    } else if (opts.mode === "video" && cameraCaptureMode !== "video") {
+      cameraCaptureMode = "video";
+      applyCameraButtonsState();
+    }
+  });
+};
 
 const SCREENSHOT_INCLUDES_UI = false;
 const PHOTO_TIMEOUT_MS = 20000;
@@ -315,6 +424,9 @@ async function takePhoto() {
     if (result && result.success) {
       if (galleryApp && !galleryApp.hidden) {
         loadGallery();
+      }
+      if (await maybeReturnToMessagesAfterCapture({ url: result.url || result.image_url || "", type: "image", pickLatest: true })) {
+        return;
       }
     } else {
       showNotification({
@@ -487,6 +599,7 @@ function runVideoSaveProgress() {
       saveBox.hidden = true;
       saveFill.style.width = "0%";
       applyCameraButtonsState();
+      maybeReturnToMessagesAfterCapture({ url: "", type: "video", pickLatest: true });
     }
   }, 60);
 }
@@ -780,4 +893,208 @@ setTimeout(() => {
 // Registro de la app en el escritorio (lo lee launchApp en script.js)
 (window.DP_APP_HANDLERS ||= {}).camera = () => {
   openCameraApp();
+};
+
+// ================= SELECTOR UNIVERSAL DE GALERÍA Y ENLACE URL =================
+window.DPPhoneOpenGalleryPicker = async function openUniversalGalleryPicker(onSelected, opts = {}) {
+  if (typeof onSelected !== "function") return;
+  const screenEl = phoneScreen || document.querySelector(".phone-screen");
+  if (!screenEl) return;
+
+  let modal = document.getElementById("dp-universal-gallery-modal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "dp-universal-gallery-modal";
+    modal.className = "dp-uni-media-overlay";
+    screenEl.appendChild(modal);
+  }
+
+  const title = opts.title || "Elegir de Mi Galería";
+  const imagesOnly = opts.imagesOnly === true;
+
+  const closeModal = () => {
+    modal.hidden = true;
+    modal.innerHTML = "";
+  };
+
+  modal.hidden = false;
+  modal.innerHTML = `
+    <div class="dp-uni-media-card" role="dialog" aria-modal="true" aria-label="${title}">
+      <header class="dp-uni-media-head">
+        <h3>${title}</h3>
+        <button type="button" class="dp-uni-media-close" data-uni-close>Cerrar</button>
+      </header>
+      <div class="dp-uni-media-body">
+        <div class="dp-uni-media-empty">Cargando galería...</div>
+      </div>
+    </div>
+  `;
+
+  modal.onclick = (e) => {
+    if (e.target === modal || e.target.closest("[data-uni-close]")) {
+      closeModal();
+    }
+  };
+
+  let rows = [];
+  try {
+    const res = await nui("getGalleryPhotos", { imei: window.PhoneData?.imei });
+    rows = Array.isArray(res?.photos) ? res.photos : Array.isArray(res) ? res : [];
+    if (rows.length) window.DPPhoneGalleryDbCache = rows;
+  } catch {}
+  if (!rows.length && Array.isArray(window.DPPhoneGalleryDbCache)) {
+    rows = window.DPPhoneGalleryDbCache;
+  }
+
+  const filtered = rows.filter((r) => {
+    const u = String(r?.image_url || "").trim();
+    if (!u) return false;
+    if (imagesOnly && isVideoUrl(u)) return false;
+    return true;
+  });
+
+  const body = modal.querySelector(".dp-uni-media-body");
+  if (!body) return;
+
+  if (!filtered.length) {
+    body.innerHTML = `<div class="dp-uni-media-empty">${
+      imagesOnly ? "No hay fotos en tu Galería todavía." : "No hay fotos ni vídeos en tu Galería."
+    }</div>`;
+    return;
+  }
+
+  body.innerHTML = `<div class="dp-uni-gallery-grid">${filtered
+    .map((r, idx) => {
+      const u = String(r.image_url || "").trim();
+      const base = u.split("#")[0];
+      const vid = isVideoUrl(u);
+      return `
+        <button type="button" class="dp-uni-gallery-item" data-uni-idx="${idx}" title="${vid ? "Vídeo" : "Foto"}">
+          ${vid ? `<video src="${base}" muted playsinline preload="metadata"></video><span class="dp-uni-vid-tag">VÍDEO</span>` : `<img src="${base}" alt="Galería" loading="lazy" />`}
+        </button>
+      `;
+    })
+    .join("")}</div>`;
+
+  body.querySelectorAll("[data-uni-idx]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.dataset.uniIdx);
+      const item = filtered[idx];
+      if (!item) return;
+      const u = String(item.image_url || "").trim();
+      closeModal();
+      onSelected(u, { isVideo: isVideoUrl(u), item });
+    });
+  });
+};
+
+window.DPPhoneOpenUrlPrompt = function openUniversalUrlPrompt(onConfirm, opts = {}) {
+  if (typeof onConfirm !== "function") return;
+  const screenEl = phoneScreen || document.querySelector(".phone-screen");
+  if (!screenEl) return;
+
+  let modal = document.getElementById("dp-universal-url-modal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "dp-universal-url-modal";
+    modal.className = "dp-uni-media-overlay";
+    screenEl.appendChild(modal);
+  }
+
+  const title = opts.title || "Añadir foto o vídeo por enlace URL";
+  const placeholder = opts.placeholder || "https://... (JPG, PNG, WEBP, MP4, WEBM)";
+  const allowViewOnce = opts.allowViewOnce === true;
+  const confirmLabel = opts.confirmLabel || "Usar enlace";
+  let viewOnce = false;
+
+  const closeModal = () => {
+    modal.hidden = true;
+    modal.innerHTML = "";
+  };
+
+  modal.hidden = false;
+  modal.innerHTML = `
+    <div class="dp-uni-media-card is-narrow" role="dialog" aria-modal="true" aria-label="${title}">
+      <header class="dp-uni-media-head">
+        <h3>${title}</h3>
+        <button type="button" class="dp-uni-media-close" data-uni-close>Cerrar</button>
+      </header>
+      <div class="dp-uni-url-body">
+        <input type="url" class="dp-uni-url-input" id="dp-uni-url-inp" placeholder="${placeholder}" autocomplete="off" />
+        <div class="dp-uni-url-preview" id="dp-uni-url-prev" hidden></div>
+        <div class="dp-uni-url-error" id="dp-uni-url-err" hidden></div>
+        <div class="dp-uni-url-foot">
+          ${
+            allowViewOnce
+              ? `<button type="button" class="dp-uni-vo-btn" id="dp-uni-vo-toggle" title="Ver una sola vez">
+                  <span class="dp-uni-vo-ring">1</span>
+                  <span>1 vez</span>
+                </button>`
+              : `<span></span>`
+          }
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="dp-uni-media-close" data-uni-close>Cancelar</button>
+            <button type="button" class="dp-uni-url-submit" id="dp-uni-url-ok">${confirmLabel}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  modal.onclick = (e) => {
+    if (e.target === modal || e.target.closest("[data-uni-close]")) closeModal();
+  };
+
+  const inp = modal.querySelector("#dp-uni-url-inp");
+  const prev = modal.querySelector("#dp-uni-url-prev");
+  const err = modal.querySelector("#dp-uni-url-err");
+  const voBtn = modal.querySelector("#dp-uni-vo-toggle");
+  const okBtn = modal.querySelector("#dp-uni-url-ok");
+
+  voBtn?.addEventListener("click", () => {
+    viewOnce = !viewOnce;
+    voBtn.classList.toggle("active", viewOnce);
+  });
+
+  inp?.addEventListener("input", () => {
+    const val = inp.value.trim();
+    if (err) err.hidden = true;
+    if (!val || !/^https?:\/\//i.test(val)) {
+      if (prev) {
+        prev.hidden = true;
+        prev.innerHTML = "";
+      }
+      return;
+    }
+    if (prev) {
+      prev.hidden = false;
+      const vid = isVideoUrl(val);
+      prev.innerHTML = vid
+        ? `<video src="${val}" muted playsinline controls></video>`
+        : `<img src="${val}" alt="Vista previa" onerror="this.parentElement.innerHTML='<span style=font-size:11px;color:#888>No se pudo previsualizar el enlace</span>'" />`;
+    }
+  });
+
+  const submit = () => {
+    const val = String(inp?.value || "").trim();
+    if (!val || !/^https?:\/\//i.test(val)) {
+      if (err) {
+        err.textContent = "Introduce un enlace válido que empiece por http:// o https://";
+        err.hidden = false;
+      }
+      return;
+    }
+    const vid = isVideoUrl(val);
+    closeModal();
+    onConfirm(val, { isVideo: vid, viewOnce });
+  };
+
+  okBtn?.addEventListener("click", submit);
+  inp?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      submit();
+    }
+  });
+  setTimeout(() => inp?.focus(), 30);
 };

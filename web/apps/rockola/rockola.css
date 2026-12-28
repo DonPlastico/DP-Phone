@@ -1,0 +1,795 @@
+/* ==========================================
+   DP-PHONE · APP ROCKOLA (iFruit OS Sharp Monochrome · DP-Boombox_v2)
+   ========================================== */
+
+.music-app {
+  position: absolute;
+  inset: var(--desktop-status-height) 0 0 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(circle at 50% 0%, #141418 0%, #0a0a0d 100%);
+  color: #f4f4f7;
+  font-family: inherit;
+  overflow: hidden;
+}
+
+.music-app[hidden] {
+  display: none !important;
+}
+
+.rk-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.rk-eyebrow {
+  display: block;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.46);
+}
+
+.rk-chip {
+  display: inline-flex;
+  align-items: center;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  color: rgba(255, 255, 255, 0.86);
+}
+
+/* Topbar */
+.rk-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 22px;
+  min-height: 60px;
+  box-sizing: border-box;
+  background: rgba(26, 26, 30, 0.9);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.11);
+  flex-shrink: 0;
+}
+
+.rk-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rk-brand-ico {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 4px;
+  color: #ffffff;
+}
+
+.rk-brand-ico svg {
+  width: 17px;
+  height: 17px;
+}
+
+.rk-brand h2 {
+  margin: 2px 0 0;
+  font-size: 15.5px;
+  font-weight: 800;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rk-device-switcher {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: #0d0d11;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
+  padding: 3px;
+}
+
+.rk-dev-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 6px 10px;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.rk-dev-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+.rk-dev-btn.is-active {
+  background: #ffffff;
+  color: #0a0a0d;
+}
+
+.rk-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rk-feedback {
+  padding: 7px 18px;
+  background: rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+/* Buttons & Inputs */
+.rk-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #17171c;
+  color: #f4f4f7;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rk-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+.rk-btn:hover {
+  background: #222229;
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.rk-btn-primary {
+  background: #ffffff;
+  color: #0a0a0d;
+  border-color: #ffffff;
+}
+
+.rk-btn-primary:hover {
+  background: #e6e6ec;
+}
+
+.rk-btn-sm {
+  padding: 5px 9px;
+  font-size: 11px;
+}
+
+.rk-icon-btn {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.rk-icon-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+.rk-input {
+  width: 100%;
+  background: #0d0d11;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 3px;
+  color: #ffffff;
+  font-size: 12px;
+  padding: 8px 10px;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.rk-input:focus {
+  border-color: rgba(255, 255, 255, 0.44);
+}
+
+/* 3-Column Tri-Fold Workspace */
+.rk-workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 245px minmax(0, 1fr) 295px;
+  overflow: hidden;
+}
+
+/* Left Sidebar */
+.rk-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(12, 12, 16, 0.78);
+  min-height: 0;
+}
+
+.rk-side-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rk-side-playlists {
+  flex: 1;
+  min-height: 0;
+}
+
+.rk-side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.rk-pl-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rk-nav-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 3px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.025);
+  color: rgba(255, 255, 255, 0.76);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rk-nav-item svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.rk-nav-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+}
+
+.rk-nav-item.is-active {
+  background: #ffffff;
+  color: #0a0a0d;
+  font-weight: 700;
+}
+
+.rk-nav-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rk-nav-count {
+  margin-left: auto;
+  font-size: 10px;
+  opacity: 0.7;
+}
+
+.rk-side-empty {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.44);
+  padding: 10px 6px;
+}
+
+.rk-side-note {
+  margin-top: auto;
+  padding: 10px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.54);
+  line-height: 1.45;
+}
+
+.rk-side-note strong {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+/* Center Content */
+.rk-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.rk-content-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rk-content-head h3 {
+  margin: 2px 0 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rk-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rk-quick-url-bar {
+  display: flex;
+  gap: 8px;
+}
+
+.rk-radio-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.rk-radio-card {
+  text-align: left;
+  background: #131318;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 3px;
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.rk-radio-card:hover {
+  background: #191920;
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.rk-radio-card.is-playing {
+  background: #1c1c24;
+  border-color: #ffffff;
+}
+
+.rk-radio-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.rk-radio-ico {
+  color: rgba(255, 255, 255, 0.45);
+  display: flex;
+}
+
+.rk-radio-ico svg {
+  width: 14px;
+  height: 14px;
+}
+
+.rk-radio-name {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.rk-radio-author {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.54);
+}
+
+/* Playlist tracks */
+.rk-tracks-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rk-track-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 3px;
+  background: #131318;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+}
+
+.rk-track-row:hover {
+  background: #191920;
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.rk-track-row.is-playing {
+  border-color: #ffffff;
+  background: #1c1c24;
+}
+
+.rk-track-thumb {
+  width: 42px;
+  height: 42px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: #0d0d11;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.rk-track-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: grayscale(0.4);
+}
+
+.rk-track-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.rk-track-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rk-track-sub {
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.5);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rk-track-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Right Player Deck */
+.rk-player-col {
+  padding: 14px;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(12, 12, 16, 0.78);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.rk-deck-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: #131318;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
+  padding: 13px;
+}
+
+.rk-artwork {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 2px;
+  overflow: hidden;
+  background: #0a0a0e;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rk-artwork img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: grayscale(0.35) contrast(1.08);
+}
+
+.rk-artwork-placeholder svg {
+  width: 34px;
+  height: 34px;
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.rk-artwork-live-tag {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 7px;
+  border-radius: 2px;
+  background: rgba(10, 10, 14, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #ffffff;
+}
+
+.rk-now-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rk-now-meta strong {
+  font-size: 14px;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rk-now-meta span {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.55);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rk-controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.rk-ctrl-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: #0d0d11;
+  color: rgba(255, 255, 255, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.rk-ctrl-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.rk-ctrl-btn.is-on,
+.rk-ctrl-btn:hover {
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+.rk-ctrl-play {
+  flex: 1;
+  height: 36px;
+  border-radius: 3px;
+  border: 1px solid #ffffff;
+  background: #ffffff;
+  color: #0a0a0d;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.rk-vol-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rk-vol-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.rk-vol-head strong {
+  font-size: 11.5px;
+  color: #ffffff;
+}
+
+.rk-slider {
+  width: 100%;
+  accent-color: #ffffff;
+  cursor: pointer;
+}
+
+.rk-device-info-box {
+  margin-top: auto;
+  padding: 9px 10px;
+  border-radius: 2px;
+  background: #0d0d11;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.56);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rk-device-info-box strong {
+  color: #ffffff;
+}
+
+/* Monochrome Equalizer */
+.rk-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+
+.rk-eq i {
+  display: block;
+  width: 2.5px;
+  background: #ffffff;
+  animation: rkBar 0.9s ease-in-out infinite;
+}
+
+.rk-eq i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.rk-eq i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes rkBar {
+  0%, 100% { height: 4px; }
+  50% { height: 12px; }
+}
+
+/* Empty & Modal */
+.rk-empty-box {
+  padding: 28px 18px;
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+}
+
+.rk-empty-ico {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  background: #17171c;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.rk-empty-box p {
+  margin: 0;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.55);
+  max-width: 340px;
+}
+
+.rk-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 40;
+}
+
+.rk-modal {
+  width: 400px;
+  max-width: 92%;
+  background: #141418;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.rk-modal-head,
+.rk-modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.rk-modal-foot {
+  border-bottom: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.rk-modal-head h4 {
+  margin: 0;
+  font-size: 13.5px;
+  color: #ffffff;
+}
+
+.rk-modal-body {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rk-modal-body label {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.54);
+}
+
+.rk-hint {
+  margin: 6px 0 0;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.5);
+  line-height: 1.4;
+}

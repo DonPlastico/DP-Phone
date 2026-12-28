@@ -15,12 +15,15 @@
   if (!gallery_app_root) throw new Error("Missing HTML root #gallery-app");
   gallery_app_root.innerHTML = [
     "          <header class=\"gallery-header\">",
-    "            <div class=\"gallery-title-group\">",
-    "              <span class=\"gallery-eyebrow\">IFRUIT OS · MULTIMEDIA STUDIO</span>",
-    "              <div class=\"gallery-title-row\">",
-    "                <h2>Galería</h2>",
-    "                <span class=\"gallery-count-pill\" id=\"gallery-total-count\">0 elementos</span>",
-    "                <span class=\"gallery-mode-chip\" id=\"gallery-active-mode-chip\">RECIENTES</span>",
+    "            <div class=\"gallery-brand-wrap\" style=\"display:flex;align-items:center;gap:12px;\">",
+    "              <div class=\"dp-app-brand-badge\" data-iconify=\"photo\"></div>",
+    "              <div class=\"gallery-title-group\">",
+    "                <span class=\"gallery-eyebrow\">IFRUIT OS · MULTIMEDIA STUDIO</span>",
+    "                <div class=\"gallery-title-row\">",
+    "                  <h2>Galería</h2>",
+    "                  <span class=\"gallery-count-pill\" id=\"gallery-total-count\">0 elementos</span>",
+    "                  <span class=\"gallery-mode-chip\" id=\"gallery-active-mode-chip\">CALENDARIO</span>",
+    "                </div>",
     "              </div>",
     "            </div>",
     "",
@@ -108,27 +111,20 @@
     "                </button>",
     "              </div>",
     "",
-    "              <!-- Botones de agrupación / vista (Todas juntas / Por fechas / Álbumes) -->",
+    "              <!-- Botones de agrupación / vista (Por Calendario / Álbumes) -->",
     "              <div class=\"gallery-view-switch\" role=\"group\" aria-label=\"Modo de agrupación\">",
     "                <button",
     "                  type=\"button\"",
     "                  class=\"gallery-view-btn active\"",
-    "                  data-gallery-view=\"flat\"",
-    "                  title=\"Todas juntas\">",
-    "                  <span class=\"ui-icon\" data-iconify=\"photo\"></span>",
-    "                </button>",
-    "                <button",
-    "                  type=\"button\"",
-    "                  class=\"gallery-view-btn\"",
     "                  data-gallery-view=\"dates\"",
-    "                  title=\"Ordenar por fechas\">",
+    "                  title=\"Por calendario\">",
     "                  <span class=\"ui-icon\" data-iconify=\"calendar\"></span>",
     "                </button>",
     "                <button",
     "                  type=\"button\"",
     "                  class=\"gallery-view-btn\"",
     "                  data-gallery-view=\"albums\"",
-    "                  title=\"Álbumes y carpetas\">",
+    "                  title=\"Álbumes y carpetas compartidas\">",
     "                  <span class=\"ui-icon\" data-iconify=\"folder\"></span>",
     "                </button>",
     "              </div>",
@@ -251,6 +247,86 @@
     "                </button>",
     "              </div>",
     "              <div class=\"gallery-add-album-list\" id=\"gallery-add-album-list\"></div>",
+    "            </div>",
+    "",
+    "            <div class=\"gallery-info-popover\" id=\"gallery-info-popover\" hidden>",
+    "              <div class=\"gallery-popover-header\">",
+    "                <strong>Metadatos del archivo</strong>",
+    "                <button",
+    "                  type=\"button\"",
+    "                  class=\"gallery-popover-close\"",
+    "                  id=\"gallery-info-close\"",
+    "                  title=\"Cerrar\">",
+    "                  <span class=\"ui-icon\" data-iconify=\"x\"></span>",
+    "                </button>",
+    "              </div>",
+    "              <div class=\"gallery-info-list\" id=\"gallery-info-list\"></div>",
+    "            </div>",
+    "",
+    "            <div class=\"gallery-share-popover\" id=\"gallery-share-media-popover\" hidden>",
+    "              <div class=\"gallery-popover-header\">",
+    "                <strong>Compartir archivo</strong>",
+    "                <button type=\"button\" class=\"gallery-popover-close\" id=\"gallery-share-media-close\" title=\"Cerrar\">",
+    "                  <span class=\"ui-icon\" data-iconify=\"x\"></span>",
+    "                </button>",
+    "              </div>",
+    "              <div class=\"gallery-share-body\">",
+    "                <div class=\"gallery-share-row\">",
+    "                  <input type=\"text\" id=\"gallery-share-sim-input\" class=\"gallery-share-input\" placeholder=\"Número SIM (ej. 555-0192)\" autocomplete=\"off\" />",
+    "                  <button type=\"button\" class=\"gallery-edit-tool-btn\" id=\"gallery-share-sim-send\" style=\"padding:0 10px;\">Enviar</button>",
+    "                </div>",
+    "                <div class=\"gallery-share-contacts\" id=\"gallery-share-contacts-list\"></div>",
+    "                <button type=\"button\" class=\"gallery-edit-tool-btn\" id=\"gallery-share-copy-link\">Copiar enlace directo</button>",
+    "              </div>",
+    "            </div>",
+    "",
+    "            <div class=\"gallery-edit-popover\" id=\"gallery-edit-popover\" hidden>",
+    "              <div class=\"gallery-popover-header\">",
+    "                <strong id=\"ge-title\">Editar archivo</strong>",
+    "                <button type=\"button\" class=\"gallery-popover-close\" id=\"gallery-edit-close\" title=\"Cerrar\">",
+    "                  <span class=\"ui-icon\" data-iconify=\"x\"></span>",
+    "                </button>",
+    "              </div>",
+    "              <div class=\"gallery-edit-body\">",
+    "                <div class=\"gallery-edit-presets\" id=\"gallery-edit-presets\">",
+    "                  <button type=\"button\" class=\"gallery-edit-preset active\" data-edit-preset=\"original\">Original</button>",
+    "                  <button type=\"button\" class=\"gallery-edit-preset\" data-edit-preset=\"bw\">B&amp;N</button>",
+    "                  <button type=\"button\" class=\"gallery-edit-preset\" data-edit-preset=\"contrast\">Contraste</button>",
+    "                  <button type=\"button\" class=\"gallery-edit-preset\" data-edit-preset=\"cinema\">Cine</button>",
+    "                  <button type=\"button\" class=\"gallery-edit-preset\" data-edit-preset=\"sepia\">Sepia</button>",
+    "                </div>",
+    "                <div class=\"gallery-edit-slider-row\">",
+    "                  <div class=\"gallery-edit-slider-head\"><span>Brillo</span><span id=\"ge-val-bright\">100%</span></div>",
+    "                  <input type=\"range\" id=\"ge-bright\" min=\"50\" max=\"160\" value=\"100\" />",
+    "                </div>",
+    "                <div class=\"gallery-edit-slider-row\">",
+    "                  <div class=\"gallery-edit-slider-head\"><span>Contraste</span><span id=\"ge-val-contrast\">100%</span></div>",
+    "                  <input type=\"range\" id=\"ge-contrast\" min=\"50\" max=\"180\" value=\"100\" />",
+    "                </div>",
+    "                <div class=\"gallery-edit-slider-row\">",
+    "                  <div class=\"gallery-edit-slider-head\"><span>Saturación</span><span id=\"ge-val-sat\">100%</span></div>",
+    "                  <input type=\"range\" id=\"ge-sat\" min=\"0\" max=\"180\" value=\"100\" />",
+    "                </div>",
+    "                <div class=\"gallery-edit-tools-row\">",
+    "                  <button type=\"button\" class=\"gallery-edit-tool-btn\" id=\"ge-rotate\">Rotar 90°</button>",
+    "                  <button type=\"button\" class=\"gallery-edit-tool-btn\" id=\"ge-rotate-180\">Girar 180°</button>",
+    "                  <button type=\"button\" class=\"gallery-edit-tool-btn\" id=\"ge-flip\">Espejo H</button>",
+    "                  <button type=\"button\" class=\"gallery-edit-tool-btn\" id=\"ge-flip-v\">Espejo V</button>",
+    "                  <button type=\"button\" class=\"gallery-edit-tool-btn\" id=\"ge-reset\">Restablecer</button>",
+    "                </div>",
+    "                <div class=\"ge-video-trim-section\" id=\"ge-video-trim-section\" hidden>",
+    "                  <div class=\"ge-trim-head\">",
+    "                    <span>Cortar vídeo en fragmentos</span>",
+    "                    <strong id=\"ge-vid-duration\">0.0s</strong>",
+    "                  </div>",
+    "                  <div class=\"ge-trim-actions\">",
+    "                    <button type=\"button\" class=\"gallery-edit-tool-btn\" id=\"ge-add-segment\">+ Fragmento</button>",
+    "                    <button type=\"button\" class=\"gallery-edit-tool-btn\" id=\"ge-auto-4s\">Dividir en 4s (Historias)</button>",
+    "                  </div>",
+    "                  <div class=\"ge-segments-list\" id=\"ge-segments-list\"></div>",
+    "                </div>",
+    "                <button type=\"button\" class=\"gallery-edit-save-btn\" id=\"ge-save\">Guardar copia editada</button>",
+    "              </div>",
     "            </div>",
     "",
     "            <div class=\"gallery-viewer-stage\" id=\"gallery-viewer-stage\"></div>",
@@ -439,14 +515,16 @@
 });
 
 let galleryAlbums = [];
+let galleryPendingInvites = [];
 let galleryActiveAlbumId = null;
 let galleryFilteredList = [];
 let galleryCurrentIndex = -1;
 let galleryFilter = "all"; // "all" | "photo" | "video" | "favorites"
-let galleryViewMode = "flat"; // "flat" | "dates" | "albums"
+let galleryViewMode = "dates"; // "dates" | "albums"
 let galleryLayoutMode = "mosaic"; // "uniform" | "mosaic"
 let gallerySortOrder = "newest"; // "newest" | "oldest"
 let gallerySearchQuery = "";
+let galleryEditState = { bright: 100, contrast: 100, sat: 100, gray: 0, sepia: 0, rotate: 0, flipH: false };
 
 let editingAlbumId = null;
 let selectedAlbumColor = "#e5a93c";
@@ -483,6 +561,24 @@ const galleryFullscreenStageEl = document.getElementById("gallery-fullscreen-sta
 
 function isItemFavorite(item) {
   return item?.is_favorite === true || item?.is_favorite === 1 || item?.is_favorite === "1";
+}
+
+function parseGalleryMetadata(item) {
+  if (!item || !item.metadata) return null;
+  if (typeof item.metadata === "object") return item.metadata;
+  try {
+    return JSON.parse(String(item.metadata));
+  } catch (_) {
+    return null;
+  }
+}
+
+function formatBytesHuman(bytes) {
+  const n = Number(bytes) || 0;
+  if (n <= 0) return "—";
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 function parseGalleryDate(rawDate) {
@@ -1004,12 +1100,20 @@ function openGalleryViewerByIndex(index) {
   if (!galleryViewerEl || !galleryViewerStageEl) return;
 
   document.getElementById("gallery-add-album-popover")?.setAttribute("hidden", "");
+  document.getElementById("gallery-info-popover")?.setAttribute("hidden", "");
 
   const rawUrl = String(itemData.image_url || "").trim();
   const video = isVideoUrl(rawUrl);
+  const meta = parseGalleryMetadata(itemData);
 
   if (galleryViewerTypeEl) {
-    galleryViewerTypeEl.textContent = video ? "Vídeo" : "Foto";
+    if (meta?.type === "screenshot") {
+      galleryViewerTypeEl.textContent = meta.appName
+        ? `Captura · ${meta.appName}`
+        : "Captura de pantalla";
+    } else {
+      galleryViewerTypeEl.textContent = video ? "Vídeo" : "Foto";
+    }
   }
   if (galleryViewerDateEl) {
     galleryViewerDateEl.textContent = formatGalleryTimestamp(itemData.date);
@@ -1043,6 +1147,7 @@ function openGalleryViewer(itemData) {
 function closeGalleryViewer() {
   closeGalleryFullscreen();
   document.getElementById("gallery-add-album-popover")?.setAttribute("hidden", "");
+  document.getElementById("gallery-info-popover")?.setAttribute("hidden", "");
   if (!galleryViewerEl) return;
   galleryViewerStageEl?.querySelectorAll("video").forEach((v) => {
     v.pause();
@@ -1303,14 +1408,16 @@ async function loadGallery() {
     galleryGroupsEl.innerHTML = `<div class="gallery-empty"><p>Cargando archivos…</p></div>`;
   }
   try {
-    const [photos, albums] = await Promise.all([
+    const [photos, albums, pendingInv] = await Promise.all([
       nui("getGalleryPhotos", { imei: window.PhoneData?.imei }),
       nui("getGalleryAlbums", { imei: window.PhoneData?.imei }),
+      nui("getPendingAlbumInvites", { imei: window.PhoneData?.imei }),
     ]);
     const rawPhotos = Array.isArray(photos) ? photos : [];
     cameraPhotos = rawPhotos;
     window.DPPhoneGalleryDbCache = rawPhotos;
     galleryAlbums = Array.isArray(albums) ? albums : [];
+    galleryPendingInvites = Array.isArray(pendingInv) ? pendingInv : [];
     renderGallery();
   } catch (e) {
     console.error("Error al cargar galería:", e);
@@ -1530,7 +1637,9 @@ function renderGallery() {
     }
 
     const customAlbums = galleryAlbums.filter((a) => !a.is_default);
-    const totalFoldersCount = 1 + customAlbums.length;
+    const sharedAlbumsCount = customAlbums.filter(
+      (a) => a.shared_from || a.is_collaborative === true || Number(a.is_collaborative) === 1,
+    ).length;
 
     const buildCoverStripHtml = (itemsList) => {
       const slots = [0, 1, 2].map((sIdx) => {
@@ -1551,11 +1660,11 @@ function renderGallery() {
     toolbar.innerHTML = `
         <div class="gallery-albums-heading-group">
           <div>
-            <div class="gallery-eyebrow">ORGANIZACIÓN · CARPETAS Y ÁLBUMES</div>
+            <div class="gallery-eyebrow">ORGANIZACIÓN · ÁLBUMES Y CARPETAS COMPARTIDAS</div>
             <div class="gallery-albums-sub-row">
               <span class="gallery-albums-heading">Álbumes y Carpetas</span>
-              <span class="gallery-album-summary-chip">${totalFoldersCount} ${totalFoldersCount === 1 ? "CARPETA" : "CARPETAS"}</span>
-              <span class="gallery-album-summary-chip">${customAlbums.length} ${customAlbums.length === 1 ? "ÁLBUM PERSONAL" : "ÁLBUMES PERSONALES"}</span>
+              <span class="gallery-album-summary-chip">${customAlbums.length} ${customAlbums.length === 1 ? "ÁLBUM" : "ÁLBUMES"}</span>
+              <span class="gallery-album-summary-chip">${sharedAlbumsCount} ${sharedAlbumsCount === 1 ? "COMPARTIDO" : "COMPARTIDOS"}</span>
             </div>
           </div>
         </div>
@@ -1565,34 +1674,52 @@ function renderGallery() {
         </button>`;
     galleryGroupsEl.appendChild(toolbar);
 
+    if (galleryPendingInvites.length) {
+      const invWrap = document.createElement("div");
+      invWrap.className = "gallery-pending-invites-bar";
+      galleryPendingInvites.forEach((inv) => {
+        const row = document.createElement("div");
+        row.className = "gallery-pending-invite-card";
+        row.innerHTML = `
+          <div class="gallery-pending-invite-info">
+            <strong>Invitación de carpeta compartida · ${esc(inv.title)}</strong>
+            <span>De ${esc(inv.fromName || "Contacto")} · ${inv.mode === "collab" ? "Colaborativo (sincronizado)" : "Copia"} · ${Number(inv.count) || 0} archivos</span>
+          </div>
+          <div class="gallery-pending-invite-actions">
+            <button type="button" class="gallery-btn-secondary" data-inv-decline="${inv.inviteId}">Rechazar</button>
+            <button type="button" class="gallery-create-album-btn" data-inv-accept="${inv.inviteId}">Aceptar</button>
+          </div>`;
+        row.querySelector(`[data-inv-decline="${inv.inviteId}"]`)?.addEventListener("click", async () => {
+          await nui("respondGalleryAlbumInvite", { inviteId: Number(inv.inviteId), accept: false });
+          galleryPendingInvites = galleryPendingInvites.filter((x) => x.inviteId !== inv.inviteId);
+          renderGallery();
+        });
+        row.querySelector(`[data-inv-accept="${inv.inviteId}"]`)?.addEventListener("click", async () => {
+          const res = await nui("respondGalleryAlbumInvite", { inviteId: Number(inv.inviteId), accept: true });
+          if (res && res.ok) {
+            await loadGallery();
+            showNotification({
+              appName: "Galería",
+              icon: "folder",
+              title: "Carpeta compartida añadida",
+              message: `Se añadió "${inv.title}" a tus álbumes.`,
+            });
+          }
+        });
+        invWrap.appendChild(row);
+      });
+      galleryGroupsEl.appendChild(invWrap);
+    }
+
     const foldersGrid = document.createElement("div");
     foldersGrid.className = "gallery-folders-grid";
 
-    const defaultCard = document.createElement("div");
-    defaultCard.className = "gallery-folder-card";
-    defaultCard.style.setProperty("--folder-color", "#ffffff");
-    defaultCard.innerHTML = `
-        ${buildCoverStripHtml(filtered)}
-        <div class="gallery-folder-body">
-          <button type="button" class="gallery-folder-open-area">
-            <div class="gallery-folder-top">
-              <span class="gallery-folder-icon-wrap"><span class="ui-icon" data-iconify="folder"></span></span>
-              <span class="gallery-folder-count-pill">${filtered.length} ${filtered.length === 1 ? "ARCHIVO" : "ARCHIVOS"}</span>
-            </div>
-            <div class="gallery-folder-title">CARPETA POR DEFAULT</div>
-            <p class="gallery-folder-desc">Todas las fotos y vídeos capturados en el dispositivo.</p>
-            <div class="gallery-folder-badges"><span class="gallery-folder-tag">SISTEMA · PRINCIPAL</span></div>
-          </button>
-        </div>`;
-    defaultCard
-      .querySelectorAll(".gallery-folder-open-area, .gallery-folder-cover")
-      .forEach((el) => {
-        el.addEventListener("click", () => {
-          galleryActiveAlbumId = "default";
-          renderGallery();
-        });
-      });
-    foldersGrid.appendChild(defaultCard);
+    if (!customAlbums.length) {
+      galleryGroupsEl.insertAdjacentHTML(
+        "beforeend",
+        `<div class="gallery-empty"><span class="ui-icon" data-iconify="folder"></span><p>Aún no has creado ningún álbum ni recibido carpetas compartidas. Pulsa <strong>Crear álbum</strong> para empezar.</p></div>`,
+      );
+    }
 
     customAlbums.forEach((alb) => {
       const ids = Array.isArray(alb.media_ids) ? alb.media_ids.map(Number) : [];
@@ -1872,7 +1999,7 @@ setTimeout(() => {
   });
 
   document.querySelectorAll("[data-viewer-action]").forEach((btn) => {
-    btn.addEventListener("click", (e) => {
+    btn.addEventListener("click", async (e) => {
       e.stopPropagation();
       const act = btn.dataset.viewerAction;
       if (act === "add-to-album") {
@@ -1888,27 +2015,565 @@ setTimeout(() => {
         toggleFavoriteCurrentItem();
         return;
       }
-      const labels = {
-        share: "Compartir",
-        edit: "Editar",
-        wallpaper: "Establecer fondo de pantalla",
-        copy: "Copiar al portapapeles",
-        info: "Información",
-        delete: "Eliminar",
+      if (act === "info") {
+        const pop = document.getElementById("gallery-info-popover");
+        const listEl = document.getElementById("gallery-info-list");
+        const itemData = galleryFilteredList[galleryCurrentIndex];
+        if (!pop || !listEl || !itemData) return;
+        document.getElementById("gallery-add-album-popover")?.setAttribute("hidden", "");
+        if (!pop.hidden) {
+          pop.hidden = true;
+          return;
+        }
+        const meta = parseGalleryMetadata(itemData);
+        const isVid = isVideoUrl(itemData.image_url);
+        const isShot = meta?.type === "screenshot";
+        const rows = [
+          ["Tipo", isShot ? "Captura de pantalla" : isVid ? "Vídeo" : "Foto"],
+          ["Origen", meta?.appName || (isShot ? "Pantalla" : "Cámara iFruit")],
+          ["Fecha", formatGalleryTimestamp(itemData.date)],
+          [
+            "Resolución",
+            meta?.width && meta?.height ? `${meta.width} × ${meta.height} px` : "Estándar",
+          ],
+          [
+            "Formato",
+            meta?.format
+              ? `${meta.format}${meta.sizeBytes ? ` · ${formatBytesHuman(meta.sizeBytes)}` : ""}`
+              : isVid
+                ? "WEBM / MP4"
+                : "WEBP / PNG",
+          ],
+          ["Dispositivo", meta?.device || "iFruit Tri-Fold"],
+        ];
+        listEl.innerHTML = rows
+          .map(
+            ([label, value]) =>
+              `<div class="gallery-info-row"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`,
+          )
+          .join("");
+        pop.hidden = false;
+        renderCameraIcons();
+        return;
+      }
+      const closeAllViewerPopovers = () => {
+        document.getElementById("gallery-add-album-popover")?.setAttribute("hidden", "");
+        document.getElementById("gallery-info-popover")?.setAttribute("hidden", "");
+        document.getElementById("gallery-share-media-popover")?.setAttribute("hidden", "");
+        document.getElementById("gallery-edit-popover")?.setAttribute("hidden", "");
       };
-      const actionName = labels[act] || "Acción";
+
+      const itemData = galleryFilteredList[galleryCurrentIndex];
+      if (!itemData) return;
+
+      if (act === "copy") {
+        closeAllViewerPopovers();
+        if (typeof window.dpCopyToClipboard === "function") {
+          window.dpCopyToClipboard(String(itemData.image_url || ""));
+        }
+        const prevTitle = btn.title;
+        btn.title = "Copiado ✓";
+        btn.classList.add("active");
+        setTimeout(() => {
+          btn.title = prevTitle;
+          btn.classList.remove("active");
+        }, 1400);
+        return;
+      }
+
+      if (act === "wallpaper") {
+        closeAllViewerPopovers();
+        if (isVideoUrl(itemData.image_url)) {
+          showNotification({
+            appName: "Galería",
+            icon: "alert-triangle",
+            title: "No compatible",
+            message: "Solo las fotografías pueden establecerse como fondo de pantalla.",
+          });
+          return;
+        }
+        const url = String(itemData.image_url || "");
+        const desk = document.getElementById("desktop-screen");
+        if (desk) desk.style.backgroundImage = `url("${url}")`;
+        const wallpaperData = { type: "custom", url };
+        try {
+          localStorage.setItem("dpPhone.activeWallpaper", JSON.stringify(wallpaperData));
+        } catch {}
+        if (window.PhoneData && window.PhoneData.imei) {
+          if (!window.PhoneData.hardware) window.PhoneData.hardware = {};
+          if (!window.PhoneData.hardware.settings) window.PhoneData.hardware.settings = {};
+          window.PhoneData.hardware.settings.wallpaper = wallpaperData;
+          if (typeof persistHardware === "function") persistHardware();
+        }
+        showNotification({
+          appName: "Galería",
+          icon: "check",
+          title: "Fondo actualizado",
+          message: "La fotografía se ha establecido como fondo de pantalla.",
+        });
+        return;
+      }
+
+      if (act === "delete") {
+        closeAllViewerPopovers();
+        const delId = Number(itemData.id);
+        const res = await nui("deleteGalleryPhoto", { mediaId: delId });
+        if (res && res.ok !== false) {
+          cameraPhotos = cameraPhotos.filter((p) => Number(p.id) !== delId);
+          window.DPPhoneGalleryDbCache = cameraPhotos;
+          galleryAlbums.forEach((a) => {
+            if (Array.isArray(a.media_ids)) {
+              a.media_ids = a.media_ids.filter((mid) => Number(mid) !== delId);
+            }
+          });
+          renderGallery();
+          if (galleryFilteredList.length === 0) {
+            closeGalleryViewer();
+          } else {
+            const nextIdx = Math.min(galleryCurrentIndex, galleryFilteredList.length - 1);
+            openGalleryViewer(galleryFilteredList[nextIdx]);
+          }
+          showNotification({
+            appName: "Galería",
+            icon: "trash",
+            title: "Archivo eliminado",
+            message: "Se ha eliminado de tu galería permanentemente.",
+          });
+        }
+        return;
+      }
+
+      if (act === "share") {
+        const pop = document.getElementById("gallery-share-media-popover");
+        const wasOpen = pop && !pop.hidden;
+        closeAllViewerPopovers();
+        if (!pop || wasOpen) return;
+        const listEl = document.getElementById("gallery-share-contacts-list");
+        if (listEl) {
+          listEl.innerHTML = `<div style="font-size:11px;color:rgba(255,255,255,0.5);padding:6px;">Cargando contactos…</div>`;
+          const contacts = await nui("getContacts", { sim: window.PhoneData?.sim_number });
+          const cList = Array.isArray(contacts) ? contacts : [];
+          if (!cList.length) {
+            listEl.innerHTML = `<div style="font-size:11px;color:rgba(255,255,255,0.5);padding:6px;">Sin contactos guardados. Introduce un número arriba.</div>`;
+          } else {
+            listEl.innerHTML = cList
+              .slice(0, 12)
+              .map(
+                (c) =>
+                  `<button type="button" class="gallery-share-contact-btn" data-share-to-sim="${esc(c.number || c.phone_number || "")}">
+                    <strong>${esc(c.name || "Contacto")}</strong>
+                    <span>${esc(c.number || c.phone_number || "")}</span>
+                  </button>`,
+              )
+              .join("");
+          }
+        }
+        pop.hidden = false;
+        renderCameraIcons();
+        return;
+      }
+
+      if (act === "edit") {
+        const pop = document.getElementById("gallery-edit-popover");
+        const wasOpen = pop && !pop.hidden;
+        closeAllViewerPopovers();
+        if (!pop || wasOpen) return;
+        const isVid = isVideoUrl(String(itemData.image_url || "").split("#dp_clip=")[0]);
+        const stageVid = galleryViewerStageEl?.querySelector("video");
+        const vidDur = isVid && stageVid && Number.isFinite(stageVid.duration) && stageVid.duration > 0
+          ? Number(stageVid.duration.toFixed(1))
+          : 12.0;
+
+        galleryEditState = {
+          isVideo: isVid,
+          bright: 100,
+          contrast: 100,
+          sat: 100,
+          gray: 0,
+          sepia: 0,
+          rotate: 0,
+          flipH: false,
+          flipV: false,
+          videoDuration: vidDur,
+          segments: isVid ? [{ start: 0, end: Math.min(4, vidDur) }] : [],
+        };
+
+        const titleEl = document.getElementById("ge-title");
+        if (titleEl) titleEl.textContent = isVid ? "Editar y cortar vídeo" : "Editar fotografía";
+        const trimSec = document.getElementById("ge-video-trim-section");
+        if (trimSec) trimSec.hidden = !isVid;
+        const durEl = document.getElementById("ge-vid-duration");
+        if (durEl) durEl.textContent = `Duración: ${vidDur.toFixed(1)}s`;
+        const saveBtnEl = document.getElementById("ge-save");
+        if (saveBtnEl) saveBtnEl.textContent = isVid ? "Guardar fragmentos en Galería" : "Guardar copia editada";
+
+        const renderVideoSegments = () => {
+          const segList = document.getElementById("ge-segments-list");
+          if (!segList || !galleryEditState.isVideo) return;
+          segList.innerHTML = (galleryEditState.segments || [])
+            .map((seg, idx) => {
+              const dur = Math.max(0, Number(seg.end) - Number(seg.start)).toFixed(1);
+              return `
+                <div class="ge-seg-row" data-seg-idx="${idx}">
+                  <span class="ge-seg-num">#${idx + 1}</span>
+                  <label>Inicio<input type="number" class="ge-seg-inp" data-seg-field="start" data-seg-idx="${idx}" min="0" max="${galleryEditState.videoDuration}" step="0.5" value="${seg.start}" /></label>
+                  <label>Fin<input type="number" class="ge-seg-inp" data-seg-field="end" data-seg-idx="${idx}" min="0.5" max="${galleryEditState.videoDuration}" step="0.5" value="${seg.end}" /></label>
+                  <span class="ge-seg-dur">${dur}s</span>
+                  <button type="button" class="ge-seg-btn" data-seg-preview="${idx}" title="Previsualizar">▶</button>
+                  ${galleryEditState.segments.length > 1 ? `<button type="button" class="ge-seg-btn" data-seg-del="${idx}" title="Quitar">×</button>` : ""}
+                </div>
+              `;
+            })
+            .join("");
+        };
+
+        const syncEditInputs = () => {
+          const b = document.getElementById("ge-bright");
+          const c = document.getElementById("ge-contrast");
+          const s = document.getElementById("ge-sat");
+          if (b) b.value = String(galleryEditState.bright);
+          if (c) c.value = String(galleryEditState.contrast);
+          if (s) s.value = String(galleryEditState.sat);
+          const vb = document.getElementById("ge-val-bright");
+          const vc = document.getElementById("ge-val-contrast");
+          const vs = document.getElementById("ge-val-sat");
+          if (vb) vb.textContent = `${galleryEditState.bright}%`;
+          if (vc) vc.textContent = `${galleryEditState.contrast}%`;
+          if (vs) vs.textContent = `${galleryEditState.sat}%`;
+          const stageMedia = galleryViewerStageEl?.querySelector("img, video");
+          if (stageMedia) {
+            stageMedia.style.filter = `brightness(${galleryEditState.bright}%) contrast(${galleryEditState.contrast}%) saturate(${galleryEditState.sat}%) grayscale(${galleryEditState.gray}%) sepia(${galleryEditState.sepia}%)`;
+            stageMedia.style.transform = `rotate(${galleryEditState.rotate}deg) scaleX(${galleryEditState.flipH ? -1 : 1}) scaleY(${galleryEditState.flipV ? -1 : 1})`;
+          }
+          renderVideoSegments();
+        };
+        window.__dpGallerySyncEdit = syncEditInputs;
+        window.__dpGalleryRenderSegments = renderVideoSegments;
+        syncEditInputs();
+        pop.hidden = false;
+        renderCameraIcons();
+        return;
+      }
+    });
+  });
+
+  // Listeners del popover Compartir archivo
+  document.getElementById("gallery-share-media-close")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    document.getElementById("gallery-share-media-popover")?.setAttribute("hidden", "");
+  });
+
+  async function sendCurrentMediaToSim(targetNum) {
+    const itemData = galleryFilteredList[galleryCurrentIndex];
+    const num = String(targetNum || "").trim();
+    if (!itemData || !num) return;
+    const isVid = isVideoUrl(itemData.image_url);
+    const res = await nui("sendMessage", {
+      number: num,
+      message: itemData.image_url,
+      mediaUrl: itemData.image_url,
+      mediaType: isVid ? "video" : "image",
+    });
+    document.getElementById("gallery-share-media-popover")?.setAttribute("hidden", "");
+    showNotification({
+      appName: "Galería",
+      icon: res && res.ok !== false ? "check" : "alert-triangle",
+      title: res && res.ok !== false ? "Archivo compartido" : "No se pudo enviar",
+      message: res && res.ok !== false ? `Enviado por Mensajes a ${num}.` : res?.message || "Comprueba el número de SIM.",
+    });
+  }
+
+  document.getElementById("gallery-share-sim-send")?.addEventListener("click", () => {
+    const num = document.getElementById("gallery-share-sim-input")?.value || "";
+    sendCurrentMediaToSim(num);
+  });
+
+  document.getElementById("gallery-share-contacts-list")?.addEventListener("click", (e) => {
+    const cBtn = e.target.closest("[data-share-to-sim]");
+    if (cBtn) sendCurrentMediaToSim(cBtn.dataset.shareToSim);
+  });
+
+  document.getElementById("gallery-share-copy-link")?.addEventListener("click", () => {
+    const itemData = galleryFilteredList[galleryCurrentIndex];
+    if (itemData && typeof window.dpCopyToClipboard === "function") {
+      window.dpCopyToClipboard(String(itemData.image_url || ""));
+    }
+    document.getElementById("gallery-share-media-popover")?.setAttribute("hidden", "");
+  });
+
+  // Listeners del Editor de Fotografía y Vídeo
+  document.getElementById("gallery-edit-close")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    document.getElementById("gallery-edit-popover")?.setAttribute("hidden", "");
+    const stageMedia = galleryViewerStageEl?.querySelector("img, video");
+    if (stageMedia) {
+      stageMedia.style.filter = "";
+      stageMedia.style.transform = "";
+    }
+  });
+
+  document.getElementById("gallery-edit-presets")?.addEventListener("click", (e) => {
+    const pBtn = e.target.closest("[data-edit-preset]");
+    if (!pBtn) return;
+    const p = pBtn.dataset.editPreset;
+    document.querySelectorAll("#gallery-edit-presets .gallery-edit-preset").forEach((b) => b.classList.toggle("active", b === pBtn));
+    if (p === "original") Object.assign(galleryEditState, { bright: 100, contrast: 100, sat: 100, gray: 0, sepia: 0 });
+    else if (p === "bw") Object.assign(galleryEditState, { bright: 104, contrast: 122, sat: 0, gray: 100, sepia: 0 });
+    else if (p === "contrast") Object.assign(galleryEditState, { bright: 102, contrast: 145, sat: 112, gray: 0, sepia: 0 });
+    else if (p === "cinema") Object.assign(galleryEditState, { bright: 95, contrast: 125, sat: 82, gray: 0, sepia: 14 });
+    else if (p === "sepia") Object.assign(galleryEditState, { bright: 102, contrast: 110, sat: 75, gray: 0, sepia: 70 });
+    window.__dpGallerySyncEdit?.();
+  });
+
+  ["ge-bright", "ge-contrast", "ge-sat"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("input", (e) => {
+      const val = Number(e.target.value) || 100;
+      if (id === "ge-bright") galleryEditState.bright = val;
+      if (id === "ge-contrast") galleryEditState.contrast = val;
+      if (id === "ge-sat") galleryEditState.sat = val;
+      window.__dpGallerySyncEdit?.();
+    });
+  });
+
+  document.getElementById("ge-rotate")?.addEventListener("click", () => {
+    galleryEditState.rotate = (galleryEditState.rotate + 90) % 360;
+    window.__dpGallerySyncEdit?.();
+  });
+
+  document.getElementById("ge-rotate-180")?.addEventListener("click", () => {
+    galleryEditState.rotate = (galleryEditState.rotate + 180) % 360;
+    window.__dpGallerySyncEdit?.();
+  });
+
+  document.getElementById("ge-flip")?.addEventListener("click", () => {
+    galleryEditState.flipH = !galleryEditState.flipH;
+    window.__dpGallerySyncEdit?.();
+  });
+
+  document.getElementById("ge-flip-v")?.addEventListener("click", () => {
+    galleryEditState.flipV = !galleryEditState.flipV;
+    window.__dpGallerySyncEdit?.();
+  });
+
+  document.getElementById("ge-reset")?.addEventListener("click", () => {
+    const isVid = Boolean(galleryEditState.isVideo);
+    const dur = galleryEditState.videoDuration || 12;
+    galleryEditState = {
+      isVideo: isVid,
+      bright: 100,
+      contrast: 100,
+      sat: 100,
+      gray: 0,
+      sepia: 0,
+      rotate: 0,
+      flipH: false,
+      flipV: false,
+      videoDuration: dur,
+      segments: isVid ? [{ start: 0, end: Math.min(4, dur) }] : [],
+    };
+    window.__dpGallerySyncEdit?.();
+  });
+
+  document.getElementById("ge-add-segment")?.addEventListener("click", () => {
+    if (!galleryEditState.isVideo) return;
+    const segs = galleryEditState.segments || [];
+    const lastEnd = segs.length ? Number(segs[segs.length - 1].end) || 0 : 0;
+    const dur = galleryEditState.videoDuration || 12;
+    const nextStart = Math.min(lastEnd, Math.max(0, dur - 1));
+    const nextEnd = Math.min(dur, Number((nextStart + 4).toFixed(1)));
+    segs.push({ start: Number(nextStart.toFixed(1)), end: nextEnd });
+    galleryEditState.segments = segs;
+    window.__dpGalleryRenderSegments?.();
+  });
+
+  document.getElementById("ge-auto-4s")?.addEventListener("click", () => {
+    if (!galleryEditState.isVideo) return;
+    const dur = Math.max(1, galleryEditState.videoDuration || 12);
+    const segs = [];
+    for (let t = 0; t < dur && segs.length < 15; t += 4) {
+      const end = Math.min(dur, Number((t + 4).toFixed(1)));
+      if (end - t >= 0.3) segs.push({ start: Number(t.toFixed(1)), end });
+    }
+    galleryEditState.segments = segs.length ? segs : [{ start: 0, end: Math.min(4, dur) }];
+    window.__dpGalleryRenderSegments?.();
+  });
+
+  document.getElementById("ge-segments-list")?.addEventListener("input", (e) => {
+    const inp = e.target.closest(".ge-seg-inp");
+    if (!inp) return;
+    const idx = Number(inp.dataset.segIdx);
+    const field = inp.dataset.segField;
+    const seg = galleryEditState.segments?.[idx];
+    if (!seg) return;
+    seg[field] = Math.max(0, Math.min(galleryEditState.videoDuration || 600, Number(inp.value) || 0));
+    const durSpan = inp.closest(".ge-seg-row")?.querySelector(".ge-seg-dur");
+    if (durSpan) durSpan.textContent = `${Math.max(0, seg.end - seg.start).toFixed(1)}s`;
+  });
+
+  document.getElementById("ge-segments-list")?.addEventListener("click", (e) => {
+    const delBtn = e.target.closest("[data-seg-del]");
+    if (delBtn) {
+      const idx = Number(delBtn.dataset.segDel);
+      galleryEditState.segments.splice(idx, 1);
+      window.__dpGalleryRenderSegments?.();
+      return;
+    }
+    const prevBtn = e.target.closest("[data-seg-preview]");
+    if (prevBtn) {
+      const seg = galleryEditState.segments?.[Number(prevBtn.dataset.segPreview)];
+      const stageVid = galleryViewerStageEl?.querySelector("video");
+      if (seg && stageVid) {
+        try {
+          stageVid.currentTime = seg.start;
+          stageVid.play().catch(() => {});
+          const stopMs = Math.max(300, Math.round((seg.end - seg.start) * 1000));
+          setTimeout(() => {
+            try { stageVid.pause(); } catch {}
+          }, stopMs);
+        } catch {}
+      }
+    }
+  });
+
+  document.getElementById("ge-save")?.addEventListener("click", async () => {
+    const saveBtn = document.getElementById("ge-save");
+    const itemData = galleryFilteredList[galleryCurrentIndex];
+    if (!itemData) return;
+
+    // Rama Vídeo: guardar cada fragmento cortado con sus filtros, rotación y espejo
+    if (galleryEditState.isVideo) {
+      const segs = (galleryEditState.segments || []).filter((s) => Number(s.end) > Number(s.start));
+      if (!segs.length) return;
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = `Guardando ${segs.length} fragmento(s)...`;
+      }
+      try {
+        const baseUrl = String(itemData.image_url || "").split("#dp_clip=")[0];
+        const filterStr = `brightness(${galleryEditState.bright}%) contrast(${galleryEditState.contrast}%) saturate(${galleryEditState.sat}%) grayscale(${galleryEditState.gray}%) sepia(${galleryEditState.sepia}%)`;
+        let savedCount = 0;
+        let lastPhoto = null;
+        for (let i = 0; i < segs.length; i++) {
+          const seg = segs[i];
+          const clipObj = {
+            start: Number(seg.start),
+            end: Number(seg.end),
+            rot: galleryEditState.rotate % 360,
+            flipH: galleryEditState.flipH ? 1 : 0,
+            flipV: galleryEditState.flipV ? 1 : 0,
+            filter: filterStr,
+          };
+          const clipUrl = `${baseUrl}#dp_clip=${encodeURIComponent(JSON.stringify(clipObj))}`;
+          const res = await nui("saveEditedGalleryPhoto", {
+            imageUrl: clipUrl,
+            metadata: {
+              type: "video_clip",
+              appName: `Editor Vídeo (${seg.start}s-${seg.end}s)`,
+              format: "CLIP",
+              device: "iFruit Tri-Fold",
+            },
+          });
+          if (res && res.ok && res.photo) {
+            cameraPhotos.unshift(res.photo);
+            lastPhoto = res.photo;
+            savedCount++;
+          }
+        }
+        window.DPPhoneGalleryDbCache = cameraPhotos;
+        document.getElementById("gallery-edit-popover")?.setAttribute("hidden", "");
+        renderGallery();
+        if (lastPhoto) openGalleryViewer(lastPhoto);
+        showNotification({
+          appName: "Galería",
+          icon: "check",
+          title: "Fragmentos guardados",
+          message: `Se guardaron ${savedCount} fragmento(s) editados en tu Galería.`,
+        });
+      } finally {
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.textContent = "Guardar fragmentos en Galería";
+        }
+      }
+      return;
+    }
+
+    const stageImg = galleryViewerStageEl?.querySelector("img");
+    if (!stageImg || !stageImg.naturalWidth) return;
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.textContent = "Guardando copia...";
+    }
+    try {
+      const rot = galleryEditState.rotate % 360;
+      const swap = rot === 90 || rot === 270;
+      const w = swap ? stageImg.naturalHeight : stageImg.naturalWidth;
+      const h = swap ? stageImg.naturalWidth : stageImg.naturalHeight;
+      const maxDim = 1280;
+      const scale = Math.min(1, maxDim / Math.max(w, h));
+      const cw = Math.max(1, Math.round(w * scale));
+      const ch = Math.max(1, Math.round(h * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = cw;
+      canvas.height = ch;
+      const ctx = canvas.getContext("2d");
+      ctx.filter = `brightness(${galleryEditState.bright}%) contrast(${galleryEditState.contrast}%) saturate(${galleryEditState.sat}%) grayscale(${galleryEditState.gray}%) sepia(${galleryEditState.sepia}%)`;
+      ctx.translate(cw / 2, ch / 2);
+      ctx.rotate((rot * Math.PI) / 180);
+      ctx.scale(galleryEditState.flipH ? -1 : 1, galleryEditState.flipV ? -1 : 1);
+      const dw = swap ? ch : cw;
+      const dh = swap ? cw : ch;
+      ctx.drawImage(stageImg, -dw / 2, -dh / 2, dw, dh);
+      const dataUrl = canvas.toDataURL("image/webp", 0.88);
+      const res = await nui("saveEditedGalleryPhoto", {
+        imageUrl: dataUrl,
+        metadata: {
+          type: "edited",
+          appName: "Editor Galería",
+          width: cw,
+          height: ch,
+          format: "WEBP",
+          device: "iFruit Tri-Fold",
+        },
+      });
+      if (res && res.ok && res.photo) {
+        cameraPhotos.unshift(res.photo);
+        window.DPPhoneGalleryDbCache = cameraPhotos;
+        document.getElementById("gallery-edit-popover")?.setAttribute("hidden", "");
+        stageImg.style.filter = "";
+        stageImg.style.transform = "";
+        renderGallery();
+        openGalleryViewer(res.photo);
+        showNotification({
+          appName: "Galería",
+          icon: "check",
+          title: "Copia editada guardada",
+          message: "Tu fotografía editada se añadió a la galería.",
+        });
+      }
+    } catch {
       showNotification({
         appName: "Galería",
-        icon: "info-circle",
-        title: actionName,
-        message: "Esta función estará disponible próximamente.",
+        icon: "alert-triangle",
+        title: "No se pudo exportar",
+        message: "La imagen externa no permite exportación por CORS.",
       });
-    });
+    } finally {
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = "Guardar copia editada";
+      }
+    }
   });
 
   document.getElementById("gallery-add-album-close")?.addEventListener("click", (e) => {
     e.stopPropagation();
     document.getElementById("gallery-add-album-popover")?.setAttribute("hidden", "");
+  });
+
+  document.getElementById("gallery-info-close")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    document.getElementById("gallery-info-popover")?.setAttribute("hidden", "");
   });
 
   document.querySelectorAll("#gallery-album-colors .gallery-color-swatch").forEach((sw) => {
@@ -2047,6 +2712,29 @@ setTimeout(() => {
 // Registro de la app en el escritorio (lo lee launchApp en script.js)
 (window.DP_APP_HANDLERS ||= {}).gallery = () => {
   openGalleryApp();
+};
+
+window.DP_GALLERY_PUSH_ITEM = (item) => {
+  if (!item || !item.image_url) return;
+  const exists = cameraPhotos.some(
+    (p) => (p.id !== undefined && item.id !== undefined && p.id === item.id) || p.image_url === item.image_url,
+  );
+  if (!exists) {
+    cameraPhotos.unshift(item);
+  }
+  if (galleryApp && !galleryApp.hidden) {
+    renderGallery();
+  }
+};
+
+window.DP_GALLERY_OPEN_ITEM = (item) => {
+  if (!item || !item.image_url) return;
+  window.DP_GALLERY_PUSH_ITEM(item);
+  galleryFilter = "all";
+  galleryViewMode = "flat";
+  galleryActiveAlbumId = null;
+  renderGallery();
+  openGalleryViewer(item);
 };
 
 (window.DP_APP_STATE_HANDLERS ||= {}).gallery = {

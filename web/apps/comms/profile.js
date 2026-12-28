@@ -57,8 +57,16 @@
         <div class="dp-profile-editor-avatar">
           <div class="dp-profile-avatar" data-profile-avatar-preview></div>
           <label class="dp-profile-avatar-url">
-            <span>Foto de perfil (URL)</span>
-            <input type="url" name="avatarUrl" maxlength="512" placeholder="https://..." autocomplete="off" />
+            <span>Foto de perfil (URL, Galería o Cámara)</span>
+            <div class="dp-media-src-row">
+              <input type="url" name="avatarUrl" maxlength="512" placeholder="https://..." autocomplete="off" />
+              <button type="button" class="dp-media-src-btn" data-profile-pick-gallery title="Elegir de Mi Galería">
+                ${window.iconifySvg?.("photo", "ui-icon") || ""}<span>Galería</span>
+              </button>
+              <button type="button" class="dp-media-src-btn" data-profile-pick-camera title="Hacer foto con Cámara">
+                ${window.iconifySvg?.("camera", "ui-icon") || ""}<span>Cámara</span>
+              </button>
+            </div>
           </label>
         </div>
         <div class="dp-profile-avatar-history" aria-label="Avatares recientes"></div>
@@ -238,7 +246,12 @@
       profile.address || "No añadida";
     overlay.querySelector("[data-profile-email-row]").hidden = !profile.email;
     overlay.querySelector("[data-profile-address-row]").hidden = !profile.address;
-    overlay.querySelector("[data-profile-shortcuts]").hidden = state.isSelf || !profile.number;
+    const shortcuts = overlay.querySelector("[data-profile-shortcuts]");
+    shortcuts.hidden = !profile.number;
+    shortcuts.querySelectorAll("[data-profile-action]").forEach((btn) => {
+      const act = btn.dataset.profileAction;
+      btn.hidden = state.isSelf && act !== "share";
+    });
     overlay.querySelector("[data-profile-options]").hidden = state.isSelf || !profile.number;
 
     const favorite = window.DP_HUB_BRIDGE?.isProfileFavorite?.(profile.number) === true;
@@ -496,42 +509,17 @@
 
   async function shareContact() {
     const profile = state.profile;
-    const text = [profile.name, profile.number, profile.email].filter(Boolean).join("\n");
-    try {
-      if (typeof navigator.share === "function") {
-        await navigator.share({ title: profile.name, text });
-      } else if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-      } else {
-        const input = document.createElement("textarea");
-        input.value = text;
-        input.style.position = "fixed";
-        input.style.opacity = "0";
-        document.body.append(input);
-        input.select();
-        const copied = document.execCommand("copy");
-        input.remove();
-        if (!copied) throw new Error("El navegador no permitió copiar los datos.");
-      }
-    } catch (error) {
-      if (error?.name === "AbortError") return;
-      console.error("[DP-Phone] No se pudo compartir el contacto.", error);
-      if (typeof showNotification === "function") {
-        showNotification({
-          appName: "Contactos",
-          icon: "alert-triangle",
-          title: "No se pudo compartir",
-          message: "Revisa los permisos para compartir o copiar.",
-        });
-      }
-      return;
+    if (!profile) return;
+    const text = [profile.name, profile.number, profile.email, profile.address].filter(Boolean).join(" · ");
+    if (typeof window.dpCopyToClipboard === "function") {
+      window.dpCopyToClipboard(text);
     }
     if (typeof showNotification === "function") {
       showNotification({
         appName: "Contactos",
         icon: "check",
-        title: "Contacto compartido",
-        message: "Los datos están listos para compartir.",
+        title: "Tarjeta copiada",
+        message: "También puedes enviarla desde Mensajes (+ → Contacto).",
       });
     }
   }
@@ -591,6 +579,46 @@
     }
     if (event.target.closest("[data-profile-edit]")) {
       await openEditor(state.profile, { isSelf: state.isSelf });
+      return;
+    }
+    if (event.target.closest("[data-profile-pick-gallery]")) {
+      window.DPPhoneOpenGalleryPicker?.(
+        (url) => {
+          if (!url) return;
+          const inp = overlay.querySelector('[name="avatarUrl"]');
+          if (inp) inp.value = url;
+          const profile = { ...state.profile, avatarUrl: url };
+          overlay.querySelector("[data-profile-avatar-preview]").outerHTML = avatarMarkup(
+            profile,
+            true,
+          ).replace(
+            'class="dp-profile-avatar is-large"',
+            'class="dp-profile-avatar is-large" data-profile-avatar-preview',
+          );
+          renderAvatarHistory(url);
+        },
+        { title: "Foto de perfil · Mi Galería", imagesOnly: true },
+      );
+      return;
+    }
+    if (event.target.closest("[data-profile-pick-camera]")) {
+      window.DPPhoneOpenCameraForCallback?.(
+        (res) => {
+          if (!res?.url) return;
+          const inp = overlay.querySelector('[name="avatarUrl"]');
+          if (inp) inp.value = res.url;
+          const profile = { ...state.profile, avatarUrl: res.url };
+          overlay.querySelector("[data-profile-avatar-preview]").outerHTML = avatarMarkup(
+            profile,
+            true,
+          ).replace(
+            'class="dp-profile-avatar is-large"',
+            'class="dp-profile-avatar is-large" data-profile-avatar-preview',
+          );
+          renderAvatarHistory(res.url);
+        },
+        { mode: "photo" },
+      );
       return;
     }
     const avatarChoice = event.target.closest("[data-avatar-url]");
@@ -669,6 +697,14 @@
     if (!overlay.hidden && state.isSelf) {
       state.profile = state.selfProfile;
       if (state.mode === "details") renderDetails();
+    }
+  });
+
+  window.addEventListener("message", ({ data }) => {
+    if (data?.action === "openPhone") {
+      setTimeout(() => {
+        loadProfile({ refresh: true }).catch(() => {});
+      }, 120);
     }
   });
 

@@ -1278,11 +1278,14 @@
 
     sec.innerHTML = `
       <header class="msg-top tel-topbar-3col ${telState.tab === "keypad" ? "tel-keypad-active" : ""}">
-        <div class="msg-title-wrap">
-          <span class="hub-kicker">IFRUIT OS · TELÉFONO</span>
-          <div class="msg-title-row">
-            <h2>Teléfono</h2>
-            <span class="hub-tag">${esc(activeSim)}</span>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div class="dp-app-brand-badge">${icon("phone", "ui-icon")}</div>
+          <div class="msg-title-wrap">
+            <span class="hub-kicker">IFRUIT OS · TELÉFONO</span>
+            <div class="msg-title-row">
+              <h2>Teléfono</h2>
+              <span class="hub-tag">${esc(activeSim)}</span>
+            </div>
           </div>
         </div>
 
@@ -1293,13 +1296,18 @@
           <button type="button" class="hub-chip ${telState.tab === "keypad" ? "active" : ""}" data-tel-t="keypad">
             ${icon("dialpad", "ui-icon")}<span>Teclado</span>
           </button>
+          <button type="button" class="hub-chip ${telState.tab === "voicemail" ? "active" : ""}" data-tel-t="voicemail">
+            ${icon("microphone", "ui-icon")}<span>Buzón${(telState.voicemails || []).filter((v) => !v.is_listened).length ? ` (${(telState.voicemails || []).filter((v) => !v.is_listened).length})` : ""}</span>
+          </button>
         </div>
       </header>
 
       ${
         telState.tab === "keypad"
           ? `<div class="tel-fullpage-wrap">${renderKeypadWithSuggestions()}</div>`
-          : `
+          : telState.tab === "voicemail"
+            ? `<div class="tel-fullpage-wrap">${renderVoicemailPanel()}</div>`
+            : `
           <div class="tel-home-3sections">
             <section class="call-stage-card tel-home-col">
               ${renderFavoritesBlock()}
@@ -1315,6 +1323,68 @@
         `
       }
     `;
+  }
+
+  function renderVoicemailPanel() {
+    const list = Array.isArray(telState.voicemails) ? telState.voicemails : [];
+    const itemsHtml = list.length
+      ? list
+          .map(
+            (v) => `
+        <div class="tel-vm-card ${v.is_listened ? "is-read" : "is-unread"}" data-vm-id="${esc(v.id)}">
+          <div class="tel-vm-top">
+            <div>
+              <strong>${esc(v.display_name || v.from_number || "Desconocido")}</strong>
+              <span class="tel-vm-num">${esc(v.from_number || "")}</span>
+            </div>
+            <div class="tel-vm-meta">
+              <span>${v.duration ? `${v.duration}s` : "Buzón"}</span>
+              <span class="tel-vm-badge">${v.is_listened ? "ESCUCHADO" : "NUEVO"}</span>
+            </div>
+          </div>
+          ${v.message_text ? `<p class="tel-vm-text">${esc(v.message_text)}</p>` : ""}
+          ${v.audio_url ? `<audio class="tel-vm-audio" controls preload="metadata" src="${esc(v.audio_url)}"></audio>` : ""}
+          <div class="tel-vm-actions">
+            ${!v.is_listened ? `<button type="button" class="tel-vm-btn" data-vm-listen="${esc(v.id)}">Marcar escuchado</button>` : ""}
+            <button type="button" class="tel-vm-btn" data-tel-start-call="voice" data-tel-num="${esc(v.from_number || "")}" data-tel-name="${esc(v.display_name || v.from_number || "")}">Devolver llamada</button>
+            <button type="button" class="tel-vm-btn" data-jump-msg-num="${esc(v.from_number || "")}" data-jump-msg-name="${esc(v.display_name || v.from_number || "")}">Mensaje</button>
+            <button type="button" class="tel-vm-btn is-del" data-vm-del="${esc(v.id)}">Eliminar</button>
+          </div>
+        </div>`,
+          )
+          .join("")
+      : `<div class="tel-vm-empty">No tienes mensajes en el buzón de voz.</div>`;
+
+    return `
+      <div class="tel-vm-wrap">
+        <div class="tel-vm-compose">
+          <div class="tel-vm-head">
+            <strong>DEJAR MENSAJE EN BUZÓN DE VOZ</strong>
+            <span>Se entrega aunque el contacto esté desconectado o sin respuesta</span>
+          </div>
+          <div class="tel-vm-form">
+            <input type="text" id="tel-vm-to" class="tel-vm-inp" placeholder="Número destino (ej. 555-0190-210)" value="${esc(telState.vmTargetNumber || telState.targetNumber || "")}" autocomplete="off" />
+            <input type="text" id="tel-vm-msg" class="tel-vm-inp" placeholder="Escribe tu mensaje de buzón de voz..." maxlength="380" autocomplete="off" />
+            <button type="button" id="tel-vm-send" class="tel-vm-send-btn">Enviar buzón</button>
+          </div>
+        </div>
+        <div class="tel-vm-list">${itemsHtml}</div>
+      </div>
+    `;
+  }
+
+  async function loadVoicemailsFromDatabase() {
+    if (typeof commsCall !== "function") return;
+    try {
+      const res = await commsCall("getVoicemails", {});
+      if (Array.isArray(res)) {
+        telState.voicemails = res;
+        const sec = document.getElementById("dialer-app");
+        if (sec && !sec.hidden && telState.tab === "voicemail") {
+          renderPhoneApp();
+        }
+      }
+    } catch {}
   }
 
   function triggerCallSession({
@@ -1364,13 +1434,29 @@
       renderCallScreen();
     }
 
+    if (telState.callType === "video" && typeof nui === "function") {
+      nui("cameraMode", { active: true }).catch(() => {});
+    }
+
     if (typeof commsCall === "function") {
       commsCall("startCall", {
         number: telState.targetNumber,
         video: telState.callType === "video",
         group: telState.groupCall,
         participants: telState.groupMembersText,
-      });
+      }).then((res) => {
+        if (res && res.ok === false && (res.reason === "offline" || res.reason === "busy" || res.reason === "noanswer")) {
+          telState.vmTargetNumber = telState.targetNumber;
+          if (typeof showNotification === "function") {
+            showNotification({
+              appName: "Teléfono",
+              icon: "microphone",
+              title: "Sin respuesta · Buzón de voz",
+              message: `${telState.targetName || telState.targetNumber} no está disponible. Puedes dejar un mensaje en Buzón.`,
+            });
+          }
+        }
+      }).catch(() => {});
     }
 
     const modeText = telState.groupCall
@@ -1401,6 +1487,20 @@
     const sec = document.getElementById("dialer-app");
     if (!sec || sec.dataset.bound) return;
     sec.dataset.bound = "1";
+
+    window.addEventListener("message", ({ data }) => {
+      if (data?.action === "newVoicemail" && data?.data) {
+        telState.voicemails = [data.data, ...(telState.voicemails || [])];
+        if (!sec.hidden) renderPhoneApp();
+      }
+      if (data?.action === "callUpdate" && data?.data?.state === "ended") {
+        telState.muted = false;
+        loadVoicemailsFromDatabase();
+        if (!sec.hidden) renderPhoneApp();
+      }
+    });
+
+    loadVoicemailsFromDatabase();
 
     window.addEventListener("dp-phone-profile-updated", (event) => {
       telState.ownerProfile = event.detail || window.DP_PHONE_PROFILE?.get();
@@ -1851,13 +1951,56 @@
 
       if (e.target.closest("#call-btn-mute")) {
         telState.muted = !telState.muted;
+        if (typeof nui === "function") {
+          nui("callSetMute", { muted: telState.muted }).catch(() => {});
+        }
         renderPhoneApp();
         return;
       }
 
       if (e.target.closest("#call-btn-cam")) {
         telState.frontCam = !telState.frontCam;
+        if (typeof nui === "function") {
+          nui("cameraFacing", { facing: telState.frontCam ? "front" : "back" }).catch(() => {});
+        }
         renderPhoneApp();
+        return;
+      }
+
+      const vmListen = e.target.closest("[data-vm-listen]");
+      if (vmListen) {
+        const vmId = Number(vmListen.dataset.vmListen);
+        commsCall("markVoicemailListened", { id: vmId }).catch(() => {});
+        const item = (telState.voicemails || []).find((v) => Number(v.id) === vmId);
+        if (item) item.is_listened = true;
+        renderPhoneApp();
+        return;
+      }
+
+      const vmDel = e.target.closest("[data-vm-del]");
+      if (vmDel) {
+        const vmId = Number(vmDel.dataset.vmDel);
+        commsCall("deleteVoicemail", { id: vmId }).catch(() => {});
+        telState.voicemails = (telState.voicemails || []).filter((v) => Number(v.id) !== vmId);
+        renderPhoneApp();
+        return;
+      }
+
+      if (e.target.closest("#tel-vm-send")) {
+        const toNum = sec.querySelector("#tel-vm-to")?.value.trim() || "";
+        const msgTxt = sec.querySelector("#tel-vm-msg")?.value.trim() || "";
+        if (!toNum || !msgTxt) return;
+        commsCall("saveVoicemail", { toNumber: toNum, text: msgTxt, duration: Math.max(4, Math.ceil(msgTxt.length / 10)) })
+          .then((res) => {
+            if (res && res.ok) {
+              const inp = sec.querySelector("#tel-vm-msg");
+              if (inp) inp.value = "";
+              if (typeof showNotification === "function") {
+                showNotification({ appName: "Buzón de voz", icon: "check", title: "Buzón enviado", message: `Mensaje guardado en el buzón de ${toNum}.` });
+              }
+            }
+          })
+          .catch(() => {});
         return;
       }
 

@@ -2809,117 +2809,582 @@
 
 
 /* ================= TARJETAS DE PAGO Y CUENTA BANCARIA EN MENSAJES ================= */
-.m2-pay-card {
-  min-width: 210px;
-  max-width: 265px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: #08090c;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+.m2-bubble.is-card-bubble {
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  max-width: 100% !important;
+  overflow: visible !important;
+}
+
+.m2-pay-card,
+.m2-iban-card,
+.m2-contact-card {
+  width: 268px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 12px 13px 10px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #16161b 0%, #0d0d11 100%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   display: flex;
   flex-direction: column;
   gap: 8px;
-  color: #fff;
+  color: #ffffff;
+}
+
+.m2-contact-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.m2-contact-card-avatar {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.m2-contact-card-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.m2-contact-card-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.m2-contact-card-name {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.m2-contact-card-num {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.m2-contact-card-details {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.m2-contact-card-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.78);
+  min-width: 0;
+}
+
+.m2-contact-card-row svg {
+  width: 12px;
+  height: 12px;
+  color: rgba(255, 255, 255, 0.5);
+  flex-shrink: 0;
+}
+
+.m2-contact-card-row span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.m2-iban-card {
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.m2-iban-card:hover {
+  border-color: rgba(255, 255, 255, 0.4);
+  background: linear-gradient(180deg, #1b1b21 0%, #101015 100%);
 }
 
 .m2-pay-card-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: rgba(255, 255, 255, 0.72);
-  font-size: 11px;
-  font-weight: 700;
+  gap: 8px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.m2-pay-card-top svg {
-  width: 16px;
-  height: 16px;
-  color: #34d399;
+.m2-pay-card-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.m2-pay-card-brand svg {
+  width: 14px;
+  height: 14px;
+  color: #ffffff;
+}
+
+.m2-pay-card-tag {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 2px 6px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.82);
 }
 
 .m2-pay-amount {
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 800;
   letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
   color: #ffffff;
   line-height: 1.1;
 }
 
 .m2-pay-status {
-  font-size: 12px;
+  font-size: 11px;
   color: rgba(255, 255, 255, 0.56);
   font-weight: 600;
 }
 
+.m2-pay-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 2px;
+}
+
 .m2-pay-btn {
-  margin-top: 4px;
   width: 100%;
-  height: 36px;
-  border-radius: 999px;
-  border: 0;
+  height: 30px;
+  border-radius: 3px;
+  border: 1px solid #ffffff;
   background: #ffffff;
-  color: #090a0d;
-  font-size: 13px;
+  color: #0a0a0d;
+  font-size: 11px;
   font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   cursor: pointer;
-  transition: background 0.15s ease, transform 0.12s ease;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .m2-pay-btn:hover {
-  background: #e5e7eb;
+  background: #e4e4e7;
+}
+
+.m2-pay-btn.is-reject {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.m2-pay-btn.is-reject:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #ffffff;
 }
 
 .m2-pay-btn:disabled {
-  background: rgba(52, 211, 153, 0.18);
-  color: #6ee7b7;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.55);
   cursor: default;
-}
-
-.m2-iban-card {
-  min-width: 230px;
-  max-width: 280px;
-  padding: 13px 15px;
-  border-radius: 14px;
-  background: #14161e;
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  color: #fff;
-  cursor: pointer;
-  transition: border-color 0.15s ease;
-}
-
-.m2-iban-card:hover {
-  border-color: rgba(255, 255, 255, 0.3);
 }
 
 .m2-iban-head {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
 }
 
 .m2-iban-ico {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.1);
+  width: 30px;
+  height: 30px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   display: grid;
   place-items: center;
-  color: #fff;
+  color: #ffffff;
   flex-shrink: 0;
 }
 
 .m2-iban-ico svg {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
+}
+
+.m2-iban-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.m2-iban-kicker {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.48);
+}
+
+.m2-iban-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.m2-iban-num-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .m2-iban-num {
-  font-family: ui-monospace, SFMono-Regular, monospace;
-  font-size: 13.5px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11.5px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   color: rgba(255, 255, 255, 0.92);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.m2-iban-copy-ico {
+  display: inline-flex;
+  color: rgba(255, 255, 255, 0.55);
+  flex-shrink: 0;
+}
+
+.m2-iban-copy-ico svg {
+  width: 13px;
+  height: 13px;
+}
+
+.m2-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.46);
+  padding-top: 2px;
+}
+
+.m2-iban-hint {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.46);
+}
+
+.m2-card-foot-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+
+/* ==================== VER UNA SOLA VEZ (VIEW ONCE · IFRUIT OS SHARP) ==================== */
+.m2-vo-sheet-footer {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(12, 12, 16, 0.96);
+}
+
+.m2-vo-toggle-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-radius: 3px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.04);
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.m2-vo-toggle-row:hover {
+    background: rgba(255, 255, 255, 0.09);
+}
+
+.m2-vo-toggle-row.is-active {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #0a0a0d;
+}
+
+.m2-vo-toggle-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.m2-vo-toggle-ring {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 1.5px dashed currentColor;
+    display: grid;
+    place-items: center;
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.m2-vo-toggle-check {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 1.5px solid currentColor;
+    display: grid;
+    place-items: center;
+    font-size: 11px;
+    font-weight: 900;
+}
+
+.m2-vo-send-btn {
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: 3px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.m2-vo-send-btn:hover {
+    background: #ffffff;
+    color: #0a0a0d;
+}
+
+/* Burbuja de mensaje Ver una sola vez */
+.m2-vo-bubble {
+    min-width: 195px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 13px;
+    border-radius: 3px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.m2-vo-bubble:hover:not(.is-opened) {
+    background: rgba(255, 255, 255, 0.16);
+    border-color: #ffffff;
+}
+
+.m2-vo-bubble.is-opened {
+    opacity: 0.55;
+    cursor: default;
+    border-style: dashed;
+    border-color: rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.m2-vo-badge-ring {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1.5px dashed #ffffff;
+    display: grid;
+    place-items: center;
+    font-size: 11px;
+    font-weight: 800;
+    color: #ffffff;
+    flex-shrink: 0;
+}
+
+.m2-vo-badge-ring.is-opened {
+    border-color: rgba(255, 255, 255, 0.4);
+}
+
+.m2-vo-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    flex: 1;
+    min-width: 0;
+}
+
+.m2-vo-copy strong {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #ffffff;
+}
+
+.m2-vo-copy span {
+    font-size: 10.5px;
+    color: rgba(255, 255, 255, 0.62);
+}
+
+.m2-vo-open-ico {
+    display: grid;
+    place-items: center;
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.m2-vo-open-ico svg {
+    width: 16px;
+    height: 16px;
+}
+
+/* Visor seguro a pantalla completa */
+.m2-vo-modal-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 95;
+    background: rgba(6, 6, 9, 0.96);
+    backdrop-filter: blur(14px);
+    display: flex;
+    flex-direction: column;
+}
+
+.m2-vo-modal-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 18px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(16, 16, 20, 0.9);
+}
+
+.m2-vo-modal-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.m2-vo-modal-title strong {
+    display: block;
+    font-size: 13px;
+    color: #ffffff;
+}
+
+.m2-vo-modal-title span {
+    display: block;
+    font-size: 10.5px;
+    color: rgba(255, 255, 255, 0.56);
+}
+
+.m2-vo-modal-title > .m2-vo-badge-ring {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1;
+    color: #ffffff;
+}
+
+.m2-vo-modal-close {
+    width: 34px;
+    height: 34px;
+    border-radius: 3px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.07);
+    color: #ffffff;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+}
+
+.m2-vo-modal-close:hover {
+    background: #ffffff;
+    color: #0a0a0d;
+}
+
+.m2-vo-modal-close svg {
+    width: 17px;
+    height: 17px;
+}
+
+.m2-vo-modal-stage {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    overflow: hidden;
+}
+
+.m2-vo-modal-stage img,
+.m2-vo-modal-stage video {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    border-radius: 3px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.75);
+}
+
+.m2-vo-modal-caption {
+    padding: 12px 20px;
+    text-align: center;
+    font-size: 12.5px;
+    color: rgba(255, 255, 255, 0.9);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(14, 14, 18, 0.9);
 }

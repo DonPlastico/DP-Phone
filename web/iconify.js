@@ -417,6 +417,21 @@
     urgent: {
       body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M8 16v-4a4 4 0 0 1 8 0v4"/> <path d="M3 12h1m8 -9v1m8 8h1m-15.4 -6.4l.7 .7m12.1 -.7l-.7 .7"/> <path d="M6 16m0 1a1 1 0 0 1 1 -1h10a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-10a1 1 0 0 1 -1 -1z"/></g>',
     },
+    user: {
+      body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/></g>',
+    },
+    repeat: {
+      body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M4 12v-3a3 3 0 0 1 3 -3h13m-3 -3l3 3l-3 3"/><path d="M20 12v3a3 3 0 0 1 -3 3h-13m3 3l-3 -3l3 -3"/></g>',
+    },
+    flag: {
+      body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M5 5a5 5 0 0 1 7 0a5 5 0 0 0 7 0v9a5 5 0 0 1 -7 0a5 5 0 0 0 -7 0v-9z"/><path d="M5 21v-7"/></g>',
+    },
+    bookmark: {
+      body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M18 7v14l-6 -4l-6 4v-14a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4z"/></g>',
+    },
+    "map-pin": {
+      body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0z"/></g>',
+    },
     movie: {
       body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M4 4m0 2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z"/><path d="M8 4l0 16m8 -16l0 16m-4 -16l0 16m8 -8l-16 0"/></g>',
     },
@@ -795,6 +810,101 @@
       width: 24,
       height: 24,
     },
+    "adjustments-horizontal": {
+      body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2" fill="currentColor"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="currentColor"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="10" cy="18" r="2" fill="currentColor"/></g>',
+      width: 24,
+      height: 24,
+    },
+    "layout-grid": {
+      body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></g>',
+      width: 24,
+      height: 24,
+    },
+    award: {
+      body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89L17 22l-5-3l-5 3l1.523-9.11"/></g>',
+      width: 24,
+      height: 24,
+    },
+    receipt: {
+      body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M4 2v20l2-1l2 1l2-1l2 1l2-1l2 1l2-1l2 1V2l-2 1l-2-1l-2 1l-2-1l-2 1l-2-1l-2 1Z"/><path d="M8 7h8M8 11h8M8 15h5"/></g>',
+      width: 24,
+      height: 24,
+    },
+    video: {
+      body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8l-6 4l6 4V8z"/></g>',
+      width: 24,
+      height: 24,
+    },
+    radio: {
+      body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5m8.4 0c2.3 2.3 2.3 6.1 0 8.5m2.9-11.3c3.9 3.9 3.9 10.2 0 14.1"/><circle cx="12" cy="12" r="2"/></g>',
+      width: 24,
+      height: 24,
+    },
+    gauge: {
+      body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m12 14l4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></g>',
+      width: 24,
+      height: 24,
+    },
+    "shopping-bag": {
+      body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></g>',
+      width: 24,
+      height: 24,
+    },
+    book: {
+      body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></g>',
+      width: 24,
+      height: 24,
+    },
+    "police-badge": {
+      body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M12 2l2.4 2.4h3.4l.7 3.3L21 9.8l-1.5 3.1L21 16l-2.5 2.1l-.7 3.3h-3.4L12 23l-2.4-1.6H6.2l-.7-3.3L3 16l1.5-3.1L3 9.8l2.5-2.1l.7-3.3h3.4L12 2z"/><polygon points="12 7.5 13.4 10.4 16.6 10.8 14.3 13 14.9 16.2 12 14.6 9.1 16.2 9.7 13 7.4 10.8 10.6 10.4 12 7.5"/></g>',
+      width: 24,
+      height: 24,
+    },
+    "list-bullets": {
+      body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/><circle cx="5" cy="6" r="1" fill="currentColor"/><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="5" cy="18" r="1" fill="currentColor"/></g>',
+      width: 24,
+      height: 24,
+    },
+    "list-numbers": {
+      body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><line x1="11" y1="6" x2="20" y2="6"/><line x1="11" y1="12" x2="20" y2="12"/><line x1="11" y1="18" x2="20" y2="18"/><path d="M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></g>',
+      width: 24,
+      height: 24,
+    },
+    blockquote: {
+      body: '<path fill="currentColor" d="M10 7H6a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h2v2a1 1 0 0 1-1 1H6a1 1 0 1 0 0 2h1a3 3 0 0 0 3-3V7zm10 0h-4a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h2v2a1 1 0 0 1-1 1h-1a1 1 0 1 0 0 2h1a3 3 0 0 0 3-3V7z"/>',
+      width: 24,
+      height: 24,
+    },
+    "link-2": {
+      body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M10 14a3.5 3.5 0 0 0 5 0l4-4a3.5 3.5 0 0 0-5-5l-.5.5"/><path d="M14 10a3.5 3.5 0 0 0-5 0l-4 4a3.5 3.5 0 0 0 5 5l.5-.5"/></g>',
+      width: 24,
+      height: 24,
+    },
+    eraser: {
+      body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M19 20H8.5l-4.21-4.3a1 1 0 0 1 0-1.41l10-10a1 1 0 0 1 1.41 0l5 5a1 1 0 0 1 0 1.41L11.5 20"/><path d="M18 13.3L11.7 7"/></g>',
+      width: 24,
+      height: 24,
+    },
+    "cctv-street": {
+      body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M2 5v8"/><path d="M2 9h4l2 2"/><path d="M7.5 6.2l11.2 3.8l-2 5.9L5.5 12.1z"/><path d="M18.7 10l2.8 1l-1.2 3.6l-2.8-1"/><path d="M11 14v4h3"/></g>',
+      width: 24,
+      height: 24,
+    },
+    "dashcam-patrol": {
+      body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M8 4h8"/><path d="M12 4v4"/><rect x="3" y="8" width="18" height="12" rx="2.5"/><circle cx="12" cy="14" r="3.6"/><circle cx="12" cy="14" r="1.2" fill="currentColor"/><circle cx="17.5" cy="11" r="0.8" fill="currentColor"/></g>',
+      width: 24,
+      height: 24,
+    },
+    "cctv-installed": {
+      body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M4 5h16"/><path d="M6 5h12v2a6 6 0 0 1-12 0V5z"/><circle cx="12" cy="10" r="2.2"/><path d="M12 13v5"/><path d="M8 20l4-2l4 2"/></g>',
+      width: 24,
+      height: 24,
+    },
+    "bodycam-unit": {
+      body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M9 2.5h6v2H9z"/><rect x="5.5" y="4.5" width="13" height="17" rx="2.4"/><circle cx="12" cy="10.2" r="3"/><circle cx="12" cy="10.2" r="1" fill="currentColor"/><rect x="9" y="15.5" width="6" height="3" rx="0.8"/><circle cx="15.5" cy="7.2" r="0.7" fill="currentColor"/></g>',
+      width: 24,
+      height: 24,
+    },
   });
 
   const icons = window.DPPhoneIconify;
@@ -844,6 +954,31 @@
     });
   };
 
-  // Convertir todos los elementos con data-iconify en SVGs al cargar
+  // Convertir todos los elementos con data-iconify en SVGs al cargar y automáticamente en renders dinámicos
   window.renderIconifyIcons(document);
+  const startAutoIconify = () => {
+    window.renderIconifyIcons(document);
+    if (typeof MutationObserver === "undefined" || !document.body) return;
+    let rafPending = false;
+    const obs = new MutationObserver((mutations) => {
+      for (const m of mutations) {
+        if (m.addedNodes && m.addedNodes.length) {
+          if (!rafPending) {
+            rafPending = true;
+            requestAnimationFrame(() => {
+              rafPending = false;
+              window.renderIconifyIcons(document);
+            });
+          }
+          break;
+        }
+      }
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+  };
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", startAutoIconify);
+  } else {
+    setTimeout(startAutoIconify, 0);
+  }
 })();

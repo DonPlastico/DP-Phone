@@ -80,8 +80,23 @@ if (document.readyState === "loading") {
     "                      </span>",
     '                      <span class="qs-tile-label">Datos</span>',
     "                    </button>",
-    '                    <button class="qs-tile nc-v2-tile" type="button" aria-pressed="false">',
-    '                      <span class="qs-tile-icon" data-iconify="screenshot"></span>',
+    '                    <button class="qs-tile nc-v2-tile" type="button" aria-pressed="false" aria-label="Captura" data-qs-action="screenshot">',
+    '                      <span class="qs-tile-icon">',
+    "                        <svg",
+    '                          class="nc-svg"',
+    '                          viewBox="0 0 24 24"',
+    '                          fill="none"',
+    '                          stroke="currentColor"',
+    '                          stroke-width="2"',
+    '                          stroke-linecap="round"',
+    '                          stroke-linejoin="round">',
+    '                          <path d="M4 8v-2a2 2 0 0 1 2 -2h2" />',
+    '                          <path d="M4 16v2a2 2 0 0 0 2 2h2" />',
+    '                          <path d="M16 4h2a2 2 0 0 1 2 2v2" />',
+    '                          <path d="M16 20h2a2 2 0 0 0 2 -2v-2" />',
+    '                          <rect x="8" y="8" width="8" height="8" rx="1" />',
+    "                        </svg>",
+    "                      </span>",
     '                      <span class="qs-tile-label">Captura</span>',
     "                    </button>",
     "                    <button",
@@ -675,7 +690,38 @@ if (document.readyState === "loading") {
   const lock_screen_root = document.getElementById("lock-screen");
   if (!lock_screen_root) throw new Error("Missing HTML root #lock-screen");
   lock_screen_root.innerHTML = [
-    '          <div class="lock-content">',
+    '          <div class="lock-bg-scrim" aria-hidden="true"></div>',
+    '          <!-- STAGE 1: PORTADA LOCK SCREEN (RELOJ + NOTIFICACIONES + 2 ATAJOS) -->',
+    '          <div class="lock-cover-stage" id="lock-cover-stage">',
+    '            <div class="lock-cover-topbar">',
+    '              <span class="lock-cover-brand">IFRUIT OS · BLOQUEADO</span>',
+    '              <span class="lock-cover-status-right">',
+    '                <span class="ui-icon" data-iconify="lock"></span>',
+    '                <span class="ui-icon" data-iconify="signal"></span>',
+    '                <span class="ui-icon" data-iconify="akar-icons:battery-full"></span>',
+    '              </span>',
+    '            </div>',
+    '            <div class="lock-cover-center">',
+    '              <div class="lock-hero-clock" id="lock-hero-clock">12:00</div>',
+    '              <div class="lock-hero-date" id="lock-hero-date">JUEVES 25 · DICIEMBRE</div>',
+    '              <div class="lock-summary-pills" id="lock-summary-pills"></div>',
+    '              <div class="lock-notif-feed" id="lock-notif-feed"></div>',
+    '            </div>',
+    '            <div class="lock-bottom-dock">',
+    '              <button type="button" class="lock-shortcut-btn" id="lock-shortcut-left" data-lock-side="left" title="Atajo izquierdo">',
+    '                <span class="ui-icon" data-iconify="sun"></span>',
+    '              </button>',
+    '              <button type="button" class="lock-shortcut-btn" id="lock-shortcut-right" data-lock-side="right" title="Atajo derecho">',
+    '                <span class="ui-icon" data-iconify="camera"></span>',
+    '              </button>',
+    '            </div>',
+    '            <button type="button" class="lock-unlock-trigger" id="lock-unlock-trigger" aria-label="Deslizar o pulsar para desbloquear"></button>',
+    '          </div>',
+    '          <!-- STAGE 2: AUTENTICACIÓN PIN / CONTRASEÑA / HUELLA / FACEID -->',
+    '          <div class="lock-content" id="lock-auth-stage" hidden>',
+    '            <button type="button" class="lock-back-to-cover" id="lock-back-to-cover">',
+    '              <span class="ui-icon" data-iconify="arrow-left"></span> Volver',
+    '            </button>',
     '            <span class="lock-icon ui-icon" data-iconify="lock"> </span>',
     '            <h2 id="lock-title" class="lock-title">Introduce tu código</h2>',
     '            <div class="pin-dots" id="pin-dots">',
@@ -1247,6 +1293,137 @@ function dismissNotification(notif) {
 
 let activeNcFilterApp = "__all__";
 let ncSearchQuery = "";
+const dismissedUnreadChats = {}; // { chatId: unreadCountAtDismiss }
+const dismissedBankNotifs = {};  // { bankNotifId: true }
+
+function getUnifiedNotifications() {
+  const bankItems = (Array.isArray(window.DPPhonePersistentBankNotifs)
+    ? window.DPPhonePersistentBankNotifs
+    : []
+  ).filter((b) => !dismissedBankNotifs[String(b.id)]);
+
+  const unreadChats = Array.isArray(window.DPPhoneUnreadChatsList)
+    ? window.DPPhoneUnreadChatsList
+    : [];
+  const msgItems = unreadChats
+    .filter((c) => {
+      const prevDismissed = dismissedUnreadChats[String(c.id)];
+      return !prevDismissed || Number(c.unread) > prevDismissed;
+    })
+    .map((c) => ({
+      id: `msg_unread_${c.id}`,
+      unreadChatId: String(c.id),
+      unreadCount: Number(c.unread) || 1,
+      appId: "messages",
+      appName: "Mensajes",
+      icon: "message-circle",
+      title: c.name || "Mensaje",
+      message: c.preview || "Mensaje sin leer",
+      time: c.time || "Sin leer",
+    }));
+
+  const regular = Array.isArray(state.history) ? state.history : [];
+  return [...bankItems, ...msgItems, ...regular];
+}
+
+function dismissUnifiedNotification(notifId) {
+  const sid = String(notifId);
+  if (sid.startsWith("bank_inv_") || sid.startsWith("bank_loan_")) {
+    dismissedBankNotifs[sid] = true;
+  } else if (sid.startsWith("msg_unread_")) {
+    const chatId = sid.slice("msg_unread_".length);
+    const chat = (window.DPPhoneUnreadChatsList || []).find((c) => String(c.id) === chatId);
+    dismissedUnreadChats[chatId] = Number(chat?.unread) || 1;
+  } else {
+    state.history = state.history.filter((n) => String(n.id) !== sid);
+  }
+  hasUnreadNotifications = false;
+  renderNotificationCenter();
+  updateNotificationHeader();
+  if (typeof window.renderLockScreenCover === "function") {
+    window.renderLockScreenCover();
+  }
+}
+
+function openNotificationTarget(meta, closeContextFn) {
+  const appId = meta?.appId || "";
+  if (!appId) return;
+  if (typeof closeContextFn === "function") closeContextFn();
+  setTimeout(() => {
+    if (appId === "bank" && typeof window.DPPhoneOpenBankTab === "function") {
+      window.DPPhoneOpenBankTab(meta.bankTab || "invoices", meta.bankItemId || null);
+    } else if (appId === "messages" && meta.chatId && typeof window.DPPhoneOpenMessageChat === "function") {
+      window.DPPhoneOpenMessageChat(meta.chatId);
+    } else if (appId === "messages" && window.DP_APP_HANDLERS?.messages) {
+      window.DP_APP_HANDLERS.messages();
+    } else if (window.DP_APP_HANDLERS?.[appId]) {
+      window.DP_APP_HANDLERS[appId]();
+    }
+  }, 180);
+}
+
+function bindNotifSwipeOrClick(cardEl, notifId, onOpen) {
+  let startX = 0;
+  let startY = 0;
+  let currentX = 0;
+  let moved = false;
+  let isDragging = false;
+
+  cardEl.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("button") || e.target.closest("a")) return;
+    startX = e.clientX;
+    startY = e.clientY;
+    currentX = 0;
+    moved = false;
+    isDragging = true;
+    cardEl.style.transition = "none";
+    try {
+      cardEl.setPointerCapture(e.pointerId);
+    } catch (_) {}
+  });
+
+  cardEl.addEventListener("pointermove", (e) => {
+    if (!isDragging) return;
+    const dx = e.clientX - startX;
+    const dy = e.clientY - startY;
+    if (Math.abs(dx) > 8 || Math.abs(dy) > 8) moved = true;
+    if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
+      cardEl.classList.add("swiping");
+      currentX = dx;
+      cardEl.style.transform = `translateX(${currentX}px)`;
+      cardEl.style.opacity = String(Math.max(0.2, 1 - Math.abs(currentX) / 210));
+    }
+  });
+
+  const endDrag = (e) => {
+    if (!isDragging) return;
+    isDragging = false;
+    try {
+      cardEl.releasePointerCapture(e.pointerId);
+    } catch (_) {}
+    cardEl.classList.remove("swiping");
+
+    if (Math.abs(currentX) > 75) {
+      const dir = currentX > 0 ? 1 : -1;
+      cardEl.style.transition = "transform 0.18s ease, opacity 0.18s ease";
+      cardEl.style.transform = `translateX(${dir * 260}px)`;
+      cardEl.style.opacity = "0";
+      setTimeout(() => dismissUnifiedNotification(notifId), 185);
+    } else if (!moved) {
+      cardEl.style.transition = "";
+      cardEl.style.transform = "";
+      cardEl.style.opacity = "";
+      if (typeof onOpen === "function") onOpen();
+    } else {
+      cardEl.style.transition = "transform 0.18s ease, opacity 0.18s ease";
+      cardEl.style.transform = "";
+      cardEl.style.opacity = "";
+    }
+  };
+
+  cardEl.addEventListener("pointerup", endDrag);
+  cardEl.addEventListener("pointercancel", endDrag);
+}
 
 function renderNotificationCenter() {
   const listEl = document.getElementById("nc-list");
@@ -1263,12 +1440,13 @@ function renderNotificationCenter() {
 
   if (!listEl) return;
 
-  const totalCount = state.history.length;
+  const allItems = getUnifiedNotifications();
+  const totalCount = allItems.length;
   if (totalPillEl) totalPillEl.textContent = String(totalCount);
 
   // Agrupar notificaciones por aplicación
   const grouped = new Map();
-  state.history.forEach((notif) => {
+  allItems.forEach((notif) => {
     const key = notif.appName || "Sistema";
     if (!grouped.has(key)) {
       grouped.set(key, {
@@ -1352,7 +1530,7 @@ function renderNotificationCenter() {
   // Filtrar notificaciones para el panel derecho
   let filteredItems =
     activeNcFilterApp === "__all__"
-      ? state.history.slice()
+      ? allItems.slice()
       : (grouped.get(activeNcFilterApp)?.items || []).slice();
 
   if (ncSearchQuery) {
@@ -1383,11 +1561,15 @@ function renderNotificationCenter() {
     stageCountEl.textContent = `${n} ${n === 1 ? "aviso" : "avisos"}`;
   }
   if (clearChannelBtn) {
-    clearChannelBtn.hidden = !activeGroup || activeGroup.items.length === 0;
+    const hasDismissable = activeGroup && activeGroup.items.some((x) => !x.persistent);
+    clearChannelBtn.hidden = !hasDismissable;
     clearChannelBtn.onclick = (e) => {
       e.stopPropagation();
       if (!activeGroup) return;
       const targetApp = activeGroup.appName;
+      activeGroup.items.forEach((item) => {
+        if (!item.persistent) dismissUnifiedNotification(item.id);
+      });
       state.history = state.history.filter((n) => (n.appName || "Sistema") !== targetApp);
       hasUnreadNotifications = false;
       activeNcFilterApp = "__all__";
@@ -1413,23 +1595,23 @@ function renderNotificationCenter() {
     listEl.innerHTML = filteredItems
       .map((item) => {
         const showAppChip = activeNcFilterApp === "__all__";
+        const unreadBadge = item.unreadCount
+          ? `<span class="lock-notif-unread-pill">${item.unreadCount}</span>`
+          : "";
         return `
-            <article class="nc-item nc-v4-card" data-id="${item.id}">
+            <article class="nc-item nc-v4-card" data-id="${esc(item.id)}" data-nc-app="${esc(item.appId || "")}" data-nc-bank-tab="${esc(item.bankTab || "")}" data-nc-bank-item="${esc(item.bankItemId || "")}" data-nc-chat-id="${esc(item.unreadChatId || "")}" title="Clic para abrir · Desliza para eliminar">
               <div class="nc-v4-card-icon">
                 <span class="ui-icon" data-iconify="${esc(item.icon || "bell")}"></span>
               </div>
               <div class="nc-v4-card-main">
                 <div class="nc-v4-card-top">
                   ${showAppChip ? `<span class="nc-v4-app-tag">${esc(item.appName || "Sistema")}</span>` : ""}
-                  <h4 class="nc-item-title nc-v4-card-title">${esc(item.title)}</h4>
+                  <h4 class="nc-item-title nc-v4-card-title">${esc(item.title)} ${unreadBadge}</h4>
                   <span class="nc-item-time nc-v4-card-time">${esc(item.time || "")}</span>
                 </div>
                 <p class="nc-item-msg nc-v4-card-msg">${esc(item.message)}</p>
               </div>
               ${item.avatar ? `<img src="${item.avatar}" class="nc-item-avatar nc-v4-card-avatar" alt="Avatar" />` : ""}
-              <button type="button" class="nc-v4-dismiss-btn" data-nc-dismiss="${item.id}" title="Eliminar aviso" aria-label="Eliminar aviso">
-                <span class="ui-icon" data-iconify="x"></span>
-              </button>
             </article>
           `;
       })
@@ -1441,86 +1623,26 @@ function renderNotificationCenter() {
       });
     }
 
-    // Botón rápido X para eliminar aviso
-    listEl.querySelectorAll("[data-nc-dismiss]").forEach((btn) => {
-      btn.onclick = (e) => {
-        e.stopPropagation();
-        const id = Number(btn.dataset.ncDismiss);
-        const card = btn.closest(".nc-v4-card");
-        if (card) {
-          card.classList.add("swipe-out");
-          setTimeout(() => {
-            state.history = state.history.filter((n) => n.id !== id);
-            hasUnreadNotifications = false;
-            renderNotificationCenter();
-            updateNotificationHeader();
-          }, 180);
-        } else {
-          state.history = state.history.filter((n) => n.id !== id);
-          hasUnreadNotifications = false;
-          renderNotificationCenter();
-          updateNotificationHeader();
-        }
-      };
-    });
-
-    // Deslizar horizontalmente para descartar cada tarjeta
+    // Deslizar para eliminar | Clic limpio sin mover para abrir la app/chat/sección exacta
     listEl.querySelectorAll(".nc-v4-card").forEach((cardEl) => {
-      const id = Number(cardEl.dataset.id);
-      let startX = 0;
-      let startY = 0;
-      let currentX = 0;
-      let isDragging = false;
-
-      cardEl.addEventListener("pointerdown", (e) => {
-        if (e.target.closest("button") || e.target.closest("a")) return;
-        startX = e.clientX;
-        startY = e.clientY;
-        currentX = 0;
-        isDragging = true;
-        cardEl.setPointerCapture(e.pointerId);
+      const id = cardEl.dataset.id;
+      bindNotifSwipeOrClick(cardEl, id, () => {
+        openNotificationTarget(
+          {
+            appId: cardEl.dataset.ncApp,
+            bankTab: cardEl.dataset.ncBankTab,
+            bankItemId: cardEl.dataset.ncBankItem,
+            chatId: cardEl.dataset.ncChatId,
+          },
+          () => {
+            if (typeof closeNotificationCenter === "function") closeNotificationCenter();
+            else {
+              const ncEl = document.getElementById("notification-center");
+              if (ncEl) ncEl.classList.remove("open", "visible", "active");
+            }
+          },
+        );
       });
-
-      cardEl.addEventListener("pointermove", (e) => {
-        if (!isDragging) return;
-        const dx = e.clientX - startX;
-        const dy = e.clientY - startY;
-        if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
-          cardEl.classList.add("swiping");
-          currentX = dx;
-          cardEl.style.transform = `translateX(${currentX}px)`;
-          cardEl.style.opacity = String(Math.max(0.25, 1 - Math.abs(currentX) / 220));
-        }
-      });
-
-      const endDrag = (e) => {
-        if (!isDragging) return;
-        isDragging = false;
-        try {
-          cardEl.releasePointerCapture(e.pointerId);
-        } catch (_) {}
-        cardEl.classList.remove("swiping");
-        if (Math.abs(currentX) > 85) {
-          cardEl.classList.add("swipe-out");
-          setTimeout(() => {
-            state.history = state.history.filter((n) => n.id !== id);
-            hasUnreadNotifications = false;
-            renderNotificationCenter();
-            updateNotificationHeader();
-          }, 200);
-        } else {
-          cardEl.style.transition = "transform 0.18s ease, opacity 0.18s ease";
-          cardEl.style.transform = "";
-          cardEl.style.opacity = "";
-          setTimeout(() => {
-            cardEl.style.transition = "";
-          }, 190);
-        }
-        currentX = 0;
-      };
-
-      cardEl.addEventListener("pointerup", endDrag);
-      cardEl.addEventListener("pointercancel", endDrag);
     });
   }
 
@@ -1529,10 +1651,19 @@ function renderNotificationCenter() {
     clearBtn.onclick = (e) => {
       e.stopPropagation();
       state.history = [];
+      (window.DPPhonePersistentBankNotifs || []).forEach((b) => {
+        dismissedBankNotifs[String(b.id)] = true;
+      });
+      (window.DPPhoneUnreadChatsList || []).forEach((c) => {
+        dismissedUnreadChats[String(c.id)] = Number(c.unread) || 1;
+      });
       hasUnreadNotifications = false;
       activeNcFilterApp = "__all__";
       renderNotificationCenter();
       updateNotificationHeader();
+      if (typeof window.renderLockScreenCover === "function") {
+        window.renderLockScreenCover();
+      }
     };
   }
 }
@@ -1595,17 +1726,27 @@ function persistHardware() {
 
 function updateDesktopClock() {
   const now = new Date();
-  desktopClock.textContent = new Intl.DateTimeFormat("es-ES", {
+  const hhmm = new Intl.DateTimeFormat("es-ES", {
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
   }).format(now);
+  desktopClock.textContent = hhmm;
   desktopDate.textContent = new Intl.DateTimeFormat("es-ES", {
     weekday: "short",
     day: "numeric",
     month: "short",
     year: "numeric",
   }).format(now);
+
+  const lockClockEl = document.getElementById("lock-hero-clock");
+  if (lockClockEl) lockClockEl.textContent = hhmm;
+  const lockDateEl = document.getElementById("lock-hero-date");
+  if (lockDateEl) {
+    const days = ["DOMINGO", "LUNES", "MARTES", "MIÉRCOLES", "JUEVES", "VIERNES", "SÁBADO"];
+    const months = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"];
+    lockDateEl.textContent = `${days[now.getDay()]} ${now.getDate()} · ${months[now.getMonth()]}`;
+  }
 }
 
 function setSignalStrength(isBlackout) {
@@ -1922,7 +2063,10 @@ let activeCustomUrl = null;
 window.addEventListener("message", ({ data }) => {
   if (data.action === "openPhone" && data.data && data.data.phoneData) {
     if (typeof window.DPPhoneRefreshUnreadBadge === "function") {
-      setTimeout(() => window.DPPhoneRefreshUnreadBadge(), 250);
+      setTimeout(() => window.DPPhoneRefreshUnreadBadge(), 220);
+    }
+    if (typeof window.DPPhoneRefreshBankPersistentNotifs === "function") {
+      setTimeout(() => window.DPPhoneRefreshBankPersistentNotifs(), 280);
     }
     loadRecentAppsForCurrentDevice();
     if (Array.isArray(data.data?.recentApps) && data.data.recentApps.length > 0) {
@@ -1974,44 +2118,433 @@ function saveSecuritySettings() {
   localStorage.setItem(PIN_STORAGE_KEY, JSON.stringify(rest));
 }
 
-// Si el móvil abierto tiene PIN y aún no lo has desbloqueado, muestra la pantalla de bloqueo.
-// Devuelve true si se ha bloqueado.
+// Siempre muestra la portada del Lock Screen al sacar el móvil (si está configurado).
+// Si además tiene PIN y no se ha desbloqueado, pedirá PIN/huella/FaceID al deslizar.
 function lockPhoneIfNeeded() {
-  const lockScreen = document.getElementById("lock-screen");
-  if (!phoneNeedsUnlock()) {
-    if (isLocked && lockScreen) {
-      lockScreen.hidden = true;
-      lockScreen.style.display = "";
-    }
-    isLocked = false;
+  if (phoneHw().is_configured !== true) {
     return false;
   }
-
   isLocked = true;
-  hideOverlayApps();
-  state.appOpen = false;
-  lockMethod = biometricAvailable("faceid")
-    ? "faceid"
-    : biometricAvailable("fingerprint")
-      ? "fingerprint"
-      : "pin";
-  showLockScreen();
-  if (lockMethod === "faceid") setTimeout(() => tryBiometric("faceid"), 700);
+  if (phoneNeedsUnlock()) {
+    lockMethod = biometricAvailable("faceid")
+      ? "faceid"
+      : biometricAvailable("fingerprint")
+        ? "fingerprint"
+        : "pin";
+  }
+  showLockScreen(true);
   return true;
 }
 
-function showLockScreen() {
+const DP_LOCK_SHORTCUTS_CATALOG = [
+  { id: "flashlight", label: "Linterna", icon: "sun" },
+  { id: "camera", label: "Cámara", icon: "camera" },
+  { id: "silent", label: "Modo Silencio", icon: "bell-off" },
+  { id: "screenshot", label: "Captura de pantalla", icon: "photo" },
+  { id: "messages", label: "Mensajes", icon: "message-circle" },
+  { id: "phone", label: "Teléfono", icon: "phone" },
+  { id: "bank", label: "Banco", icon: "building-bank" },
+  { id: "garage", label: "Garaje", icon: "car-garage" },
+  { id: "events", label: "Eventos", icon: "confetti" },
+  { id: "music", label: "Rockola", icon: "music" },
+  { id: "notes", label: "Notas", icon: "notes" },
+  { id: "none", label: "Ninguno", icon: "x" },
+];
+window.DP_LOCK_SHORTCUTS_CATALOG = DP_LOCK_SHORTCUTS_CATALOG;
+
+let pendingUnlockAppId = null;
+
+function getLockScreenSettings() {
+  const hwSet = window.PhoneData?.hardware?.settings || {};
+  let storedLeft = hwSet.lockShortcutLeft;
+  let storedRight = hwSet.lockShortcutRight;
+  let storedWall = hwSet.lockWallpaper;
+  try {
+    if (!storedLeft) storedLeft = localStorage.getItem("dpPhone.lockShortcutLeft") || "flashlight";
+    if (!storedRight) storedRight = localStorage.getItem("dpPhone.lockShortcutRight") || "camera";
+    if (!storedWall) {
+      const raw = localStorage.getItem("dpPhone.lockWallpaper");
+      if (raw) storedWall = JSON.parse(raw);
+    }
+  } catch {}
+  return {
+    left: storedLeft || "flashlight",
+    right: storedRight || "camera",
+    wallpaper: storedWall || hwSet.wallpaper || { type: "default", index: 0 },
+  };
+}
+window.getLockScreenSettings = getLockScreenSettings;
+
+function applyLockScreenWallpaper() {
+  const lockScreen = document.getElementById("lock-screen");
+  if (!lockScreen) return;
+  const cfg = getLockScreenSettings();
+  const w = cfg.wallpaper;
+  if (w && w.type === "custom" && w.url) {
+    lockScreen.style.backgroundImage = `url("${w.url}")`;
+  } else {
+    const idx = Number.isFinite(Number(w?.index)) ? Number(w.index) : 0;
+    lockScreen.style.backgroundImage = `url("images/backgrounds/bg_${idx}.webp")`;
+  }
+}
+window.applyLockScreenWallpaper = applyLockScreenWallpaper;
+
+function renderLockScreenCover() {
+  applyLockScreenWallpaper();
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  const clockEl = document.getElementById("lock-hero-clock");
+  if (clockEl) clockEl.textContent = `${hh}:${mm}`;
+
+  const days = ["DOMINGO", "LUNES", "MARTES", "MIÉRCOLES", "JUEVES", "VIERNES", "SÁBADO"];
+  const months = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"];
+  const dateEl = document.getElementById("lock-hero-date");
+  if (dateEl) dateEl.textContent = `${days[now.getDay()]} ${now.getDate()} · ${months[now.getMonth()]}`;
+
+  // Usar la misma fuente unificada (Banco + Mensajes sin leer + Centro)
+  const list = getUnifiedNotifications();
+  const bankItems = list.filter((n) => n.appId === "bank");
+  const msgItems = list.filter((n) => n.unreadChatId);
+  const regularList = list.filter((n) => n.appId !== "bank" && !n.unreadChatId);
+
+  const pillsEl = document.getElementById("lock-summary-pills");
+  if (pillsEl) {
+    const countsByApp = {};
+    bankItems.forEach(() => {
+      countsByApp["Banco"] = (countsByApp["Banco"] || 0) + 1;
+    });
+    const totalUnreadMsgs = msgItems.reduce((acc, m) => acc + (m.unreadCount || 1), 0);
+    if (totalUnreadMsgs > 0) {
+      countsByApp["Mensajes"] = totalUnreadMsgs;
+    }
+    regularList.forEach((n) => {
+      const k = n.appName || "Sistema";
+      countsByApp[k] = (countsByApp[k] || 0) + 1;
+    });
+    const entries = Object.entries(countsByApp).slice(0, 4);
+    pillsEl.innerHTML = entries
+      .map(
+        ([app, cnt]) =>
+          `<span class="lock-summary-pill"><span>${app}</span><strong>${cnt}</strong></span>`,
+      )
+      .join("");
+  }
+
+  const feedEl = document.getElementById("lock-notif-feed");
+  if (feedEl) {
+    feedEl.classList.toggle("is-single", list.length <= 1);
+    if (!list.length) {
+      feedEl.innerHTML = `<div class="lock-notif-empty">Sin notificaciones pendientes</div>`;
+    } else {
+      feedEl.innerHTML = list
+        .slice(0, 12)
+        .map((n) => {
+          const t = n.time || n.timestamp || `${hh}:${mm}`;
+          const unreadBadge = n.unreadCount
+            ? `<span class="lock-notif-unread-pill">${n.unreadCount}</span>`
+            : "";
+          return `
+            <div class="lock-notif-card is-clickable" data-lock-id="${String(n.id || "").replace(/"/g, "&quot;")}" data-lock-app="${n.appId || ""}" data-lock-bank-tab="${n.bankTab || ""}" data-lock-bank-item="${n.bankItemId || ""}" data-lock-chat-id="${n.unreadChatId || ""}" title="Clic para abrir · Desliza para eliminar">
+              <div class="lock-notif-ico" data-iconify="${n.icon || "bell"}"></div>
+              <div class="lock-notif-body">
+                <div class="lock-notif-top">
+                  <strong>${String(n.title || n.appName || "Notificación").replace(/</g, "&lt;")} ${unreadBadge}</strong>
+                  <span>${String(t).replace(/</g, "&lt;")}</span>
+                </div>
+                <p>${String(n.message || "").replace(/</g, "&lt;")}</p>
+              </div>
+            </div>`;
+        })
+        .join("");
+
+      feedEl.querySelectorAll(".lock-notif-card.is-clickable").forEach((card) => {
+        bindNotifSwipeOrClick(card, card.dataset.lockId, () => {
+          openNotificationTarget(
+            {
+              appId: card.dataset.lockApp,
+              bankTab: card.dataset.lockBankTab,
+              bankItemId: card.dataset.lockBankItem,
+              chatId: card.dataset.lockChatId,
+            },
+            () => {
+              if (typeof dismissLockCover === "function") dismissLockCover();
+            },
+          );
+        });
+      });
+    }
+  }
+
+  // 2 Atajos configurables inferior izquierda / derecha
+  const cfg = getLockScreenSettings();
+  const applyShortcutBtn = (btnId, actionId) => {
+    const btn = document.getElementById(btnId);
+    if (!btn) return;
+    if (actionId === "none") {
+      btn.style.visibility = "hidden";
+      return;
+    }
+    btn.style.visibility = "visible";
+    const meta = DP_LOCK_SHORTCUTS_CATALOG.find((x) => x.id === actionId) || DP_LOCK_SHORTCUTS_CATALOG[0];
+    btn.dataset.shortcutAction = meta.id;
+    btn.title = meta.label;
+    btn.innerHTML = `<span class="ui-icon" data-iconify="${meta.icon}"></span>`;
+  };
+  applyShortcutBtn("lock-shortcut-left", cfg.left);
+  applyShortcutBtn("lock-shortcut-right", cfg.right);
+
+  const lockScreen = document.getElementById("lock-screen");
+  if (lockScreen && window.iconifySvg) {
+    lockScreen.querySelectorAll("[data-iconify]").forEach((el) => {
+      el.innerHTML = window.iconifySvg(el.dataset.iconify, "iconify-svg");
+    });
+  }
+}
+window.renderLockScreenCover = renderLockScreenCover;
+
+let lockUnlockAnimating = false;
+
+function resetLockMotionStyles() {
+  const lockScreen = document.getElementById("lock-screen");
+  const cover = document.getElementById("lock-cover-stage");
+  if (lockScreen) {
+    lockScreen.style.transition = "";
+    lockScreen.style.transform = "";
+    lockScreen.style.opacity = "";
+  }
+  if (cover) {
+    cover.style.transition = "";
+    cover.style.transform = "";
+    cover.style.opacity = "";
+  }
+  lockUnlockAnimating = false;
+}
+
+function dismissLockCover() {
+  const lockScreen = document.getElementById("lock-screen");
+  resetLockMotionStyles();
+  if (lockScreen) {
+    lockScreen.hidden = true;
+    lockScreen.style.display = "";
+  }
+  isLocked = false;
+  currentPinInput = "";
+  document.activeElement?.blur?.();
+  desktopStatusbar.hidden = false;
+
+  if (pendingUnlockAppId && window.DP_APP_HANDLERS?.[pendingUnlockAppId]) {
+    const targetApp = pendingUnlockAppId;
+    pendingUnlockAppId = null;
+    homeButton.hidden = false;
+    window.DP_APP_HANDLERS[targetApp]();
+    return;
+  }
+  pendingUnlockAppId = null;
+
+  // Si había una app abierta debajo, la mantenemos visible; si no, mostramos el escritorio
+  if (state.appOpen && state.screen && state.screen !== "desktop") {
+    desktopScreen.hidden = true;
+    homeButton.hidden = false;
+  } else {
+    desktopScreen.hidden = false;
+    homeButton.hidden = false;
+    state.screen = "desktop";
+    state.appOpen = false;
+  }
+}
+
+function animateUnlockFromCover() {
+  if (lockUnlockAnimating) return;
+  const lockScreen = document.getElementById("lock-screen");
+  const cover = document.getElementById("lock-cover-stage");
+  if (!lockScreen) {
+    openLockAuthStage();
+    return;
+  }
+
+  lockUnlockAnimating = true;
+  if (!phoneNeedsUnlock()) {
+    // Aseguramos que debajo se vea el escritorio/app durante la animación de subida
+    if (state.appOpen && state.screen && state.screen !== "desktop") {
+      desktopScreen.hidden = true;
+    } else {
+      desktopScreen.hidden = false;
+    }
+    desktopStatusbar.hidden = false;
+    homeButton.hidden = false;
+
+    lockScreen.style.transition = "transform 340ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms ease";
+    lockScreen.style.transform = "translateY(-100%)";
+    lockScreen.style.opacity = "0.15";
+    setTimeout(() => {
+      dismissLockCover();
+    }, 340);
+  } else {
+    if (cover) {
+      cover.style.transition = "transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease";
+      cover.style.transform = "translateY(-48px)";
+      cover.style.opacity = "0";
+    }
+    setTimeout(() => {
+      resetLockMotionStyles();
+      openLockAuthStage();
+    }, 220);
+  }
+}
+
+function executeLockShortcut(actionId, btnEl) {
+  if (!actionId || actionId === "none") return;
+  if (actionId === "flashlight") {
+    const qsTile = Array.from(document.querySelectorAll(".qs-tile")).find((b) => /Linterna/i.test(b.textContent || ""));
+    if (qsTile) qsTile.click();
+    btnEl?.classList.toggle("is-active");
+    return;
+  }
+  if (actionId === "silent") {
+    const qsSilent = document.querySelector('[data-qs-action="silent"], .qs-tile[aria-label*="Silencio"]');
+    if (qsSilent) qsSilent.click();
+    btnEl?.classList.toggle("is-active");
+    return;
+  }
+  if (actionId === "screenshot") {
+    const qsShot = document.querySelector('[data-qs-action="screenshot"]');
+    if (qsShot) qsShot.click();
+    return;
+  }
+  if (actionId === "camera") {
+    dismissLockCover();
+    if (window.DP_APP_HANDLERS?.camera) window.DP_APP_HANDLERS.camera();
+    return;
+  }
+  pendingUnlockAppId = actionId;
+  if (!phoneNeedsUnlock()) {
+    dismissLockCover();
+    return;
+  }
+  openLockAuthStage();
+}
+
+function openLockAuthStage() {
+  if (!phoneNeedsUnlock()) {
+    dismissLockCover();
+    return;
+  }
+  const cover = document.getElementById("lock-cover-stage");
+  const auth = document.getElementById("lock-auth-stage");
+  if (cover) cover.hidden = true;
+  if (auth) auth.hidden = false;
+  if (lockMethod === "faceid") setTimeout(() => tryBiometric("faceid"), 450);
+}
+
+// Soporte de arrastre interactivo (deslizar hacia arriba) en la portada del Lock Screen y barra inferior
+(() => {
+  const coverEl = document.getElementById("lock-cover-stage");
+  const lockScreen = document.getElementById("lock-screen");
+  if (!coverEl || !lockScreen) return;
+  let startY = null;
+  let isBarDrag = false;
+  let moved = false;
+
+  coverEl.addEventListener("pointerdown", (e) => {
+    if (lockUnlockAnimating) return;
+    if (e.target.closest(".lock-shortcut-btn")) return;
+    isBarDrag = !!e.target.closest("#lock-unlock-trigger");
+    if (!isBarDrag && e.target.closest("button")) return;
+    startY = e.clientY;
+    moved = false;
+    lockScreen.style.transition = "none";
+    try {
+      coverEl.setPointerCapture(e.pointerId);
+    } catch {}
+  });
+
+  coverEl.addEventListener("pointermove", (e) => {
+    if (startY === null || lockUnlockAnimating) return;
+    const dy = Math.max(0, startY - e.clientY);
+    if (dy > 6) moved = true;
+    if (dy > 0) {
+      const clamped = Math.min(dy, 260);
+      lockScreen.style.transform = `translateY(${-clamped}px)`;
+      lockScreen.style.opacity = String(Math.max(0.45, 1 - clamped / 420));
+    } else {
+      lockScreen.style.transform = "";
+      lockScreen.style.opacity = "";
+    }
+  });
+
+  function finishDrag(e) {
+    if (startY === null) return;
+    const dy = startY - e.clientY;
+    const wasBar = isBarDrag;
+    const hadMoved = moved;
+    startY = null;
+    isBarDrag = false;
+    moved = false;
+    try {
+      coverEl.releasePointerCapture(e.pointerId);
+    } catch {}
+
+    if (dy > 55 || (wasBar && !hadMoved)) {
+      pendingUnlockAppId = null;
+      animateUnlockFromCover();
+    } else {
+      lockScreen.style.transition = "transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease";
+      lockScreen.style.transform = "translateY(0)";
+      lockScreen.style.opacity = "1";
+      setTimeout(() => {
+        if (!lockUnlockAnimating) resetLockMotionStyles();
+      }, 230);
+    }
+  }
+
+  coverEl.addEventListener("pointerup", finishDrag);
+  coverEl.addEventListener("pointercancel", finishDrag);
+})();
+
+document.getElementById("lock-back-to-cover")?.addEventListener("click", () => {
+  pendingUnlockAppId = null;
+  const cover = document.getElementById("lock-cover-stage");
+  const auth = document.getElementById("lock-auth-stage");
+  if (auth) auth.hidden = true;
+  if (cover) cover.hidden = false;
+  renderLockScreenCover();
+});
+
+document.getElementById("lock-shortcut-left")?.addEventListener("click", (e) => {
+  const btn = e.currentTarget;
+  executeLockShortcut(btn.dataset.shortcutAction, btn);
+});
+
+document.getElementById("lock-shortcut-right")?.addEventListener("click", (e) => {
+  const btn = e.currentTarget;
+  executeLockShortcut(btn.dataset.shortcutAction, btn);
+});
+
+function showLockScreen(keepUnderlying = false) {
   const lockScreen = document.getElementById("lock-screen");
   if (!lockScreen) return;
 
-  // Forzamos que se muestre y oculte lo demás
-  lockScreen.hidden = false;
-  lockScreen.style.display = "flex"; // Asegurar que se vea
-
-  desktopScreen.hidden = true;
+  resetLockMotionStyles();
+  // Cerramos el centro de notificaciones si estaba abierto y ocultamos el statusbar/home en bloqueo
+  desktopStatusbar?.classList.remove("expanded", "is-dragging");
   desktopStatusbar.hidden = true;
-  application.hidden = true;
   homeButton.hidden = true;
+
+  // Forzamos que se muestre encima de todo
+  lockScreen.hidden = false;
+  lockScreen.style.display = "flex";
+
+  const cover = document.getElementById("lock-cover-stage");
+  const auth = document.getElementById("lock-auth-stage");
+  if (cover) cover.hidden = false;
+  if (auth) auth.hidden = true;
+  renderLockScreenCover();
+
+  if (!keepUnderlying) {
+    desktopScreen.hidden = true;
+    application.hidden = true;
+  }
   phone.hidden = false;
 
   currentPinInput = "";
@@ -2069,6 +2602,7 @@ function showLockScreen() {
 function hideLockScreen() {
   const lockScreen = document.getElementById("lock-screen");
   if (!lockScreen) return;
+  resetLockMotionStyles();
   lockScreen.hidden = true;
   lockScreen.style.display = "";
   isLocked = false;
@@ -2076,7 +2610,7 @@ function hideLockScreen() {
   document.activeElement?.blur?.(); // por si estaba escribiendo la contraseña
   desktopScreen.hidden = false;
   desktopStatusbar.hidden = false;
-  homeButton.hidden = true;
+  homeButton.hidden = false;
   state.screen = "desktop";
   state.appOpen = false;
 }
@@ -2090,8 +2624,11 @@ function updatePinDots() {
 
 function onUnlocked(icon, title, message) {
   if (window.PhoneData?.hardware) window.PhoneData.hardware.unlocked = true;
-  hideLockScreen();
-  showNotification({ appName: "Seguridad", icon, title, message });
+  const hadPending = Boolean(pendingUnlockAppId);
+  dismissLockCover();
+  if (!hadPending) {
+    showNotification({ appName: "Seguridad", icon, title, message });
+  }
 }
 
 function lockError(message) {
@@ -2469,6 +3006,9 @@ function getAppNotificationCounts() {
   }
   if (typeof window.DPPhoneUnreadMessagesCount === "number") {
     counts.set("messages", Math.max(0, window.DPPhoneUnreadMessagesCount));
+  }
+  if (typeof window.DPPhonePendingBankCount === "number") {
+    counts.set("bank", Math.max(0, window.DPPhonePendingBankCount));
   }
   return counts;
 }
@@ -2917,6 +3457,11 @@ document.addEventListener("click", async (event) => {
       const vibOn = window.PhoneData?.hardware?.settings?.vibrate !== false;
       applySoundProfile(wasSilent ? (vibOn ? "vibrate" : "silent") : "sound");
     }
+    return;
+  }
+
+  if (target.closest('.qs-tile[data-qs-action="screenshot"], .qs-tile[aria-label="Captura"]')) {
+    triggerPhoneScreenshot();
     return;
   }
 
@@ -3814,7 +4359,7 @@ let activeNcTab = "controls";
 
 function syncNcTabBadge() {
   const badge = document.getElementById("nc-tab-badge");
-  if (badge) badge.textContent = String(state.history.length);
+  if (badge) badge.textContent = String(getUnifiedNotifications().length);
 }
 
 function setActiveNcTab(tabName) {
@@ -3849,6 +4394,7 @@ renderNotificationCenter = function () {
   _origRenderNC();
   syncNcTabBadge();
 };
+window.renderNotificationCenter = renderNotificationCenter;
 
 setActiveNcTab("controls");
 
@@ -4547,6 +5093,14 @@ const APP_CONTAINER_IDS = {
   calc: "calc-app",
   files: "files-app",
   bank: "bank-app",
+  events: "events-app",
+  music: "music-app",
+  garage: "garage-app",
+  social: "social-app",
+  mdt: "mdt-app",
+  ems: "ems-app",
+  mechanic: "taller-app",
+  taxi: "taxi-app",
   stocks: "bawsaq-app",
   roadside: "asistencia-app",
   cityhall: "ayuntamiento-app",
@@ -6711,3 +7265,609 @@ onAppsReady(function initVirtualPetSystem() {
   loadPetState();
   renderPetUI();
 });
+
+/* ==========================================================
+   SISTEMA DE CAPTURA DE PANTALLA (HEADER -> GALERÍA)
+   ========================================================== */
+(() => {
+  let screenshotBusy = false;
+  let previewHideTimer = null;
+  let cachedCssText = null;
+  const imageDataUrlCache = new Map();
+
+  function getPhoneScreenEl() {
+    return document.querySelector(".phone-screen");
+  }
+
+  function playShutterSound() {
+    try {
+      const silent = window.PhoneData?.hardware?.settings?.silentMode === true;
+      const dnd = typeof notificationSettings !== "undefined" && notificationSettings?.doNotDisturb;
+      if (silent || dnd) return;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const bufferSize = Math.floor(ctx.sampleRate * 0.055);
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        const env = Math.pow(1 - i / bufferSize, 2.6);
+        data[i] = (Math.random() * 2 - 1) * env * 0.32;
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.value = 1850;
+      filter.Q.value = 1.1;
+      noise.connect(filter);
+      filter.connect(ctx.destination);
+      noise.start();
+      noise.onended = () => ctx.close().catch(() => {});
+    } catch (_) {}
+  }
+
+  function flashPhoneScreen() {
+    const screen = getPhoneScreenEl();
+    if (!screen) return;
+    let flash = screen.querySelector("#dp-screenshot-flash");
+    if (!flash) {
+      flash = document.createElement("div");
+      flash.id = "dp-screenshot-flash";
+      flash.className = "dp-screenshot-flash";
+      screen.appendChild(flash);
+    }
+    flash.classList.remove("active");
+    void flash.offsetWidth;
+    flash.classList.add("active");
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        flash.classList.remove("active");
+      });
+    });
+  }
+
+  function loadUrlToDataUrl(rawUrl) {
+    if (!rawUrl || typeof rawUrl !== "string") return Promise.resolve("");
+    const trimmed = rawUrl.trim();
+    if (!trimmed || trimmed.startsWith("data:")) return Promise.resolve(trimmed);
+    if (imageDataUrlCache.has(trimmed)) return Promise.resolve(imageDataUrlCache.get(trimmed));
+
+    return new Promise((resolve) => {
+      const img = new Image();
+      if (/^https?:/i.test(trimmed)) {
+        img.crossOrigin = "anonymous";
+      }
+      const done = (val) => {
+        imageDataUrlCache.set(trimmed, val);
+        resolve(val);
+      };
+      const timer = setTimeout(() => done(""), 1200);
+      img.onload = () => {
+        clearTimeout(timer);
+        try {
+          const maxSide = 960;
+          let w = img.naturalWidth || 1;
+          let h = img.naturalHeight || 1;
+          if (w > maxSide || h > maxSide) {
+            const ratio = Math.min(maxSide / w, maxSide / h);
+            w = Math.max(1, Math.round(w * ratio));
+            h = Math.max(1, Math.round(h * ratio));
+          }
+          const c = document.createElement("canvas");
+          c.width = w;
+          c.height = h;
+          const g = c.getContext("2d");
+          g.drawImage(img, 0, 0, w, h);
+          const out = c.toDataURL("image/webp", 0.8);
+          done(out);
+        } catch (_) {
+          done("");
+        }
+      };
+      img.onerror = () => {
+        clearTimeout(timer);
+        done("");
+      };
+      img.src = trimmed;
+    });
+  }
+
+  function imgElementToDataUrl(imgEl) {
+    try {
+      if (!imgEl || !imgEl.complete || !imgEl.naturalWidth || !imgEl.naturalHeight) return "";
+      const src = imgEl.currentSrc || imgEl.getAttribute("src") || "";
+      if (src.startsWith("data:")) return src;
+      const maxSide = 640;
+      let w = imgEl.naturalWidth;
+      let h = imgEl.naturalHeight;
+      if (w > maxSide || h > maxSide) {
+        const ratio = Math.min(maxSide / w, maxSide / h);
+        w = Math.max(1, Math.round(w * ratio));
+        h = Math.max(1, Math.round(h * ratio));
+      }
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      const g = c.getContext("2d");
+      g.drawImage(imgEl, 0, 0, w, h);
+      return c.toDataURL("image/webp", 0.82);
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function collectInlineStyles() {
+    if (cachedCssText !== null) return cachedCssText;
+    const chunks = [];
+    for (const sheet of Array.from(document.styleSheets)) {
+      try {
+        const rules = sheet.cssRules;
+        if (!rules) continue;
+        for (const rule of Array.from(rules)) {
+          if (rule.type === CSSRule.IMPORT_RULE || rule.type === CSSRule.FONT_FACE_RULE) {
+            continue;
+          }
+          let css = rule.cssText || "";
+          if (!css) continue;
+          // Evitar URLs externas que contaminen el canvas dentro de foreignObject
+          if (/url\(/i.test(css)) {
+            css = css.replace(/url\((['"]?)(?!data:)[^)]+\1\)/gi, "none");
+          }
+          chunks.push(css);
+        }
+      } catch (_) {}
+    }
+    cachedCssText = chunks.join("\n");
+    return cachedCssText;
+  }
+
+  function extractCssUrl(bgValue) {
+    if (!bgValue || bgValue === "none") return "";
+    const match = bgValue.match(/url\((['"]?)(.*?)\1\)/i);
+    return match && match[2] ? match[2] : "";
+  }
+
+  async function capturePhoneScreenToDataUrl() {
+    const screen = getPhoneScreenEl();
+    if (!screen) return null;
+
+    const width = Math.max(320, Math.round(screen.clientWidth || 1080));
+    const height = Math.max(200, Math.round(screen.clientHeight || 620));
+
+    // Recolectar valores de inputs, imágenes y fondos de elementos visibles
+    const origImgs = Array.from(screen.querySelectorAll("img"));
+    const origInputs = Array.from(screen.querySelectorAll("input, textarea, select"));
+    const origBgTargets = Array.from(
+      screen.querySelectorAll(
+        ".phone-screen, #desktop-screen, .desktop-screen, .wallpaper, [style*='background']",
+      ),
+    );
+    origBgTargets.unshift(screen);
+
+    const bgResolvedMap = new Map();
+    for (const el of origBgTargets) {
+      try {
+        const cs = window.getComputedStyle(el);
+        const bgUrl = extractCssUrl(cs.backgroundImage);
+        if (bgUrl) {
+          const dataUrl = await loadUrlToDataUrl(bgUrl);
+          if (dataUrl) {
+            bgResolvedMap.set(el, dataUrl);
+          }
+        }
+      } catch (_) {}
+    }
+
+    const clone = screen.cloneNode(true);
+    clone.style.width = `${width}px`;
+    clone.style.height = `${height}px`;
+    clone.style.position = "relative";
+    clone.style.overflow = "hidden";
+    clone.style.transform = "none";
+    clone.style.margin = "0";
+
+    // Aplicar fondos resueltos (wallpaper, etc.) al clon
+    const cloneBgTargets = Array.from(
+      clone.querySelectorAll(
+        ".phone-screen, #desktop-screen, .desktop-screen, .wallpaper, [style*='background']",
+      ),
+    );
+    cloneBgTargets.unshift(clone);
+    origBgTargets.forEach((origEl, idx) => {
+      const resolved = bgResolvedMap.get(origEl);
+      const cloneEl = cloneBgTargets[idx];
+      if (resolved && cloneEl) {
+        cloneEl.style.backgroundImage = `url("${resolved}")`;
+      }
+    });
+
+    // Asegurar que el header desplegado y overlays NO salgan en la captura
+    const cloneStatusbar = clone.querySelector("#desktop-statusbar");
+    if (cloneStatusbar) {
+      cloneStatusbar.classList.remove("expanded");
+      cloneStatusbar.style.height = "";
+      cloneStatusbar.querySelectorAll(".nc-panel, .nc-content, .nc-pages").forEach((n) => n.remove());
+    }
+    clone
+      .querySelectorAll(
+        "#dp-screenshot-flash, #dp-screenshot-preview, #notification-container, #recents-swipe-zone, #home-button, [hidden]",
+      )
+      .forEach((n) => n.remove());
+
+    // Sincronizar valores de inputs
+    const cloneInputs = Array.from(clone.querySelectorAll("input, textarea, select"));
+    origInputs.forEach((inp, i) => {
+      const cInp = cloneInputs[i];
+      if (!cInp) return;
+      if (inp.type === "checkbox" || inp.type === "radio") {
+        if (inp.checked) cInp.setAttribute("checked", "");
+        else cInp.removeAttribute("checked");
+      } else if (inp.tagName === "TEXTAREA") {
+        cInp.textContent = inp.value;
+      } else if (inp.tagName === "SELECT") {
+        Array.from(cInp.options || []).forEach((opt, oi) => {
+          if (oi === inp.selectedIndex) opt.setAttribute("selected", "");
+          else opt.removeAttribute("selected");
+        });
+      } else {
+        cInp.setAttribute("value", inp.type === "password" ? "•".repeat(inp.value.length) : inp.value);
+      }
+    });
+
+    // Inlinear imágenes para evitar tainting en canvas
+    const cloneImgs = Array.from(clone.querySelectorAll("img"));
+    const transparentPx =
+      "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+    for (let i = 0; i < cloneImgs.length; i++) {
+      const cImg = cloneImgs[i];
+      const oImg = origImgs[i];
+      const existingSrc = cImg.getAttribute("src") || "";
+      if (existingSrc.startsWith("data:")) continue;
+      let dataUrl = imgElementToDataUrl(oImg);
+      if (!dataUrl && existingSrc) {
+        dataUrl = await loadUrlToDataUrl(existingSrc);
+      }
+      cImg.setAttribute("src", dataUrl || transparentPx);
+      cImg.removeAttribute("srcset");
+    }
+
+    // Copiar variables CSS activas del :root y #phone
+    const rootStyle = window.getComputedStyle(document.documentElement);
+    const phoneEl = document.getElementById("phone");
+    const phoneStyle = phoneEl ? window.getComputedStyle(phoneEl) : null;
+    const varNames = [
+      "--text-scale",
+      "--accent",
+      "--bg",
+      "--surface",
+      "--border",
+      "--text",
+      "--muted",
+      "--phone-wallpaper",
+    ];
+    const inlineVars = varNames
+      .map((v) => {
+        const val = (phoneStyle && phoneStyle.getPropertyValue(v)) || rootStyle.getPropertyValue(v);
+        return val ? `${v}:${val.trim()};` : "";
+      })
+      .join("");
+
+    const cssText = collectInlineStyles();
+    const serialized = new XMLSerializer().serializeToString(clone);
+
+    const svgMarkup =
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">` +
+      `<foreignObject width="100%" height="100%" x="0" y="0">` +
+      `<div xmlns="http://www.w3.org/1999/xhtml" style="width:${width}px;height:${height}px;overflow:hidden;position:relative;margin:0;padding:0;background:#0a0a0d;color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;${inlineVars}">` +
+      `<style>${cssText}</style>${serialized}</div>` +
+      `</foreignObject></svg>`;
+
+    const svgDataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgMarkup)}`;
+
+    const maxOutW = 1080;
+    const scale = width > maxOutW ? maxOutW / width : 1;
+    const outW = Math.max(320, Math.round(width * scale));
+    const outH = Math.max(200, Math.round(height * scale));
+
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const canvas = document.createElement("canvas");
+          canvas.width = outW;
+          canvas.height = outH;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#0a0a0d";
+          ctx.fillRect(0, 0, outW, outH);
+          ctx.drawImage(img, 0, 0, outW, outH);
+          let dataUrl = canvas.toDataURL("image/webp", 0.84);
+          let format = "WEBP";
+          if (!dataUrl || !dataUrl.startsWith("data:image/webp")) {
+            dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+            format = "JPEG";
+          }
+          resolve({
+            dataUrl,
+            width: outW,
+            height: outH,
+            format,
+            sizeBytes: Math.round((dataUrl.length * 3) / 4),
+          });
+        } catch (err) {
+          console.error("[DP-Phone] Error exportando captura:", err);
+          resolve(null);
+        }
+      };
+      img.onerror = (err) => {
+        console.error("[DP-Phone] Error renderizando SVG de captura:", err);
+        resolve(null);
+      };
+      img.src = svgDataUrl;
+    });
+  }
+
+  function showScreenshotPreview(dataUrl, appName, savedItem) {
+    const screen = getPhoneScreenEl();
+    if (!screen) return;
+
+    const prev = screen.querySelector("#dp-screenshot-preview");
+    if (prev) prev.remove();
+    if (previewHideTimer) {
+      clearTimeout(previewHideTimer);
+      previewHideTimer = null;
+    }
+
+    const card = document.createElement("div");
+    card.id = "dp-screenshot-preview";
+    card.className = "dp-screenshot-preview";
+    card.setAttribute("role", "button");
+    card.setAttribute("tabindex", "0");
+    card.setAttribute("title", "Abrir captura en Galería");
+
+    card.innerHTML = `
+      <div class="dp-screenshot-preview-media">
+        <img src="${dataUrl}" alt="Captura de pantalla" draggable="false" />
+        <button type="button" class="dp-screenshot-preview-close" aria-label="Cerrar vista previa">×</button>
+      </div>
+      <div class="dp-screenshot-preview-bar">
+        <div class="dp-screenshot-preview-meta">
+          <span class="dp-screenshot-preview-title">CAPTURA GUARDADA</span>
+          <span class="dp-screenshot-preview-sub">${esc(appName || "Escritorio")}</span>
+        </div>
+        <span class="dp-screenshot-preview-tag">GALERÍA</span>
+      </div>
+    `;
+
+    const dismiss = () => {
+      if (!card.isConnected) return;
+      card.classList.remove("visible");
+      card.classList.add("closing");
+      setTimeout(() => card.remove(), 220);
+    };
+
+    const scheduleHide = () => {
+      if (previewHideTimer) clearTimeout(previewHideTimer);
+      previewHideTimer = setTimeout(dismiss, 5000);
+    };
+
+    card.querySelector(".dp-screenshot-preview-close")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (previewHideTimer) clearTimeout(previewHideTimer);
+      dismiss();
+    });
+
+    card.addEventListener("mouseenter", () => {
+      if (previewHideTimer) clearTimeout(previewHideTimer);
+    });
+    card.addEventListener("mouseleave", scheduleHide);
+
+    card.addEventListener("click", () => {
+      if (previewHideTimer) clearTimeout(previewHideTimer);
+      dismiss();
+      if (typeof launchApp === "function") {
+        launchApp("gallery");
+        setTimeout(() => {
+          if (savedItem && typeof window.DP_GALLERY_OPEN_ITEM === "function") {
+            window.DP_GALLERY_OPEN_ITEM(savedItem);
+          }
+        }, 160);
+      }
+    });
+
+    screen.appendChild(card);
+    requestAnimationFrame(() => {
+      card.classList.add("visible");
+    });
+    scheduleHide();
+  }
+
+  async function triggerPhoneScreenshot() {
+    if (screenshotBusy) return;
+    screenshotBusy = true;
+
+    try {
+      // 1. Ocultar/colapsar el header expandido para capturar la app o escritorio de detrás
+      const statusbar = document.getElementById("desktop-statusbar");
+      const wasOpen = statusbar?.classList.contains("expanded");
+      if (statusbar) {
+        statusbar.classList.remove("expanded");
+        statusbar.style.height = "";
+      }
+
+      await new Promise((r) => setTimeout(r, wasOpen ? 260 : 50));
+
+      // 2. Identificar pantalla / app activa para metadatos
+      let appId = "desktop";
+      let appName = "Escritorio";
+      if (typeof state !== "undefined" && state.appOpen && state.screen && state.screen !== "desktop") {
+        appId = state.screen;
+        const appInfo = typeof appById === "function" ? appById(appId) : null;
+        appName = appInfo?.name || appId;
+      }
+
+      // 3. Capturar DOM de .phone-screen (sin header expandido)
+      const shot = await capturePhoneScreenToDataUrl();
+      if (!shot || !shot.dataUrl) {
+        if (typeof showNotification === "function") {
+          showNotification({
+            appName: "Sistema",
+            icon: "alert-triangle",
+            title: "Error de captura",
+            message: "No se pudo capturar la pantalla actual.",
+          });
+        }
+        return;
+      }
+
+      // 4. Efecto de pantallazo + sonido de obturador
+      playShutterSound();
+      flashPhoneScreen();
+
+      const metadata = {
+        type: "screenshot",
+        source: "Captura de pantalla",
+        appId,
+        appName,
+        width: shot.width,
+        height: shot.height,
+        format: shot.format,
+        sizeBytes: shot.sizeBytes,
+        device: "iFruit Tri-Fold",
+        imei: window.PhoneData?.imei || "DEV-IMEI",
+        capturedAt: new Date().toISOString(),
+      };
+
+      // 5. Guardar en base de datos (Galería)
+      let savedItem = {
+        id: Date.now(),
+        imei: metadata.imei,
+        image_url: shot.dataUrl,
+        is_favorite: 0,
+        metadata: JSON.stringify(metadata),
+        date: new Date().toISOString(),
+      };
+
+      if (typeof nui === "function" && window.GetParentResourceName) {
+        try {
+          const res = await nui("saveScreenCapture", {
+            imageUrl: shot.dataUrl,
+            metadata,
+          });
+          if (res && res.success && res.item) {
+            savedItem = res.item;
+          }
+        } catch (err) {
+          console.error("[DP-Phone] Error guardando captura en servidor:", err);
+        }
+      }
+
+      // 6. Sincronizar inmediatamente con la app Galería en memoria
+      if (typeof window.DP_GALLERY_PUSH_ITEM === "function") {
+        window.DP_GALLERY_PUSH_ITEM(savedItem);
+      }
+
+      // 7. Mostrar miniatura flotante abajo a la izquierda
+      showScreenshotPreview(shot.dataUrl, appName, savedItem);
+    } finally {
+      screenshotBusy = false;
+    }
+  }
+
+  window.triggerPhoneScreenshot = triggerPhoneScreenshot;
+
+  // Helper universal para preservar scrollTop/scrollLeft en re-renders por innerHTML
+  window.dpPreserveScroll = function dpPreserveScroll(rootEl, renderFn, opts = {}) {
+    if (!rootEl || typeof renderFn !== "function") {
+      return typeof renderFn === "function" ? renderFn() : undefined;
+    }
+    const skipIds = new Set(Array.isArray(opts.skipIds) ? opts.skipIds : []);
+    const makeKey = (el) => {
+      if (el.id) return `#${el.id}`;
+      const cls =
+        typeof el.className === "string"
+          ? el.className
+              .trim()
+              .split(/\s+/)
+              .filter((c) => c && !c.startsWith("is-") && c !== "active" && c !== "open")
+              .slice(0, 3)
+              .join(".")
+          : "";
+      return `${el.tagName.toLowerCase()}${cls ? "." + cls : ""}`;
+    };
+
+    const saved = [];
+    const c1 = new Map();
+    const collect = (el) => {
+      if (el.id && skipIds.has(el.id)) return;
+      const base = makeKey(el);
+      const idx = c1.get(base) || 0;
+      c1.set(base, idx + 1);
+      if (el.scrollTop > 0 || el.scrollLeft > 0) {
+        saved.push({ key: `${base}@${idx}`, top: el.scrollTop, left: el.scrollLeft });
+      }
+    };
+    collect(rootEl);
+    rootEl.querySelectorAll("*").forEach(collect);
+
+    const res = renderFn();
+
+    if (saved.length) {
+      const restore = () => {
+        const targetMap = new Map();
+        const c2 = new Map();
+        const indexEl = (el) => {
+          const base = makeKey(el);
+          const idx = c2.get(base) || 0;
+          c2.set(base, idx + 1);
+          targetMap.set(`${base}@${idx}`, el);
+        };
+        indexEl(rootEl);
+        rootEl.querySelectorAll("*").forEach(indexEl);
+        saved.forEach(({ key, top, left }) => {
+          const el = targetMap.get(key);
+          if (el) {
+            el.scrollTop = top;
+            el.scrollLeft = left;
+          }
+        });
+      };
+      restore();
+      requestAnimationFrame(restore);
+    }
+    return res;
+  };
+
+  window.dpIsNearBottom = function dpIsNearBottom(el, threshold = 75) {
+    if (!el) return true;
+    return el.scrollHeight - el.scrollTop - el.clientHeight <= threshold;
+  };
+
+  window.dpCopyToClipboard = (text) => {
+    const str = String(text ?? "");
+    if (!str) return false;
+    if (typeof window.GetParentResourceName === "function") {
+      try {
+        fetch(`https://${window.GetParentResourceName()}/copyToClipboard`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json; charset=UTF-8" },
+          body: JSON.stringify({ text: str }),
+        }).catch(() => {});
+      } catch (_) {}
+    }
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = str;
+      ta.style.position = "fixed";
+      ta.style.left = "-9999px";
+      ta.style.top = "0";
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, str.length);
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    } catch (_) {}
+    return true;
+  };
+})();

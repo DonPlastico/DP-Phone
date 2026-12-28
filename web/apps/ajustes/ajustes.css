@@ -4856,3 +4856,738 @@
     object-fit: cover;
     border-radius: 4px;
 }
+
+/* ==================== AJUSTES · PANTALLA DE BLOQUEO Y ATAJOS ==================== */
+.lock-cfg-preview-btn {
+    padding: 7px 14px !important;
+    font-size: 11.5px !important;
+    border-radius: 3px !important;
+    flex-shrink: 0;
+}
+
+.lock-cfg-subhead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 10px 0 8px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    color: rgba(255, 255, 255, 0.56);
+}
+
+.lock-shortcuts-cfg-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 14px;
+}
+
+.lock-shortcut-col {
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 3px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.lock-cfg-col-title {
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    color: rgba(255, 255, 255, 0.52);
+}
+
+.lock-shortcut-options {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 220px;
+    overflow-y: auto;
+}
+
+.lock-shortcut-opt {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 2px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.025);
+    color: rgba(255, 255, 255, 0.78);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+}
+
+.lock-shortcut-opt svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+}
+
+.lock-shortcut-opt:hover {
+    background: rgba(255, 255, 255, 0.07);
+    color: #ffffff;
+}
+
+.lock-shortcut-opt.active {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #0a0a0d;
+    font-weight: 700;
+}
+
+.lock-shortcut-opt-label {
+    flex: 1;
+}
+
+.lock-shortcut-opt-check {
+    font-weight: 800;
+}
+
+/* ==================== ESTUDIO UNIFICADO DE FONDOS (COMPACTO + 3 FUENTES SEPARADAS) ==================== */
+.wp-overview-stage,
+.wp-studio-stage {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.wp-overview-stage[hidden],
+.wp-studio-stage[hidden],
+.wp-source-panel[hidden] {
+    display: none !important;
+}
+
+.wp-stage-tray {
+    background: rgba(8, 8, 11, 0.65);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 4px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.wp-stage-tray.is-studio {
+    padding: 10px 14px;
+}
+
+.wp-dual-showcase {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 265px));
+    justify-content: center;
+    gap: 18px;
+}
+
+.wp-dual-showcase.is-studio {
+    grid-template-columns: repeat(2, minmax(0, 225px));
+    gap: 16px;
+}
+
+.wp-screen-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 7px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: rgba(255, 255, 255, 0.02);
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.16s ease, background 0.16s ease, opacity 0.16s ease;
+}
+
+.wp-screen-card:hover {
+    border-color: rgba(255, 255, 255, 0.28);
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.wp-screen-card.is-targeted {
+    border-color: rgba(255, 255, 255, 0.42);
+    background: rgba(255, 255, 255, 0.045);
+}
+
+.wp-screen-card.is-dimmed {
+    opacity: 0.44;
+}
+
+.wp-screen-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.72);
+}
+
+.wp-edit-pill {
+    padding: 1px 5px;
+    border-radius: 2px;
+    background: #ffffff;
+    color: #0a0a0d;
+    font-size: 7.5px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    opacity: 0;
+    transition: opacity 0.14s ease;
+}
+
+.wp-screen-card.is-targeted .wp-edit-pill {
+    opacity: 1;
+}
+
+.wp-screen-bezel {
+    width: 100%;
+    padding: 3px;
+    border-radius: 3px;
+    background: #050507;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+}
+
+.wp-screen-canvas {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 2px;
+    background-color: #0e0e12;
+    background-size: cover;
+    background-position: center;
+    overflow: hidden;
+}
+
+.wp-screen-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.wp-screen-name {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #ffffff;
+}
+
+.wp-screen-tag {
+    padding: 1px 6px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.65);
+}
+
+/* Mini réplica REAL de Pantalla de Bloqueo (proporción compacta) */
+.wp-real-lock {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 5px 7px 4px;
+    background: linear-gradient(180deg, rgba(8, 8, 12, 0.45) 0%, rgba(8, 8, 12, 0.2) 48%, rgba(8, 8, 12, 0.65) 100%);
+    pointer-events: none;
+}
+
+.wp-rl-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 4.5px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.wp-rl-top-icons {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.wp-rl-top-icons svg {
+    width: 6px;
+    height: 6px;
+}
+
+.wp-rl-center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    margin: auto 0;
+}
+
+.wp-rl-clock {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 0.95;
+    color: #ffffff;
+    text-shadow: 0 3px 10px rgba(0, 0, 0, 0.65);
+}
+
+.wp-rl-date {
+    font-size: 4.8px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    color: rgba(255, 255, 255, 0.82);
+}
+
+.wp-rl-empty-pill {
+    margin-top: 2px;
+    font-size: 4.8px;
+    color: rgba(255, 255, 255, 0.56);
+}
+
+.wp-rl-bottom {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.wp-rl-sc {
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    background: rgba(14, 14, 18, 0.76);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    display: grid;
+    place-items: center;
+    color: #ffffff;
+}
+
+.wp-rl-sc svg {
+    width: 7px;
+    height: 7px;
+}
+
+.wp-rl-homebar {
+    width: 30px;
+    height: 2px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.55);
+}
+
+/* Mini réplica REAL del Escritorio (iconos pequeños proporcionados 9 cols) */
+.wp-real-home {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: linear-gradient(180deg, rgba(8, 8, 12, 0.26) 0%, rgba(8, 8, 12, 0.08) 50%, rgba(8, 8, 12, 0.4) 100%);
+    pointer-events: none;
+}
+
+.wp-rh-statusbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 3px 6px;
+    background: rgba(10, 10, 14, 0.72);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 4.8px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.88);
+}
+
+.wp-rh-sb-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.wp-rh-sb-right svg {
+    width: 6px;
+    height: 6px;
+}
+
+.wp-rh-os {
+    padding: 0.5px 2px;
+    border-radius: 1px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    font-size: 4px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+}
+
+.wp-rh-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    align-content: start;
+    gap: 4px 2px;
+    padding: 6px 6px 3px;
+    overflow: hidden;
+}
+
+.wp-rh-app {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.5px;
+    min-width: 0;
+}
+
+.wp-rh-ico {
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    background: rgba(16, 16, 20, 0.84);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    display: grid;
+    place-items: center;
+    color: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.wp-rh-ico svg {
+    width: 7px;
+    height: 7px;
+}
+
+.wp-rh-name {
+    width: 100%;
+    font-size: 3.8px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.9);
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+
+.wp-rh-footer {
+    display: flex;
+    justify-content: center;
+    padding: 0 0 3px;
+}
+
+.wp-overview-cta-row {
+    display: flex;
+    justify-content: center;
+}
+
+.wp-primary-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 9px 22px;
+    border-radius: 3px;
+    border: 1px solid #ffffff;
+    background: #ffffff;
+    color: #0a0a0d;
+    font-size: calc(11px * var(--text-scale));
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.wp-primary-cta:hover {
+    opacity: 0.92;
+    transform: translateY(-1px);
+}
+
+.wp-primary-cta svg {
+    width: 14px;
+    height: 14px;
+}
+
+.wp-studio-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.wp-ghost-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 12px;
+    border-radius: 3px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.04);
+    color: #ffffff;
+    font-size: calc(11px * var(--text-scale));
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.wp-ghost-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.wp-ghost-btn svg {
+    width: 14px;
+    height: 14px;
+}
+
+.wp-target-segmented {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px;
+    border-radius: 3px;
+    background: rgba(10, 10, 14, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    gap: 3px;
+}
+
+.wp-seg-btn {
+    padding: 5px 14px;
+    border-radius: 2px;
+    border: 0;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.65);
+    font-size: calc(11px * var(--text-scale));
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease;
+}
+
+.wp-seg-btn:hover {
+    color: #ffffff;
+}
+
+.wp-seg-btn.active {
+    background: #ffffff;
+    color: #0a0a0d;
+}
+
+.wp-apply-btn {
+    padding: 7px 15px;
+    border-radius: 3px;
+    border: 1px solid #ffffff;
+    background: #ffffff;
+    color: #0a0a0d;
+    font-size: calc(11px * var(--text-scale));
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+
+.wp-apply-btn:disabled {
+    opacity: 0.32;
+    cursor: not-allowed;
+}
+
+/* Barra separada de 3 pestañas de origen + buscador */
+.wp-source-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.wp-source-tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.wp-source-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 3px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.03);
+    color: rgba(255, 255, 255, 0.72);
+    font-size: calc(11px * var(--text-scale));
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.wp-source-tab svg {
+    width: 13px;
+    height: 13px;
+}
+
+.wp-source-tab:hover {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.wp-source-tab.active {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #0a0a0d;
+}
+
+.wp-source-count {
+    padding: 1px 5px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.12);
+    font-size: 9.5px;
+    font-weight: 800;
+}
+
+.wp-source-tab.active .wp-source-count {
+    background: rgba(10, 10, 13, 0.14);
+    color: #0a0a0d;
+}
+
+.wp-search-box {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0 10px;
+    height: 32px;
+    min-width: 190px;
+    border-radius: 3px;
+    background: rgba(10, 10, 14, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.wp-search-box svg {
+    width: 13px;
+    height: 13px;
+    color: rgba(255, 255, 255, 0.45);
+    flex-shrink: 0;
+}
+
+.wp-search-box input {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: #ffffff;
+    font-size: calc(11px * var(--text-scale));
+    outline: none;
+}
+
+.wp-source-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+/* Panel dedicado para Enlace URL */
+.wp-url-composer {
+    background: rgba(10, 10, 14, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.wp-url-composer-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.wp-url-composer-copy strong {
+    font-size: 12px;
+    color: #ffffff;
+}
+
+.wp-url-composer-copy span {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.55);
+}
+
+.wp-url-composer-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.wp-url-box {
+    flex: 1;
+    width: 100% !important;
+    max-width: none !important;
+}
+
+.wp-url-submit-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 16px;
+    border-radius: 3px;
+    border: 1px solid #ffffff;
+    background: #ffffff;
+    color: #0a0a0d;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.wp-url-submit-btn svg {
+    width: 14px;
+    height: 14px;
+}
+
+.wp-url-saved-head {
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.wp-gallery-empty {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 22px 14px;
+    font-size: 11.5px;
+    color: rgba(255, 255, 255, 0.52);
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px dashed rgba(255, 255, 255, 0.12);
+    border-radius: 3px;
+}
+
+.wp-role-badges {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    display: flex;
+    gap: 3px;
+    flex-wrap: wrap;
+}
+
+.wp-role-pill {
+    padding: 2px 5px;
+    border-radius: 2px;
+    background: rgba(10, 10, 14, 0.84);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    color: #ffffff;
+    font-size: 8px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}

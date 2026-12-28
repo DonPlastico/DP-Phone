@@ -97,6 +97,33 @@
     registerType: "personal",
     sessions: [],
     activeAccount: null,
+    adStats: {
+      isCompany: false,
+      audienceCount: 0,
+      unsubCount: 0,
+      totalSent: 0,
+      avgOpenRate: 0,
+      cooldownRemaining: 0,
+      campaigns: [],
+      unsubscribedCompanies: [],
+    },
+    adFilterCat: "all",
+    adDraft: {
+      category: "Oferta",
+      urgency: "Destacado",
+      expiresLabel: "Esta semana",
+      subject: "",
+      subtitle: "",
+      promoCode: "",
+      bannerUrl: "",
+      ctaType: "none", // 'none' | 'gps' | 'phone'
+      ctaLabel: "",
+      ctaValue: "",
+      body: "",
+      error: "",
+      sending: false,
+      testing: false,
+    },
     messages: [],
     contacts: [],
     gallery: [],
@@ -367,6 +394,13 @@
     mailState.authenticated = Boolean(res.authenticated);
     mailState.sessions = Array.isArray(res.sessions) ? res.sessions : [];
     mailState.activeAccount = res.activeAccount || null;
+    mailState.adStats = res.adStats || {
+      isCompany: res.activeAccount?.accountType === "company",
+      audienceCount: 0,
+      cooldownRemaining: 0,
+      campaigns: [],
+      unsubscribedCompanies: [],
+    };
     mailState.messages = Array.isArray(res.messages) ? res.messages : [];
     mailState.contacts = Array.isArray(res.contacts) ? res.contacts : [];
     mailState.gallery = Array.isArray(res.gallery) ? res.gallery : [];
@@ -605,8 +639,97 @@
       `;
     }
 
+    const isCompany = mailState.activeAccount?.accountType === "company";
+
+    if (mailState.folder === "ads" && isCompany) {
+      const allCamps = Array.isArray(mailState.adStats?.campaigns) ? mailState.adStats.campaigns : [];
+      const camps =
+        mailState.adFilterCat === "all"
+          ? allCamps
+          : allCamps.filter((c) => (c.category || "Oferta") === mailState.adFilterCat);
+      const aud = Number(mailState.adStats?.audienceCount) || 0;
+      const unsubs = Number(mailState.adStats?.unsubCount) || 0;
+      const openRate = Number(mailState.adStats?.avgOpenRate) || 0;
+      const cd = Number(mailState.adStats?.cooldownRemaining) || 0;
+      const filterCats = ["all", "Oferta", "Evento", "Empleo", "Comunicado", "Sorteo"];
+      return `
+        <div class="mail-list-header">
+          <span>CAMPAÑAS Y MÉTRICAS</span>
+          <span>${allCamps.length}</span>
+        </div>
+        <div class="mail-ad-kpi-grid">
+          <div class="mail-ad-kpi">
+            <span>AUDIENCIA PERSONAL</span>
+            <strong>${aud} correos</strong>
+          </div>
+          <div class="mail-ad-kpi">
+            <span>TASA DE APERTURA</span>
+            <strong>${openRate}% leídos</strong>
+          </div>
+          <div class="mail-ad-kpi">
+            <span>BAJAS ACTIVAS</span>
+            <strong>${unsubs} usuarios</strong>
+          </div>
+          <div class="mail-ad-kpi">
+            <span>ESTADO ENVÍO</span>
+            <strong>${cd > 0 ? `Espera ${Math.ceil(cd / 60)}m` : "Disponible"}</strong>
+          </div>
+        </div>
+        <div class="mail-ad-hist-filters">
+          ${filterCats
+            .map(
+              (fc) =>
+                `<button type="button" class="mail-ad-hfilter ${mailState.adFilterCat === fc ? "is-active" : ""}" data-mail-ad-hfilter="${esc(fc)}">${fc === "all" ? "Todas" : esc(fc)}</button>`,
+            )
+            .join("")}
+        </div>
+        <div class="mail-list-scroll">
+          ${
+            camps.length
+              ? camps
+                  .map((c) => {
+                    const sent = Number(c.recipients_count) || 0;
+                    const reads = Number(c.reads_count) || 0;
+                    const pct = sent > 0 ? Math.min(100, Math.round((reads / sent) * 100)) : 0;
+                    return `
+                <div class="mail-row mail-ad-camp-card">
+                  <div class="mail-row-top">
+                    <span class="mail-mini-chip">${esc(c.category || "Oferta")}</span>
+                    <span class="mail-row-date">${esc(formatDateShort(c.created_at))}</span>
+                  </div>
+                  <div class="mail-row-subject">${esc(c.subject)}</div>
+                  <div class="mail-ad-camp-bar">
+                    <div class="mail-ad-camp-fill" style="width:${pct}%"></div>
+                  </div>
+                  <div class="mail-ad-camp-foot">
+                    <div class="mail-row-meta">
+                      <span class="mail-mini-chip">Env: ${sent}</span>
+                      <span class="mail-mini-chip">Leídos: ${reads} (${pct}%)</span>
+                      ${c.promo_code ? `<span class="mail-mini-chip">${esc(c.promo_code)}</span>` : ""}
+                    </div>
+                    <button type="button" class="mail-ad-reuse-btn" data-mail-ad-reuse="${c.id}" title="Cargar esta campaña en el editor">
+                      Reutilizar
+                    </button>
+                  </div>
+                </div>`;
+                  })
+                  .join("")
+              : `<div class="mail-ad-empty-hist">
+                  <div class="mail-ad-empty-ico" data-iconify="broadcast"></div>
+                  <strong>Sin campañas todavía</strong>
+                  <p>Crea tu primera campaña a la derecha o carga una plantilla rápida para empezar en segundos.</p>
+                  <button type="button" class="mail-btn mail-btn-sm" data-mail-ad-preset="oferta">
+                    Cargar plantilla de oferta
+                  </button>
+                </div>`
+          }
+        </div>
+      `;
+    }
+
     const folderLabels = {
       inbox: "Recibidos",
+      ads: "Publicidad y ofertas",
       sent: "Enviados",
       drafts: "Borradores",
       starred: "Destacados",
@@ -632,7 +755,7 @@
                       : m.senderName || m.senderEmail;
                   const attCount = (m.attachments || []).length;
                   return `
-                    <div class="mail-row ${m.boxId === mailState.selectedBoxId ? "is-selected" : ""} ${!m.isRead && m.folder === "inbox" ? "is-unread" : ""}" data-mail-select-box="${m.boxId}">
+                    <div class="mail-row ${m.boxId === mailState.selectedBoxId ? "is-selected" : ""} ${!m.isRead && (m.folder === "inbox" || m.folder === "ads") ? "is-unread" : ""}" data-mail-select-box="${m.boxId}">
                       <div class="mail-row-top">
                         <span class="mail-row-sender">${esc(who)}</span>
                         <span class="mail-row-date">${esc(formatDateShort(m.createdAt))}</span>
@@ -640,8 +763,9 @@
                       <div class="mail-row-subject">${esc(m.subject)}</div>
                       <div class="mail-row-snippet">${esc((m.body || "").replace(/\s+/g, " ").slice(0, 90) || "(Sin contenido)")}</div>
                       ${
-                        attCount > 0 || m.isStarred || m.isDraft
+                        attCount > 0 || m.isStarred || m.isDraft || m.isAd
                           ? `<div class="mail-row-meta">
+                              ${m.isAd ? `<span class="mail-mini-chip">PUBLICIDAD · ${esc(m.adCategory || "OFERTA")}</span>` : ""}
                               ${m.isDraft ? `<span class="mail-mini-chip">Borrador</span>` : ""}
                               ${attCount > 0 ? `<span class="mail-mini-chip"><span data-iconify="paperclip"></span> ${attCount} adjunto${attCount > 1 ? "s" : ""}</span>` : ""}
                               ${m.isStarred ? `<span class="mail-mini-chip">★ Destacado</span>` : ""}
@@ -658,7 +782,213 @@
     `;
   }
 
+  function renderAdPreviewCard(d) {
+    const sender = mailState.activeAccount?.displayName || "Tu Empresa";
+    const email = mailState.activeAccount?.email || "empresa@dpmail.com";
+    const urgencyTag = d.urgency && d.urgency !== "Normal" ? ` · ${d.urgency.toUpperCase()}` : "";
+    const ctaText =
+      d.ctaType === "gps"
+        ? d.ctaLabel.trim() || "Marcar ubicación en GPS"
+        : d.ctaType === "phone"
+          ? d.ctaLabel.trim() || `Contactar: ${d.ctaValue.trim() || "Teléfono"}`
+          : "";
+    return `
+      <div class="mail-ad-preview-card" id="mail-ad-live-preview">
+        <div class="mail-ad-prev-top">
+          <span class="mail-eyebrow">PUBLICIDAD · ${esc((d.category || "OFERTA").toUpperCase())}${esc(urgencyTag)}</span>
+          ${d.expiresLabel ? `<span class="mail-ad-prev-exp">${esc(d.expiresLabel)}</span>` : ""}
+        </div>
+        ${
+          d.bannerUrl
+            ? `<div class="mail-ad-prev-banner"><img src="${esc(d.bannerUrl)}" alt="Banner campaña" /></div>`
+            : ""
+        }
+        <strong class="mail-ad-prev-title">${esc(d.subject.trim() || "Titular de tu campaña...")}</strong>
+        <div class="mail-ad-prev-sub" ${d.subtitle.trim() ? "" : "hidden"}>${esc(d.subtitle.trim())}</div>
+        <div class="mail-ad-prev-sender">${esc(sender)} <span>&lt;${esc(email)}&gt;</span></div>
+        <p class="mail-ad-prev-body">${esc(d.body.trim() || "Aquí aparecerá el texto completo de tu campaña tal como lo leerán los ciudadanos en su bandeja de Publicidad.")}</p>
+        <div class="mail-ad-prev-promo" ${d.promoCode.trim() ? "" : "hidden"}>
+          <span>CUPÓN PROMOCIONAL</span>
+          <strong>${esc(d.promoCode.trim())}</strong>
+        </div>
+        <div class="mail-ad-prev-cta" ${ctaText ? "" : "hidden"}>
+          <span class="mail-ad-prev-cta-btn">${esc(ctaText)}</span>
+        </div>
+        <div class="mail-ad-prev-foot">
+          <span>Solo correos personales · Opción de baja incluida</span>
+        </div>
+      </div>
+    `;
+  }
+
   function renderReaderColumn() {
+    const isCompany = mailState.activeAccount?.accountType === "company";
+    if (mailState.folder === "ads" && isCompany) {
+      const d = mailState.adDraft;
+      const aud = Number(mailState.adStats?.audienceCount) || 0;
+      const cd = Number(mailState.adStats?.cooldownRemaining) || 0;
+      const cats = ["Oferta", "Evento", "Lanzamiento", "Empleo", "Comunicado", "Sorteo"];
+      const urgencies = ["Normal", "Destacado", "Últimas horas", "Oficial"];
+      const expiries = ["24 horas", "48 horas", "Esta semana", "Sin límite"];
+      const presets = [
+        { id: "oferta", label: "Oferta 2x1" },
+        { id: "empleo", label: "Vacante Empleo" },
+        { id: "evento", label: "Evento / Apertura" },
+        { id: "comunicado", label: "Comunicado Oficial" },
+        { id: "sorteo", label: "Sorteo" },
+      ];
+      return `
+        <article class="mail-reader-card mail-ad-studio">
+          <div class="mail-reader-banner">
+            <div class="mail-reader-subject-wrap">
+              <span class="mail-eyebrow">ESTUDIO DE PUBLICIDAD · ${esc(mailState.activeAccount?.displayName || "EMPRESA")}</span>
+              <h3 class="mail-reader-subject">Creador de campañas masivas</h3>
+            </div>
+            <div class="mail-ad-head-right">
+              <span class="mail-date-badge">
+                <span data-iconify="broadcast"></span>
+                <span>Alcance: ${aud} personales</span>
+              </span>
+              <button type="button" class="mail-btn mail-btn-sm" data-mail-ad-action="clear-draft" title="Limpiar campos">
+                Limpiar
+              </button>
+            </div>
+          </div>
+
+          <div class="mail-ad-preset-bar">
+            <span class="mail-eyebrow">PLANTILLAS RÁPIDAS:</span>
+            ${presets
+              .map((p) => `<button type="button" class="mail-ad-preset-btn" data-mail-ad-preset="${p.id}">${esc(p.label)}</button>`)
+              .join("")}
+          </div>
+
+          <div class="mail-ad-studio-split">
+            <div class="mail-ad-form">
+              <div class="mail-ad-field">
+                <label>CATEGORÍA</label>
+                <div class="mail-ad-cats">
+                  ${cats
+                    .map(
+                      (cat) => `<button type="button" class="mail-ad-cat-btn ${d.category === cat ? "is-active" : ""}" data-mail-ad-cat="${esc(cat)}">${esc(cat)}</button>`,
+                    )
+                    .join("")}
+                </div>
+              </div>
+
+              <div class="mail-ad-grid-2">
+                <div class="mail-ad-field">
+                  <label>ETIQUETA DE PRIORIDAD</label>
+                  <div class="mail-ad-cats">
+                    ${urgencies
+                      .map(
+                        (u) => `<button type="button" class="mail-ad-cat-btn ${d.urgency === u ? "is-active" : ""}" data-mail-ad-urgency="${esc(u)}">${esc(u)}</button>`,
+                      )
+                      .join("")}
+                  </div>
+                </div>
+                <div class="mail-ad-field">
+                  <label>VALIDEZ DEL ANUNCIO</label>
+                  <div class="mail-ad-cats">
+                    ${expiries
+                      .map(
+                        (ex) => `<button type="button" class="mail-ad-cat-btn ${d.expiresLabel === ex ? "is-active" : ""}" data-mail-ad-exp="${esc(ex)}">${esc(ex)}</button>`,
+                      )
+                      .join("")}
+                  </div>
+                </div>
+              </div>
+
+              <div class="mail-ad-grid-2">
+                <div class="mail-ad-field">
+                  <label>TITULAR / ASUNTO</label>
+                  <input type="text" id="mail-ad-subject" class="mail-input" maxlength="180" placeholder="Ej. 2x1 en revisiones completas esta semana" value="${esc(d.subject)}" autocomplete="off" />
+                </div>
+                <div class="mail-ad-field">
+                  <label>CUPÓN PROMOCIONAL (OPCIONAL)</label>
+                  <div class="mail-ad-inline-input">
+                    <input type="text" id="mail-ad-promo" class="mail-input" maxlength="60" placeholder="Ej. LSPD20" value="${esc(d.promoCode)}" autocomplete="off" />
+                    <button type="button" class="mail-btn mail-btn-sm" data-mail-ad-action="gen-promo" title="Generar código automático">Generar</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mail-ad-grid-2">
+                <div class="mail-ad-field">
+                  <label>SUBTÍTULO / GANCHO CORTO (OPCIONAL)</label>
+                  <input type="text" id="mail-ad-subtitle" class="mail-input" maxlength="140" placeholder="Ej. Válido de lunes a domingo en nuestra sede central" value="${esc(d.subtitle)}" autocomplete="off" />
+                </div>
+                <div class="mail-ad-field">
+                  <label>CARTEL / BANNER (URL, GALERÍA O CÁMARA)</label>
+                  <div class="dp-media-src-row">
+                    <input type="text" id="mail-ad-banner" class="mail-input" maxlength="400" placeholder="https://... (imagen de portada)" value="${esc(d.bannerUrl)}" autocomplete="off" />
+                    <button type="button" class="mail-btn mail-btn-sm" data-mail-ad-action="pick-banner-gal" title="Elegir de Galería">Galería</button>
+                    <button type="button" class="mail-btn mail-btn-sm" data-mail-ad-action="pick-banner-cam" title="Hacer foto con Cámara">Cámara</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mail-ad-field">
+                <label>BOTÓN DE ACCIÓN PARA EL CIUDADANO (CTA)</label>
+                <div class="mail-ad-cats">
+                  <button type="button" class="mail-ad-cat-btn ${d.ctaType === "none" ? "is-active" : ""}" data-mail-ad-cta="none">Sin botón</button>
+                  <button type="button" class="mail-ad-cat-btn ${d.ctaType === "gps" ? "is-active" : ""}" data-mail-ad-cta="gps">Ubicación GPS</button>
+                  <button type="button" class="mail-ad-cat-btn ${d.ctaType === "phone" ? "is-active" : ""}" data-mail-ad-cta="phone">Teléfono contacto</button>
+                </div>
+                ${
+                  d.ctaType === "gps"
+                    ? `<div class="mail-ad-inline-input" style="margin-top:4px;">
+                        <input type="text" id="mail-ad-cta-label" class="mail-input" maxlength="60" placeholder="Texto del botón (Ej. Ir a comisaría / local)" value="${esc(d.ctaLabel)}" autocomplete="off" />
+                        <input type="text" id="mail-ad-cta-val" class="mail-input" style="max-width:155px;" maxlength="60" placeholder="X, Y" value="${esc(d.ctaValue)}" autocomplete="off" />
+                        <button type="button" class="mail-btn mail-btn-sm" data-mail-ad-action="use-my-gps">Mi GPS</button>
+                      </div>`
+                    : d.ctaType === "phone"
+                      ? `<div class="mail-ad-inline-input" style="margin-top:4px;">
+                          <input type="text" id="mail-ad-cta-label" class="mail-input" maxlength="60" placeholder="Texto del botón (Ej. Llamar a recepción)" value="${esc(d.ctaLabel)}" autocomplete="off" />
+                          <input type="text" id="mail-ad-cta-val" class="mail-input" style="max-width:170px;" maxlength="40" placeholder="Ej. 555-0199" value="${esc(d.ctaValue)}" autocomplete="off" />
+                        </div>`
+                      : ""
+                }
+              </div>
+
+              <div class="mail-ad-field">
+                <div class="mail-ad-label-row">
+                  <label>CONTENIDO DEL ANUNCIO</label>
+                  <span class="mail-ad-charcount" id="mail-ad-charcount">${(d.body || "").length} / 1200</span>
+                </div>
+                <textarea id="mail-ad-body" class="mail-textarea" rows="4" maxlength="1200" placeholder="Describe tu oferta, horario, ubicación o condiciones...">${esc(d.body)}</textarea>
+              </div>
+
+              ${d.error ? `<div class="mail-auth-error">${esc(d.error)}</div>` : ""}
+            </div>
+
+            <aside class="mail-ad-preview-col">
+              <div class="mail-ad-preview-head">
+                <span class="mail-eyebrow">VISTA PREVIA EN VIVO</span>
+                <span class="mail-mini-chip">Buzón Ciudadano</span>
+              </div>
+
+              ${renderAdPreviewCard(d)}
+
+              <div class="mail-ad-rules-box">
+                <div><strong>Segmentación:</strong> solo cuentas <strong>Personales</strong> (excluye empresas y bajas).</div>
+                <div><strong>Anti-spam:</strong> 1 envío masivo cada 15 min · las pruebas a tu buzón son ilimitadas.</div>
+              </div>
+
+              <div class="mail-ad-actions">
+                <button type="button" class="mail-btn" id="mail-ad-test-btn" ${d.testing || d.sending ? "disabled" : ""}>
+                  <span>${d.testing ? "Enviando..." : "Enviar prueba a mí"}</span>
+                </button>
+                <button type="button" class="mail-btn mail-btn-primary" id="mail-ad-send-btn" ${d.sending || cd > 0 || aud === 0 ? "disabled" : ""}>
+                  <span data-iconify="broadcast"></span>
+                  <span>${d.sending ? "Enviando..." : cd > 0 ? `Espera ${Math.ceil(cd / 60)} min` : `Lanzar a ${aud} personales`}</span>
+                </button>
+              </div>
+            </aside>
+          </div>
+        </article>
+      `;
+    }
+
     if (mailState.folder === "templates") {
       const tpl = getAllTemplates().find((t) => String(t.id) === String(mailState.selectedTemplateId));
       if (!tpl) {
@@ -717,20 +1047,58 @@
       `;
     }
 
-    const atts = Array.isArray(msg.attachments) ? msg.attachments : [];
+    const rawAtts = Array.isArray(msg.attachments) ? msg.attachments : [];
+    const adMeta = rawAtts.find((a) => a && a.kind === "ad_meta") || null;
+    const atts = rawAtts.filter((a) => a && a.kind !== "ad_meta");
     const initial = (msg.senderName || msg.senderEmail || "?").trim().charAt(0).toUpperCase();
+    const isUnsub = (mailState.adStats?.unsubscribedCompanies || []).includes(msg.senderEmail);
+    const urgencyLabel = adMeta?.urgency && adMeta.urgency !== "Normal" ? ` · ${adMeta.urgency.toUpperCase()}` : "";
     return `
       <article class="mail-reader-card">
         <div class="mail-reader-banner">
           <div class="mail-reader-subject-wrap">
-            <span class="mail-eyebrow">ASUNTO DEL CORREO</span>
+            <span class="mail-eyebrow">${msg.isAd ? `PUBLICIDAD · ${esc((msg.adCategory || "OFERTA").toUpperCase())}${esc(urgencyLabel)}` : "ASUNTO DEL CORREO"}</span>
             <h3 class="mail-reader-subject">${esc(msg.subject)}</h3>
+            ${adMeta?.subtitle ? `<div class="mail-ad-reader-subtitle">${esc(adMeta.subtitle)}</div>` : ""}
           </div>
           <span class="mail-date-badge">
             <span data-iconify="clock"></span>
-            <span>${esc(formatDateShort(msg.createdAt))}</span>
+            <span>${esc(adMeta?.expiresLabel || formatDateShort(msg.createdAt))}</span>
           </span>
         </div>
+        ${
+          adMeta?.bannerUrl
+            ? `<div class="mail-ad-reader-banner"><img src="${esc(adMeta.bannerUrl)}" alt="Banner anuncio" /></div>`
+            : ""
+        }
+        ${
+          msg.isAd && msg.adPromoCode
+            ? `<div class="mail-ad-reader-promo" data-mail-copy-promo="${esc(msg.adPromoCode)}" title="Toca para copiar código">
+                <span>CUPÓN / CÓDIGO PROMOCIONAL</span>
+                <strong>${esc(msg.adPromoCode)}</strong>
+              </div>`
+            : ""
+        }
+        ${
+          adMeta && adMeta.ctaType && adMeta.ctaType !== "none" && adMeta.ctaValue
+            ? `<div class="mail-ad-reader-cta">
+                <span>${adMeta.ctaType === "gps" ? "UBICACIÓN DEL ANUNCIANTE" : "CONTACTO DIRECTO"}</span>
+                <button type="button" class="mail-btn mail-btn-primary mail-btn-sm" data-mail-ad-run-cta="${esc(adMeta.ctaType)}" data-mail-ad-cta-val="${esc(adMeta.ctaValue)}">
+                  ${esc(adMeta.ctaLabel || (adMeta.ctaType === "gps" ? "Marcar en GPS" : `Copiar ${adMeta.ctaValue}`))}
+                </button>
+              </div>`
+            : ""
+        }
+        ${
+          msg.isAd && mailState.activeAccount?.accountType !== "company"
+            ? `<div class="mail-ad-unsub-bar">
+                <span>Anuncio enviado por <strong>${esc(msg.senderName)}</strong></span>
+                <button type="button" class="mail-btn mail-btn-sm" data-mail-ad-unsub="${esc(msg.senderEmail)}">
+                  ${isUnsub ? "Volver a recibir publicidad" : "Darse de baja de esta empresa"}
+                </button>
+              </div>`
+            : ""
+        }
 
         <div class="mail-reader-subbar">
           <div class="mail-sender-block">
@@ -831,6 +1199,12 @@
               <button type="button" class="mail-btn mail-btn-sm" data-mail-action="reply-pick-gallery" title="Adjuntar de Galería">
                 <span data-iconify="image"></span> Galería
               </button>
+              <button type="button" class="mail-btn mail-btn-sm" data-mail-action="reply-pick-camera" title="Hacer foto/vídeo con Cámara">
+                <span data-iconify="camera"></span> Cámara
+              </button>
+              <button type="button" class="mail-btn mail-btn-sm" data-mail-action="reply-pick-url" title="Adjuntar desde enlace URL">
+                <span data-iconify="link"></span> URL
+              </button>
               <button type="button" class="mail-btn mail-btn-sm" data-mail-action="reply-pick-files" title="Adjuntar de Archivos">
                 <span data-iconify="folder"></span> Archivos
               </button>
@@ -917,10 +1291,16 @@
               <label>Archivos adjuntos (${c.attachments.length} de 5)</label>
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <button type="button" class="mail-btn mail-btn-sm" data-mail-action="open-pick-gallery">
-                  <span data-iconify="image"></span> Galería (Fotos/Vídeos)
+                  <span data-iconify="image"></span> Galería
+                </button>
+                <button type="button" class="mail-btn mail-btn-sm" data-mail-action="open-pick-camera">
+                  <span data-iconify="camera"></span> Cámara
+                </button>
+                <button type="button" class="mail-btn mail-btn-sm" data-mail-action="open-pick-url">
+                  <span data-iconify="link"></span> Enlace URL
                 </button>
                 <button type="button" class="mail-btn mail-btn-sm" data-mail-action="open-pick-files">
-                  <span data-iconify="folder"></span> Mis documentos (Archivos)
+                  <span data-iconify="folder"></span> Archivos
                 </button>
               </div>
               ${
@@ -1159,6 +1539,16 @@
   function renderMailApp() {
     const root = document.getElementById("mail-app");
     if (!root) return;
+    if (typeof window.dpPreserveScroll === "function") {
+      window.dpPreserveScroll(root, renderMailAppInner);
+    } else {
+      renderMailAppInner();
+    }
+  }
+
+  function renderMailAppInner() {
+    const root = document.getElementById("mail-app");
+    if (!root) return;
 
     if (!mailState.bootstrapped && mailState.loading) {
       root.innerHTML = `
@@ -1227,6 +1617,16 @@
             <button type="button" class="mail-nav-btn ${mailState.folder === "inbox" ? "is-active" : ""}" data-mail-folder="inbox">
               <span class="mail-nav-left"><span data-iconify="inbox"></span> Recibidos</span>
               ${unreadCount ? `<span class="mail-nav-badge is-unread">${unreadCount}</span>` : ""}
+            </button>
+            <button type="button" class="mail-nav-btn ${mailState.folder === "ads" ? "is-active" : ""}" data-mail-folder="ads">
+              <span class="mail-nav-left"><span data-iconify="broadcast"></span> Publicidad</span>
+              ${
+                mailState.activeAccount?.accountType === "company"
+                  ? `<span class="mail-nav-badge">EMPRESA</span>`
+                  : mailState.messages.filter((m) => m.folder === "ads" && !m.isRead).length
+                    ? `<span class="mail-nav-badge is-unread">${mailState.messages.filter((m) => m.folder === "ads" && !m.isRead).length}</span>`
+                    : ""
+              }
             </button>
             <button type="button" class="mail-nav-btn ${mailState.folder === "sent" ? "is-active" : ""}" data-mail-folder="sent">
               <span class="mail-nav-left"><span data-iconify="send"></span> Enviados</span>
@@ -1340,11 +1740,11 @@
       setFieldError("mail-err-reg-user", "mail-reg-user-group", "");
       return true;
     }
-    if (/[^a-zA-Z0-9]/.test(val)) {
+    if (/[^a-zA-Z0-9._-]/.test(val)) {
       setFieldError(
         "mail-err-reg-user",
         "mail-reg-user-group",
-        "No puede contener espacios ni símbolos (solo letras y números)."
+        "Solo letras, números, puntos (.), guiones (-) y barras bajas (_). Sin espacios."
       );
       return false;
     }
@@ -1498,6 +1898,36 @@
       setFieldError("mail-err-login-pass", "mail-login-pass-group", "");
       return;
     }
+    if (
+      e.target?.id === "mail-ad-subject" ||
+      e.target?.id === "mail-ad-subtitle" ||
+      e.target?.id === "mail-ad-promo" ||
+      e.target?.id === "mail-ad-banner" ||
+      e.target?.id === "mail-ad-cta-label" ||
+      e.target?.id === "mail-ad-cta-val" ||
+      e.target?.id === "mail-ad-body"
+    ) {
+      const d = mailState.adDraft;
+      if (e.target.id === "mail-ad-subject") d.subject = e.target.value || "";
+      if (e.target.id === "mail-ad-subtitle") d.subtitle = e.target.value || "";
+      if (e.target.id === "mail-ad-promo") d.promoCode = e.target.value || "";
+      if (e.target.id === "mail-ad-banner") d.bannerUrl = e.target.value || "";
+      if (e.target.id === "mail-ad-cta-label") d.ctaLabel = e.target.value || "";
+      if (e.target.id === "mail-ad-cta-val") d.ctaValue = e.target.value || "";
+      if (e.target.id === "mail-ad-body") {
+        d.body = e.target.value || "";
+        const cc = document.getElementById("mail-ad-charcount");
+        if (cc) cc.textContent = `${d.body.length} / 1200`;
+      }
+      d.error = "";
+      const prevEl = document.getElementById("mail-ad-live-preview");
+      if (prevEl) {
+        const wrap = document.createElement("div");
+        wrap.innerHTML = renderAdPreviewCard(d);
+        if (wrap.firstElementChild) prevEl.replaceWith(wrap.firstElementChild);
+      }
+      return;
+    }
     if (e.target?.id === "mail-search-input") {
       mailState.search = e.target.value || "";
       const listCol = document.querySelector("#mail-app .mail-list-col");
@@ -1566,11 +1996,311 @@
       const boxId = Number(boxRow.dataset.mailSelectBox);
       mailState.selectedBoxId = boxId;
       const msg = mailState.messages.find((m) => m.boxId === boxId);
-      if (msg && !msg.isRead && msg.folder === "inbox") {
+      if (msg && !msg.isRead && (msg.folder === "inbox" || msg.folder === "ads")) {
         msg.isRead = true;
         mailNui("mailMarkRead", { boxId, isRead: true });
       }
       renderMailApp();
+      return;
+    }
+
+    const adCatBtn = e.target.closest("[data-mail-ad-cat]");
+    if (adCatBtn) {
+      mailState.adDraft.category = adCatBtn.dataset.mailAdCat || "Oferta";
+      renderMailApp();
+      return;
+    }
+
+    const adUrgBtn = e.target.closest("[data-mail-ad-urgency]");
+    if (adUrgBtn) {
+      mailState.adDraft.urgency = adUrgBtn.dataset.mailAdUrgency || "Normal";
+      renderMailApp();
+      return;
+    }
+
+    const adExpBtn = e.target.closest("[data-mail-ad-exp]");
+    if (adExpBtn) {
+      mailState.adDraft.expiresLabel = adExpBtn.dataset.mailAdExp || "Esta semana";
+      renderMailApp();
+      return;
+    }
+
+    const adCtaBtn = e.target.closest("[data-mail-ad-cta]");
+    if (adCtaBtn) {
+      mailState.adDraft.ctaType = adCtaBtn.dataset.mailAdCta || "none";
+      renderMailApp();
+      return;
+    }
+
+    const adHFilter = e.target.closest("[data-mail-ad-hfilter]");
+    if (adHFilter) {
+      mailState.adFilterCat = adHFilter.dataset.mailAdHfilter || "all";
+      renderMailApp();
+      return;
+    }
+
+    const adPresetBtn = e.target.closest("[data-mail-ad-preset]");
+    if (adPresetBtn) {
+      const pKey = adPresetBtn.dataset.mailAdPreset;
+      const org = mailState.activeAccount?.displayName || "Nuestra Empresa";
+      const MAP = {
+        oferta: {
+          category: "Oferta",
+          urgency: "Últimas horas",
+          expiresLabel: "48 horas",
+          subject: `2x1 especial en servicios de ${org}`,
+          subtitle: "Promoción limitada para todos los ciudadanos de Los Santos",
+          promoCode: "PROMO2X1",
+          body: `Presenta el código promocional en ${org} y disfruta de un 2x1 en nuestros servicios seleccionados.\n\nHorario: 09:00 - 23:00\nPlazas limitadas hasta agotar disponibilidad.`,
+        },
+        empleo: {
+          category: "Empleo",
+          urgency: "Destacado",
+          expiresLabel: "Esta semana",
+          subject: `Proceso de selección abierto · ${org}`,
+          subtitle: "Buscamos personal comprometido con incorporación inmediata",
+          promoCode: "",
+          body: `${org} abre nuevas vacantes para ampliar nuestro equipo.\n\nOfrecemos sueldo competitivo, formación interna y flexibilidad horaria.\nResponde a este correo o acude a nuestra sede para concertar entrevista.`,
+        },
+        evento: {
+          category: "Evento",
+          urgency: "Destacado",
+          expiresLabel: "24 horas",
+          subject: `Gran inauguración y noche especial en ${org}`,
+          subtitle: "Música, premios y entrada libre para todos los asistentes",
+          promoCode: "VIPPASS",
+          body: `Te invitamos a nuestra jornada especial organizada por ${org}.\n\nHabrá sorteos en directo, zona reservada y atención especial para quienes muestren el cupón VIPPASS en la entrada.`,
+        },
+        comunicado: {
+          category: "Comunicado",
+          urgency: "Oficial",
+          expiresLabel: "Sin límite",
+          subject: `Comunicado oficial de ${org}`,
+          subtitle: "Información importante de servicio público y horarios",
+          promoCode: "",
+          body: `Desde ${org} informamos a toda la ciudadanía de las novedades operativas vigentes a partir de hoy.\n\nPara consultas o trámites urgentes, pueden responder directamente a este correo oficial.`,
+        },
+        sorteo: {
+          category: "Sorteo",
+          urgency: "Últimas horas",
+          expiresLabel: "48 horas",
+          subject: `Sorteo exclusivo de $15.000 · ${org}`,
+          subtitle: "Participa gratis presentando tu código en nuestras instalaciones",
+          promoCode: "SUERTE15K",
+          body: `¡Celebramos nuestra comunidad con un sorteo especial!\n\nAcude a ${org} con el código SUERTE15K para registrar tu participación gratuita antes del cierre de la semana.`,
+        },
+      };
+      if (MAP[pKey]) {
+        Object.assign(mailState.adDraft, MAP[pKey], { error: "" });
+        renderMailApp();
+      }
+      return;
+    }
+
+    const adReuseBtn = e.target.closest("[data-mail-ad-reuse]");
+    if (adReuseBtn) {
+      const cid = Number(adReuseBtn.dataset.mailAdReuse);
+      const found = (mailState.adStats?.campaigns || []).find((c) => Number(c.id) === cid);
+      if (found) {
+        mailState.adDraft.category = found.category || "Oferta";
+        mailState.adDraft.subject = found.subject || "";
+        mailState.adDraft.promoCode = found.promo_code || "";
+        mailState.adDraft.body = found.body || "";
+        try {
+          const parsed = typeof found.attachments_json === "string" ? JSON.parse(found.attachments_json) : found.attachments_json;
+          const meta = Array.isArray(parsed) ? parsed.find((x) => x && x.kind === "ad_meta") : null;
+          if (meta) {
+            mailState.adDraft.subtitle = meta.subtitle || "";
+            mailState.adDraft.urgency = meta.urgency || "Normal";
+            mailState.adDraft.expiresLabel = meta.expiresLabel || "Esta semana";
+            mailState.adDraft.bannerUrl = meta.bannerUrl || "";
+            mailState.adDraft.ctaType = meta.ctaType || "none";
+            mailState.adDraft.ctaLabel = meta.ctaLabel || "";
+            mailState.adDraft.ctaValue = meta.ctaValue || "";
+          }
+        } catch {}
+        mailState.adDraft.error = "";
+        renderMailApp();
+      }
+      return;
+    }
+
+    const adActionBtn = e.target.closest("[data-mail-ad-action]");
+    if (adActionBtn) {
+      const a = adActionBtn.dataset.mailAdAction;
+      if (a === "gen-promo") {
+        const prefix = (mailState.activeAccount?.displayName || "DP").replace(/[^a-zA-Z]/g, "").slice(0, 4).toUpperCase() || "PROM";
+        const num = Math.floor(1000 + Math.random() * 9000);
+        mailState.adDraft.promoCode = `${prefix}-${num}`;
+        renderMailApp();
+      } else if (a === "clear-draft") {
+        Object.assign(mailState.adDraft, {
+          category: "Oferta",
+          urgency: "Destacado",
+          expiresLabel: "Esta semana",
+          subject: "",
+          subtitle: "",
+          promoCode: "",
+          bannerUrl: "",
+          ctaType: "none",
+          ctaLabel: "",
+          ctaValue: "",
+          body: "",
+          error: "",
+        });
+        renderMailApp();
+      } else if (a === "pick-banner-gal") {
+        window.DPPhoneOpenGalleryPicker?.(
+          (url) => {
+            if (!url) return;
+            mailState.adDraft.bannerUrl = url;
+            renderMailApp();
+          },
+          { title: "Banner de anuncio · Mi Galería", imagesOnly: true },
+        );
+      } else if (a === "pick-banner-cam") {
+        window.DPPhoneOpenCameraForCallback?.(
+          (res) => {
+            if (!res?.url) return;
+            mailState.adDraft.bannerUrl = res.url;
+            renderMailApp();
+          },
+          { mode: "photo" },
+        );
+      } else if (a === "use-my-gps") {
+        const resName = typeof GetParentResourceName === "function" ? GetParentResourceName() : "DP-Phone";
+        fetch(`https://${resName}/getCurrentLocation`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
+          .then((r) => r.json())
+          .then((loc) => {
+            if (loc && loc.ok) {
+              mailState.adDraft.ctaValue = `${Math.round(loc.x)}, ${Math.round(loc.y)}`;
+              if (!mailState.adDraft.ctaLabel) {
+                mailState.adDraft.ctaLabel = loc.zone ? `Ir a ${loc.zone}` : "Marcar en GPS";
+              }
+              renderMailApp();
+            }
+          })
+          .catch(() => {});
+      }
+      return;
+    }
+
+    const runCtaBtn = e.target.closest("[data-mail-ad-run-cta]");
+    if (runCtaBtn) {
+      const type = runCtaBtn.dataset.mailAdRunCta;
+      const val = runCtaBtn.dataset.mailAdCtaVal || "";
+      if (type === "gps") {
+        const parts = val.split(",").map((v) => Number(v.trim()));
+        if (parts.length >= 2 && Number.isFinite(parts[0]) && Number.isFinite(parts[1])) {
+          const resName = typeof GetParentResourceName === "function" ? GetParentResourceName() : "DP-Phone";
+          fetch(`https://${resName}/setGps`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ x: parts[0], y: parts[1] }),
+          }).catch(() => {});
+          runCtaBtn.textContent = "Ruta marcada en GPS ✓";
+        }
+      } else if (type === "phone") {
+        if (typeof window.dpCopyToClipboard === "function") window.dpCopyToClipboard(val);
+        runCtaBtn.textContent = `Copiado: ${val} ✓`;
+      }
+      return;
+    }
+
+    const copyPromo = e.target.closest("[data-mail-copy-promo]");
+    if (copyPromo) {
+      const code = copyPromo.dataset.mailCopyPromo || "";
+      if (typeof window.dpCopyToClipboard === "function") window.dpCopyToClipboard(code);
+      const lbl = copyPromo.querySelector("span");
+      if (lbl) {
+        lbl.textContent = "COPIADO AL PORTAPAPELES ✓";
+        setTimeout(() => { if (lbl.isConnected) lbl.textContent = "CUPÓN / CÓDIGO PROMOCIONAL"; }, 1400);
+      }
+      return;
+    }
+
+    const unsubBtn = e.target.closest("[data-mail-ad-unsub]");
+    if (unsubBtn) {
+      const companyEmail = unsubBtn.dataset.mailAdUnsub || "";
+      mailNui("mailToggleAdUnsub", { companyEmail }).then((res) => {
+        if (res && res.ok) {
+          applyBootstrap(res);
+          renderMailApp();
+        }
+      });
+      return;
+    }
+
+    if (e.target.closest("#mail-ad-send-btn") || e.target.closest("#mail-ad-test-btn")) {
+      const isTestSelf = Boolean(e.target.closest("#mail-ad-test-btn"));
+      const d = mailState.adDraft;
+      d.subject = root.querySelector("#mail-ad-subject")?.value.trim() || d.subject.trim();
+      d.subtitle = root.querySelector("#mail-ad-subtitle")?.value.trim() || "";
+      d.promoCode = root.querySelector("#mail-ad-promo")?.value.trim() || "";
+      d.bannerUrl = root.querySelector("#mail-ad-banner")?.value.trim() || "";
+      d.ctaLabel = root.querySelector("#mail-ad-cta-label")?.value.trim() || d.ctaLabel || "";
+      d.ctaValue = root.querySelector("#mail-ad-cta-val")?.value.trim() || d.ctaValue || "";
+      d.body = root.querySelector("#mail-ad-body")?.value.trim() || "";
+      d.error = "";
+      if (d.subject.length < 4) {
+        d.error = "El titular del anuncio debe tener al menos 4 caracteres.";
+        renderMailApp();
+        return;
+      }
+      if (d.body.length < 10) {
+        d.error = "Escribe una descripción de al menos 10 caracteres.";
+        renderMailApp();
+        return;
+      }
+      if (isTestSelf) d.testing = true;
+      else d.sending = true;
+      renderMailApp();
+      mailNui("mailSendAdCampaign", {
+        isTestSelf,
+        category: d.category,
+        subject: d.subject,
+        promoCode: d.promoCode,
+        body: d.body,
+        adMeta: {
+          subtitle: d.subtitle,
+          urgency: d.urgency,
+          expiresLabel: d.expiresLabel,
+          bannerUrl: d.bannerUrl,
+          ctaType: d.ctaType,
+          ctaLabel: d.ctaLabel,
+          ctaValue: d.ctaValue,
+        },
+      }).then((res) => {
+        d.sending = false;
+        d.testing = false;
+        if (res && res.ok) {
+          if (!isTestSelf) {
+            d.subject = "";
+            d.subtitle = "";
+            d.promoCode = "";
+            d.bannerUrl = "";
+            d.body = "";
+            d.ctaType = "none";
+            d.ctaLabel = "";
+            d.ctaValue = "";
+          }
+          d.error = "";
+          applyBootstrap(res);
+          if (typeof showNotification === "function") {
+            showNotification({
+              appName: "Correo · Publicidad",
+              icon: "broadcast",
+              title: isTestSelf ? "Prueba enviada a tu buzón" : "Campaña enviada",
+              message: isTestSelf
+                ? "Revisa tu carpeta Recibidos para ver cómo lo leerán los ciudadanos."
+                : `Anuncio entregado a ${res.sentCount || 0} correos personales.`,
+            });
+          }
+        } else {
+          d.error = res?.message || "No se pudo lanzar la campaña.";
+        }
+        renderMailApp();
+      });
       return;
     }
 
@@ -1898,6 +2628,35 @@
         mailState.attachTarget = "compose";
         mailState.modal = "pick_gallery";
         renderMailApp();
+      } else if (act === "open-pick-camera") {
+        syncComposeInputsFromDom();
+        window.DPPhoneOpenCameraForCallback?.((res) => {
+          if (!res?.url) return;
+          if (mailState.compose.attachments.length < 5) {
+            mailState.compose.attachments.push({
+              kind: "media",
+              title: res.type === "video" ? "Vídeo de cámara" : "Foto de cámara",
+              url: res.url,
+            });
+          }
+          renderMailApp();
+        });
+      } else if (act === "open-pick-url") {
+        syncComposeInputsFromDom();
+        window.DPPhoneOpenUrlPrompt?.(
+          (url, meta) => {
+            if (!url) return;
+            if (mailState.compose.attachments.length < 5) {
+              mailState.compose.attachments.push({
+                kind: "media",
+                title: meta?.isVideo ? "Vídeo externo" : "Imagen externa",
+                url,
+              });
+            }
+            renderMailApp();
+          },
+          { title: "Adjuntar foto o vídeo por enlace URL", confirmLabel: "Adjuntar" },
+        );
       } else if (act === "open-pick-files") {
         syncComposeInputsFromDom();
         mailState.attachTarget = "compose";
@@ -1909,6 +2668,37 @@
         mailState.attachTarget = "reply";
         mailState.modal = "pick_gallery";
         renderMailApp();
+      } else if (act === "reply-pick-camera") {
+        const ta = document.getElementById("mail-inline-reply-text");
+        if (ta) mailState.replyBody = ta.value;
+        window.DPPhoneOpenCameraForCallback?.((res) => {
+          if (!res?.url) return;
+          if (mailState.replyAttachments.length < 5) {
+            mailState.replyAttachments.push({
+              kind: "media",
+              title: res.type === "video" ? "Vídeo de cámara" : "Foto de cámara",
+              url: res.url,
+            });
+          }
+          renderMailApp();
+        });
+      } else if (act === "reply-pick-url") {
+        const ta = document.getElementById("mail-inline-reply-text");
+        if (ta) mailState.replyBody = ta.value;
+        window.DPPhoneOpenUrlPrompt?.(
+          (url, meta) => {
+            if (!url) return;
+            if (mailState.replyAttachments.length < 5) {
+              mailState.replyAttachments.push({
+                kind: "media",
+                title: meta?.isVideo ? "Vídeo externo" : "Imagen externa",
+                url,
+              });
+            }
+            renderMailApp();
+          },
+          { title: "Adjuntar foto o vídeo por enlace URL", confirmLabel: "Adjuntar" },
+        );
       } else if (act === "reply-pick-files") {
         const ta = document.getElementById("mail-inline-reply-text");
         if (ta) mailState.replyBody = ta.value;

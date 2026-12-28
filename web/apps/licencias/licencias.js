@@ -71,14 +71,28 @@
     "                    class=\"lic-v5-filter-btn\"",
     "                    data-lic-wallet-filter=\"driving\">",
     "                    <span class=\"ui-icon\" data-iconify=\"car\"></span>",
-    "                    <span>Conducción</span>",
+    "                    <span>Vehículos</span>",
+    "                  </button>",
+    "                  <button",
+    "                    type=\"button\"",
+    "                    class=\"lic-v5-filter-btn\"",
+    "                    data-lic-wallet-filter=\"business\">",
+    "                    <span class=\"ui-icon\" data-iconify=\"shopping-bag\"></span>",
+    "                    <span>Locales y Ocio</span>",
+    "                  </button>",
+    "                  <button",
+    "                    type=\"button\"",
+    "                    class=\"lic-v5-filter-btn\"",
+    "                    data-lic-wallet-filter=\"property\">",
+    "                    <span class=\"ui-icon\" data-iconify=\"home\"></span>",
+    "                    <span>Propiedades</span>",
     "                  </button>",
     "                  <button",
     "                    type=\"button\"",
     "                    class=\"lic-v5-filter-btn\"",
     "                    data-lic-wallet-filter=\"special\">",
     "                    <span class=\"ui-icon\" data-iconify=\"shield-check\"></span>",
-    "                    <span>Especiales e ID/Citizen</span>",
+    "                    <span>Personas y Especiales</span>",
     "                  </button>",
     "                </div>",
     "              </div>",
@@ -402,26 +416,66 @@ let licActivePage = "wallet";
 let licWalletFilter = "all";
 let licInspectedOwnedId = null;
 let licInspectedPendingId = null;
+let licServerRecords = null; // { [key]: { status, points, expiresAt, daysLeft, issuedBy, notes } }
+
+function getUnifiedLicensesCatalog() {
+  const api = window.DPMdtLicensesCatalog;
+  if (!api || typeof api.getAllCitizenLicenses !== "function") {
+    return LICENSES_CATALOG;
+  }
+  return api.getAllCitizenLicenses().map((l) => {
+    const catMeta = api.getCategoryMeta(l.category);
+    return {
+      id: l.key,
+      code: l.code || "LIC",
+      name: l.name,
+      shortTag: l.shortTag || l.code || "LICENCIA",
+      category: catMeta?.label || "General",
+      group: l.group || catMeta?.group || "special",
+      simple: false,
+      icon: l.icon || catMeta?.icon || "id-badge",
+      pointsKey: l.hasPoints ? l.key : null,
+      obtainLocation: l.obtainLocation || "Ayuntamiento / Comisaría",
+      obtainNpc: l.obtainNpc || "Oficial de Licencias",
+      obtainSteps: Array.isArray(l.obtainSteps) && l.obtainSteps.length ? l.obtainSteps : ["Solicitud y verificación oficial"],
+      costLabel: l.fee > 0 ? `$${Number(l.fee).toLocaleString("es-ES")}` : "Trámite oficial",
+      issuedDate: "Registro Estatal",
+      expiryLabel: l.defaultDays > 0 ? `${l.defaultDays} días (renovable)` : (l.hasPoints ? "Sin caducidad (sujeto a puntos)" : "Vigencia permanente"),
+      restrictions: Array.isArray(l.permissions) && l.permissions.length ? l.permissions.join(" · ") : (l.desc || ""),
+      notes: l.desc || "",
+      fineRef: l.fineRef || "",
+    };
+  });
+}
 
 function getLicensesState() {
+  const catalog = getUnifiedLicensesCatalog();
+  const norm = (k) => (window.DPMdtLicensesCatalog?.normalizeKey ? window.DPMdtLicensesCatalog.normalizeKey(k) : String(k || ""));
   const data = state.personalData || {};
-  const defaultOwned = ["car", "moto"];
-  const rawOwned = Array.isArray(data.ownedLicenses)
-    ? data.ownedLicenses
-    : Array.isArray(data.licenses)
-      ? data.licenses
-      : defaultOwned;
+  const validIds = new Set(catalog.map((item) => item.id));
+  const ownedSet = new Set();
+  const recordsByKey = {};
 
-  const validIds = new Set(LICENSES_CATALOG.map((item) => item.id));
-  const owned = Array.from(
-    new Set(
-      rawOwned
-        .map((x) => (String(x) === "dni" ? "id_card" : String(x)))
-        .filter((id) => validIds.has(id)),
-    ),
-  );
-  if (!owned.length && !Array.isArray(data.ownedLicenses)) {
-    owned.push("car", "moto");
+  if (licServerRecords && typeof licServerRecords === "object") {
+    Object.entries(licServerRecords).forEach(([rawK, rec]) => {
+      const k = norm(rawK);
+      if (!validIds.has(k)) return;
+      recordsByKey[k] = rec;
+      if (rec && (rec.status === "active" || rec.status === "suspended")) {
+        ownedSet.add(k);
+      }
+    });
+  } else {
+    const defaultOwned = ["driver", "motorcycle"];
+    const rawOwned = Array.isArray(data.ownedLicenses)
+      ? data.ownedLicenses
+      : Array.isArray(data.licenses)
+        ? data.licenses
+        : defaultOwned;
+    rawOwned.forEach((x) => {
+      const k = norm(x);
+      if (validIds.has(k)) ownedSet.add(k);
+    });
   }
 
   const baseShared =
@@ -430,43 +484,56 @@ function getLicensesState() {
       : 12;
 
   const indiv = data.licensePoints || {};
-  const getPts = (k) => {
-    if (typeof indiv[k] === "number" && Number.isFinite(indiv[k])) {
-      return Math.max(0, Math.min(12, Math.round(indiv[k])));
+  const pointsByCarnet = {};
+  catalog.forEach((item) => {
+    if (!item.pointsKey) return;
+    const rec = recordsByKey[item.id];
+    if (rec && typeof rec.points === "number" && Number.isFinite(rec.points)) {
+      pointsByCarnet[item.id] = Math.max(0, Math.min(12, Math.round(rec.points)));
+    } else if (typeof indiv[item.id] === "number" && Number.isFinite(indiv[item.id])) {
+      pointsByCarnet[item.id] = Math.max(0, Math.min(12, Math.round(indiv[item.id])));
+    } else {
+      pointsByCarnet[item.id] = baseShared;
     }
-    return baseShared;
-  };
+  });
 
   const citizenId = data.citizenid || data.citizenId || "HPO28805";
   const fullName = `${data.firstname || "Alessandro"} ${data.lastname || "Vittorio"}`.trim();
 
   const makeLicId = (licId) => {
-    const prefix =
-      {
-        car: "LIC-B",
-        moto: "LIC-A",
-        truck: "LIC-C",
-        id_card: "CIT",
-        weapons: "LIC-ARM",
-        boat: "LIC-NAV",
-        aviation: "LIC-AIR",
-        hunting: "LIC-CAZ",
-        fishing: "LIC-PES",
-      }[licId] || "LIC";
-    return `${prefix}-${citizenId.slice(-5)}-${licId.slice(0, 2).toUpperCase()}26`;
+    const item = catalog.find((x) => x.id === licId);
+    const prefix = item?.code || "LIC";
+    return `${prefix}-${String(citizenId).slice(-5)}`;
   };
 
   return {
+    catalog,
     fullName,
     citizenId,
-    ownedSet: new Set(owned),
-    pointsByCarnet: {
-      car: getPts("car"),
-      moto: getPts("moto"),
-      truck: getPts("truck"),
-    },
+    ownedSet,
+    recordsByKey,
+    pointsByCarnet,
     makeLicId,
   };
+}
+
+async function syncMyLicensesFromServer() {
+  try {
+    const res = await nui("getMyLicenses", {});
+    if (res && res.ok) {
+      if (Array.isArray(res.customDefinitions)) {
+        window.DPMdtLicensesCatalog?.setCustomDefinitions(res.customDefinitions);
+      }
+      licServerRecords = res.licenses && typeof res.licenses === "object" ? res.licenses : {};
+      const licState = getLicensesState();
+      const ownedBadge = document.getElementById("lic-wallet-tab-badge");
+      if (ownedBadge) ownedBadge.textContent = String(licState.ownedSet.size);
+      if (licActivePage === "wallet") renderOwnedLicensesGrid(licState);
+      renderPendingLicensesGrid(licState);
+    }
+  } catch {
+    // fallback silencioso a datos locales
+  }
 }
 
 function renderPointsSegmentsHtml(pts, total = 12) {
@@ -488,10 +555,12 @@ function renderOwnedLicensesGrid(licState) {
   const grid = document.getElementById("lic-owned-grid");
   if (!grid) return;
 
-  const ownedItems = LICENSES_CATALOG.filter((item) => {
+  const ownedItems = (licState.catalog || LICENSES_CATALOG).filter((item) => {
     if (!licState.ownedSet.has(item.id)) return false;
     if (licWalletFilter === "driving") return item.group === "driving";
-    if (licWalletFilter === "special") return item.group !== "driving";
+    if (licWalletFilter === "business") return item.group === "business";
+    if (licWalletFilter === "property") return item.group === "property";
+    if (licWalletFilter === "special") return item.group === "special";
     return true;
   });
 
@@ -608,7 +677,7 @@ function renderPendingLicensesGrid(licState) {
   const tabBadge = document.getElementById("lic-pending-tab-badge");
   const topPending = document.getElementById("lic-topbar-pending");
 
-  const pendingItems = LICENSES_CATALOG.filter((item) => !licState.ownedSet.has(item.id));
+  const pendingItems = (licState.catalog || LICENSES_CATALOG).filter((item) => !licState.ownedSet.has(item.id));
   if (pillEl) pillEl.textContent = `${pendingItems.length} pendientes`;
   if (tabBadge) tabBadge.textContent = String(pendingItems.length);
   if (topPending) topPending.textContent = String(pendingItems.length);
@@ -680,7 +749,7 @@ function renderPendingLicensesGrid(licState) {
 
 function openOwnedLicenseModal(itemId) {
   const licState = getLicensesState();
-  const item = LICENSES_CATALOG.find((x) => x.id === itemId);
+  const item = (licState.catalog || LICENSES_CATALOG).find((x) => x.id === itemId);
   const modal = document.getElementById("lic-detail-modal");
   const bodyEl = document.getElementById("lic-modal-body");
   if (!item || !modal || !bodyEl) return;
@@ -775,7 +844,8 @@ function openOwnedLicenseModal(itemId) {
 }
 
 function openPendingLicenseModal(itemId) {
-  const item = LICENSES_CATALOG.find((x) => x.id === itemId);
+  const licState = getLicensesState();
+  const item = (licState.catalog || LICENSES_CATALOG).find((x) => x.id === itemId);
   const modal = document.getElementById("lic-guide-modal");
   const bodyEl = document.getElementById("lic-guide-body");
   if (!item || !modal || !bodyEl) return;
@@ -860,7 +930,7 @@ function openLicensesApp() {
   }
 
   const ownedCount = licState.ownedSet.size;
-  const pendingCount = LICENSES_CATALOG.length - ownedCount;
+  const pendingCount = (licState.catalog || LICENSES_CATALOG).length - ownedCount;
   const ownedBadge = document.getElementById("lic-wallet-tab-badge");
   const topOwned = document.getElementById("lic-topbar-owned");
   const topPending = document.getElementById("lic-topbar-pending");
@@ -932,7 +1002,7 @@ function openLicensesApp() {
 
     document.getElementById("lic-guide-gps-btn")?.addEventListener("click", () => {
       if (!licInspectedPendingId) return;
-      const item = LICENSES_CATALOG.find((x) => x.id === licInspectedPendingId);
+      const item = (getLicensesState().catalog || LICENSES_CATALOG).find((x) => x.id === licInspectedPendingId);
       if (!item) return;
       nui("setLicenseWaypoint", { id: item.id, location: item.obtainLocation }).catch(
         () => {},
@@ -950,7 +1020,14 @@ function openLicensesApp() {
   renderCameraIcons();
   setLicensesPage("wallet");
   renderPendingLicensesGrid(licState);
+  syncMyLicensesFromServer();
 }
+
+window.addEventListener("message", ({ data }) => {
+  if (data && data.action === "licensesUpdated") {
+    syncMyLicensesFromServer();
+  }
+});
 
 // Registro de la app en el escritorio (lo lee launchApp en script.js)
 (window.DP_APP_HANDLERS ||= {}).licenses = openLicensesApp;

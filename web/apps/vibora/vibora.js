@@ -39,10 +39,16 @@
     "",
     '          <div class="snake-options-screen" id="snake-options-screen" hidden>',
     '            <div class="snake-options-header">',
+    '              <div class="snake-options-brand">',
+    '                <span class="dp-app-brand-badge"><span class="ui-icon" data-iconify="adjustments-horizontal"></span></span>',
+    '                <div>',
+    '                  <span class="snake-options-eyebrow">IFRUIT OS · VÍBORA</span>',
+    "                  <h2>Opciones</h2>",
+    "                </div>",
+    "              </div>",
     '              <button class="snake-btn-back" id="snake-btn-back-options">',
     '                <span class="ui-icon" data-iconify="chevron-left"></span> Volver',
     "              </button>",
-    "              <h2>Opciones</h2>",
     "            </div>",
     "",
     '            <div class="snake-options-scroll">',
@@ -215,164 +221,27 @@
     "                    </div>",
     "                  </div>",
     "                </div>",
-    '                <div class="snake-unlock-grid">',
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Estela de Fuego',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Mapa Espacial',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Serpiente Dorada',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Bola de Cristal',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Ojos Láser',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Modo Neón',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Balón de Fútbol',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Serpiente Robot',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Estela Arcoíris',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Bola de Oro',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Fondo Matrix',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Serpiente Ninja',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Estela de Hielo',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Mapa Desierto',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Serpiente Esmeralda',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Bola Envenenada',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Gafas de Sol',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Modo Retro 8-Bit',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Pelota de Baloncesto',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Serpiente Alien',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Estela de Estrellas',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Bola de Plasma',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Fondo Cyberpunk',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Serpiente Fantasma',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Estela de Sangre',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Mapa de Selva',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Serpiente de Cristal',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Bola Lunar',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Corona Real',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Modo Oscuro Total',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Pelota de Tenis',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Serpiente Dragón',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Estela de Rayo',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Bola Solar',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Fondo Galaxia',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Serpiente de Humo',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Estela de Arena',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Mapa Volcánico',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Serpiente de Hielo',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Bola Estelar',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Auriculares Gamer',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Modo Vaporwave',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Pelota de Playa',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Serpiente Mecánica',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Estela de Fuego Azul',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Bola de Rubí',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Fondo Océano',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Serpiente de Luz',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Estela de Sombra',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Mapa de Ciudad',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Serpiente de Cristal Puro',
-    "                  </div>",
-    '                  <div class="snake-unlock-item locked">',
-    '                    <span class="ui-icon" data-iconify="lock"></span> Bola Dorada Brillante',
-    "                  </div>",
-    "                </div>",
+    '                <div class="snake-unlock-controls">',
+    '                  <div class="snake-unlock-filters" id="snake-cosmetic-filters">',
+    '                    <button type="button" class="snake-cos-filter active" data-cos-slot="all">Todos</button>',
+    '                    <button type="button" class="snake-cos-filter" data-cos-slot="skin">Serpiente</button>',
+    '                    <button type="button" class="snake-cos-filter" data-cos-slot="trail">Estela</button>',
+    '                    <button type="button" class="snake-cos-filter" data-cos-slot="map">Mapa</button>',
+    '                    <button type="button" class="snake-cos-filter" data-cos-slot="food">Bola</button>',
+    '                    <button type="button" class="snake-cos-filter" data-cos-slot="accessory">Accesorio</button>',
+    '                    <button type="button" class="snake-cos-filter" data-cos-slot="effect">Efecto</button>',
+    '                  </div>',
+    '                  <button type="button" class="snake-cos-clear-btn" id="snake-cos-clear-btn">Quitar todo</button>',
+    '                </div>',
+    '                <div class="snake-preview-strip">',
+    '                  <canvas id="snake-cosmetic-preview" width="440" height="96"></canvas>',
+    '                  <div class="snake-preview-meta">',
+    '                    <span class="snake-preview-eyebrow">VISTA PREVIA EN VIVO</span>',
+    '                    <strong id="snake-preview-equipped-text">Sin aspectos equipados</strong>',
+    '                    <span class="snake-preview-hint">Haz clic en cualquier aspecto desbloqueado para equiparlo y ver su efecto al instante.</span>',
+    '                  </div>',
+    '                </div>',
+    '                <div class="snake-unlock-grid" id="snake-unlock-grid"></div>',
     "              </div>",
     "            </div>",
     "          </div>",
@@ -622,7 +491,18 @@ function gameTick() {
     }
   }
 
+  const tail = snake[snake.length - 1];
   snake.unshift(head);
+
+  // Guardamos estela de movimiento para efectos de Temporada
+  if (tail && snakeEquippedCosmetics.trail) {
+    snakeTrailHistory.unshift({ x: tail.x, y: tail.y, life: 1.0 });
+    if (snakeTrailHistory.length > 14) snakeTrailHistory.pop();
+  }
+  for (let i = snakeTrailHistory.length - 1; i >= 0; i--) {
+    snakeTrailHistory[i].life -= 0.11;
+    if (snakeTrailHistory[i].life <= 0) snakeTrailHistory.splice(i, 1);
+  }
 
   // ¿Comió?
   if (head.x === food.x && head.y === food.y) {
@@ -640,94 +520,495 @@ function gameTick() {
     snake.pop();
   }
 
+  snakeAnimTick += 1;
   drawSnake();
+}
+
+// ==========================================================
+// CATÁLOGO Y RENDERIZADOR DE ASPECTOS DE TEMPORADA (30 REALES)
+// ==========================================================
+const SNAKE_COSMETICS_CATALOG = [
+  { id: "trail_fire", name: "Estela de Fuego", slot: "trail", slotLabel: "Estela", rarity: "Épico" },
+  { id: "map_space", name: "Mapa Espacial", slot: "map", slotLabel: "Mapa", rarity: "Épico" },
+  { id: "skin_gold", name: "Serpiente Dorada", slot: "skin", slotLabel: "Serpiente", rarity: "Legendario" },
+  { id: "food_crystal", name: "Bola de Cristal", slot: "food", slotLabel: "Bola", rarity: "Raro" },
+  { id: "acc_laser", name: "Ojos Láser", slot: "accessory", slotLabel: "Accesorio", rarity: "Épico" },
+  { id: "fx_neon", name: "Modo Neón", slot: "effect", slotLabel: "Efecto", rarity: "Épico" },
+  { id: "map_matrix", name: "Fondo Matrix", slot: "map", slotLabel: "Mapa", rarity: "Legendario" },
+  { id: "acc_crown", name: "Corona Real", slot: "accessory", slotLabel: "Accesorio", rarity: "Legendario" },
+  { id: "food_football", name: "Balón de Fútbol", slot: "food", slotLabel: "Bola", rarity: "Común" },
+  { id: "skin_robot", name: "Serpiente Robot", slot: "skin", slotLabel: "Serpiente", rarity: "Raro" },
+  { id: "trail_rainbow", name: "Estela Arcoíris", slot: "trail", slotLabel: "Estela", rarity: "Legendario" },
+  { id: "food_gold", name: "Bola de Oro", slot: "food", slotLabel: "Bola", rarity: "Épico" },
+  { id: "skin_ninja", name: "Serpiente Ninja", slot: "skin", slotLabel: "Serpiente", rarity: "Raro" },
+  { id: "trail_ice", name: "Estela de Hielo", slot: "trail", slotLabel: "Estela", rarity: "Raro" },
+  { id: "map_desert", name: "Mapa Desierto", slot: "map", slotLabel: "Mapa", rarity: "Común" },
+  { id: "skin_emerald", name: "Serpiente Esmeralda", slot: "skin", slotLabel: "Serpiente", rarity: "Raro" },
+  { id: "acc_glasses", name: "Gafas de Sol", slot: "accessory", slotLabel: "Accesorio", rarity: "Común" },
+  { id: "fx_retro", name: "Modo Retro 8-Bit", slot: "effect", slotLabel: "Efecto", rarity: "Raro" },
+  { id: "trail_stars", name: "Estela de Estrellas", slot: "trail", slotLabel: "Estela", rarity: "Épico" },
+  { id: "food_plasma", name: "Bola de Plasma", slot: "food", slotLabel: "Bola", rarity: "Épico" },
+  { id: "map_cyberpunk", name: "Fondo Cyberpunk", slot: "map", slotLabel: "Mapa", rarity: "Legendario" },
+  { id: "skin_ghost", name: "Serpiente Fantasma", slot: "skin", slotLabel: "Serpiente", rarity: "Épico" },
+  { id: "trail_blood", name: "Estela de Sangre", slot: "trail", slotLabel: "Estela", rarity: "Raro" },
+  { id: "fx_dark", name: "Modo Oscuro Total", slot: "effect", slotLabel: "Efecto", rarity: "Épico" },
+  { id: "skin_dragon", name: "Serpiente Dragón", slot: "skin", slotLabel: "Serpiente", rarity: "Legendario" },
+  { id: "trail_lightning", name: "Estela de Rayo", slot: "trail", slotLabel: "Estela", rarity: "Épico" },
+  { id: "map_galaxy", name: "Fondo Galaxia", slot: "map", slotLabel: "Mapa", rarity: "Legendario" },
+  { id: "map_volcano", name: "Mapa Volcánico", slot: "map", slotLabel: "Mapa", rarity: "Épico" },
+  { id: "acc_headset", name: "Auriculares Gamer", slot: "accessory", slotLabel: "Accesorio", rarity: "Raro" },
+  { id: "fx_vaporwave", name: "Modo Vaporwave", slot: "effect", slotLabel: "Efecto", rarity: "Épico" },
+];
+
+let snakeUnlockedCosmetics = [
+  "trail_fire", "map_space", "skin_gold", "food_crystal", "acc_laser", "fx_neon", "map_matrix", "acc_crown",
+];
+let snakeEquippedCosmetics = {};
+let snakeSeasonInfo = null;
+let snakePendingRewards = null;
+let snakeCosmeticFilter = "all";
+let snakeTrailHistory = [];
+let snakeAnimTick = 0;
+let snakePreviewTimer = null;
+
+try {
+  const savedEq = JSON.parse(localStorage.getItem("snakeEquippedCosmetics") || "{}");
+  if (savedEq && typeof savedEq === "object") snakeEquippedCosmetics = savedEq;
+} catch {}
+
+function renderSnakeScene(ctx, w, h, gSize, snakeArr, foodPos, dirX, dirY, trailArr, eq, tick) {
+  if (!ctx || w <= 0 || h <= 0) return;
+  const cols = Math.ceil(w / gSize);
+  const rows = Math.ceil(h / gSize);
+  const mapId = eq.map || "";
+  const fxId = eq.effect || "";
+
+  ctx.save();
+  // 1. FONDO / MAPA
+  if (mapId === "map_space") {
+    const grd = ctx.createRadialGradient(w * 0.3, h * 0.3, 10, w * 0.5, h * 0.5, Math.max(w, h));
+    grd.addColorStop(0, "#171a2f");
+    grd.addColorStop(1, "#070811");
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 42; i++) {
+      const sx = ((i * 97 + tick * 0.6) % w);
+      const sy = ((i * 53) % h);
+      const alpha = 0.25 + 0.55 * Math.abs(Math.sin(tick * 0.12 + i));
+      ctx.fillStyle = `rgba(255,255,255,${alpha.toFixed(2)})`;
+      ctx.fillRect(sx, sy, i % 4 === 0 ? 2 : 1.2, i % 4 === 0 ? 2 : 1.2);
+    }
+  } else if (mapId === "map_matrix") {
+    ctx.fillStyle = "#040d06";
+    ctx.fillRect(0, 0, w, h);
+    ctx.font = `bold ${Math.max(9, Math.floor(gSize * 0.55))}px monospace`;
+    for (let c = 0; c < cols; c += 2) {
+      const dropY = ((tick * 1.4 + c * 7) % (rows + 6)) * gSize;
+      for (let k = 0; k < 5; k++) {
+        const y = dropY - k * gSize;
+        if (y < 0 || y > h) continue;
+        ctx.fillStyle = k === 0 ? "rgba(180,255,190,0.55)" : `rgba(34,197,94,${(0.32 - k * 0.06).toFixed(2)})`;
+        ctx.fillText(String((c + tick + k) % 2), c * gSize + 3, y);
+      }
+    }
+  } else if (mapId === "map_cyberpunk") {
+    const grd = ctx.createLinearGradient(0, 0, 0, h);
+    grd.addColorStop(0, "#160726");
+    grd.addColorStop(1, "#071a26");
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, 0, w, h);
+  } else if (mapId === "map_galaxy") {
+    const grd = ctx.createRadialGradient(w * 0.5, h * 0.5, 8, w * 0.5, h * 0.5, Math.max(w, h) * 0.7);
+    grd.addColorStop(0, "#2b124c");
+    grd.addColorStop(0.5, "#140b29");
+    grd.addColorStop(1, "#06050d");
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 36; i++) {
+      ctx.fillStyle = i % 2 === 0 ? "rgba(196,139,255,0.55)" : "rgba(255,255,255,0.45)";
+      ctx.fillRect((i * 83) % w, (i * 47) % h, 1.6, 1.6);
+    }
+  } else if (mapId === "map_desert") {
+    const grd = ctx.createLinearGradient(0, 0, w, h);
+    grd.addColorStop(0, "#2b1f14");
+    grd.addColorStop(1, "#1a130b");
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, 0, w, h);
+  } else if (mapId === "map_volcano") {
+    const grd = ctx.createRadialGradient(w * 0.5, h, 10, w * 0.5, h * 0.4, Math.max(w, h));
+    grd.addColorStop(0, "#3a1008");
+    grd.addColorStop(1, "#0d0808");
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 20; i++) {
+      const ex = (i * 71 + tick * 0.8) % w;
+      const ey = (h - ((tick * 2 + i * 29) % h));
+      ctx.fillStyle = "rgba(255,115,30,0.45)";
+      ctx.fillRect(ex, ey, 2, 2);
+    }
+  } else {
+    ctx.fillStyle = fxId === "fx_retro" ? "#0b140b" : "#101010";
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  // Cuadrícula
+  ctx.strokeStyle =
+    mapId === "map_cyberpunk"
+      ? "rgba(236, 72, 153, 0.14)"
+      : fxId === "fx_retro"
+        ? "rgba(74, 222, 128, 0.08)"
+        : "rgba(255, 255, 255, 0.03)";
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= cols; i++) {
+    ctx.beginPath();
+    ctx.moveTo(i * gSize, 0);
+    ctx.lineTo(i * gSize, h);
+    ctx.stroke();
+  }
+  for (let i = 0; i <= rows; i++) {
+    ctx.beginPath();
+    ctx.moveTo(0, i * gSize);
+    ctx.lineTo(w, i * gSize);
+    ctx.stroke();
+  }
+
+  // 2. ESTELA (TRAIL)
+  const trailId = eq.trail || "";
+  if (trailId && Array.isArray(trailArr)) {
+    trailArr.forEach((pt, idx) => {
+      const cx = pt.x * gSize + gSize / 2;
+      const cy = pt.y * gSize + gSize / 2;
+      const a = Math.max(0.08, pt.life * 0.8);
+      const rad = Math.max(2, (gSize * 0.42) * pt.life);
+      if (trailId === "trail_fire") {
+        ctx.fillStyle = idx % 2 === 0 ? `rgba(255, 110, 20, ${a})` : `rgba(255, 210, 40, ${a})`;
+      } else if (trailId === "trail_rainbow") {
+        ctx.fillStyle = `hsla(${(tick * 22 + idx * 34) % 360}, 95%, 60%, ${a})`;
+      } else if (trailId === "trail_ice") {
+        ctx.fillStyle = `rgba(125, 232, 255, ${a})`;
+      } else if (trailId === "trail_stars") {
+        ctx.fillStyle = `rgba(255, 238, 130, ${a})`;
+      } else if (trailId === "trail_lightning") {
+        ctx.fillStyle = `rgba(56, 220, 255, ${a})`;
+      } else if (trailId === "trail_blood") {
+        ctx.fillStyle = `rgba(185, 28, 28, ${a})`;
+      }
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  // 3. COMIDA / BOLA
+  if (foodPos) {
+    const fx = foodPos.x * gSize + gSize / 2;
+    const fy = foodPos.y * gSize + gSize / 2;
+    const fr = Math.max(3, gSize / 2 - 1);
+    const foodId = eq.food || "";
+    ctx.save();
+    if (fxId === "fx_neon") {
+      ctx.shadowColor = snakeFoodColor;
+      ctx.shadowBlur = 14;
+    }
+    if (foodId === "food_crystal") {
+      const g = ctx.createRadialGradient(fx - fr * 0.3, fy - fr * 0.3, 1, fx, fy, fr);
+      g.addColorStop(0, "#ffffff");
+      g.addColorStop(0.55, "rgba(186,230,253,0.85)");
+      g.addColorStop(1, "rgba(56,189,248,0.45)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(fx, fy, fr, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (foodId === "food_gold") {
+      const g = ctx.createRadialGradient(fx - fr * 0.3, fy - fr * 0.3, 1, fx, fy, fr);
+      g.addColorStop(0, "#fef08a");
+      g.addColorStop(0.6, "#eab308");
+      g.addColorStop(1, "#854d0e");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(fx, fy, fr, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (foodId === "food_football") {
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(fx, fy, fr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#111111";
+      ctx.beginPath();
+      ctx.arc(fx, fy, fr * 0.42, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (foodId === "food_plasma") {
+      const pulse = fr * (0.85 + 0.18 * Math.sin(tick * 0.4));
+      ctx.shadowColor = "#e879f9";
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = "#f0abfc";
+      ctx.beginPath();
+      ctx.arc(fx, fy, pulse, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = snakeFoodColor;
+      ctx.beginPath();
+      ctx.arc(fx, fy, fr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // 4. SERPIENTE + SKIN + ACCESORIOS
+  const skinId = eq.skin || "";
+  const accId = eq.accessory || "";
+  snakeArr.forEach((segment, index) => {
+    const x = segment.x * gSize;
+    const y = segment.y * gSize;
+    const r = fxId === "fx_retro" ? 0 : gSize > 10 ? 4 : 1;
+
+    ctx.save();
+    if (fxId === "fx_neon") {
+      ctx.shadowColor = skinId === "skin_gold" ? "#facc15" : snakeBodyColor;
+      ctx.shadowBlur = 12;
+    }
+
+    if (skinId === "skin_gold") {
+      const g = ctx.createLinearGradient(x, y, x + gSize, y + gSize);
+      g.addColorStop(0, index === 0 ? "#fef08a" : "#fde047");
+      g.addColorStop(1, "#b45309");
+      ctx.fillStyle = g;
+    } else if (skinId === "skin_robot") {
+      ctx.fillStyle = index === 0 ? "#cbd5e1" : "#64748b";
+    } else if (skinId === "skin_ninja") {
+      ctx.fillStyle = index === 0 ? "#27272a" : "#18181b";
+    } else if (skinId === "skin_emerald") {
+      ctx.fillStyle = index === 0 ? "#34d399" : "#059669";
+    } else if (skinId === "skin_ghost") {
+      ctx.globalAlpha = index === 0 ? 0.85 : 0.48;
+      ctx.fillStyle = "#e2e8f0";
+    } else if (skinId === "skin_dragon") {
+      ctx.fillStyle = index === 0 ? "#dc2626" : index % 2 === 0 ? "#991b1b" : "#b91c1c";
+    } else {
+      ctx.fillStyle = index === 0 ? "#a5f78b" : snakeBodyColor;
+    }
+
+    ctx.beginPath();
+    ctx.roundRect(x + 1, y + 1, gSize - 2, gSize - 2, r);
+    ctx.fill();
+
+    if (skinId === "skin_robot") {
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(x + gSize * 0.35, y + gSize * 0.35, gSize * 0.3, gSize * 0.3);
+    } else if (skinId === "skin_ninja" && index === 0) {
+      ctx.fillStyle = "#ef4444";
+      ctx.fillRect(x + 1, y + gSize * 0.28, gSize - 2, Math.max(2, gSize * 0.22));
+    }
+
+    // Ojos y Accesorios en la cabeza
+    if (index === 0) {
+      let eyeX1, eyeY1, eyeX2, eyeY2;
+      const eyeOffset = gSize / 3;
+      const eyeSize = Math.max(1.3, gSize / 8);
+
+      if (dirX === 1) {
+        eyeX1 = x + gSize - eyeOffset; eyeY1 = y + eyeOffset;
+        eyeX2 = x + gSize - eyeOffset; eyeY2 = y + gSize - eyeOffset;
+      } else if (dirX === -1) {
+        eyeX1 = x + eyeOffset; eyeY1 = y + eyeOffset;
+        eyeX2 = x + eyeOffset; eyeY2 = y + gSize - eyeOffset;
+      } else if (dirY === -1) {
+        eyeX1 = x + eyeOffset; eyeY1 = y + eyeOffset;
+        eyeX2 = x + gSize - eyeOffset; eyeY2 = y + eyeOffset;
+      } else {
+        eyeX1 = x + eyeOffset; eyeY1 = y + gSize - eyeOffset;
+        eyeX2 = x + gSize - eyeOffset; eyeY2 = y + gSize - eyeOffset;
+      }
+
+      if (accId === "acc_laser") {
+        ctx.strokeStyle = "rgba(255, 45, 45, 0.85)";
+        ctx.lineWidth = Math.max(1.5, gSize * 0.1);
+        const beamLen = gSize * 3.5;
+        ctx.beginPath();
+        ctx.moveTo(eyeX1, eyeY1);
+        ctx.lineTo(eyeX1 + dirX * beamLen, eyeY1 + dirY * beamLen);
+        ctx.moveTo(eyeX2, eyeY2);
+        ctx.lineTo(eyeX2 + dirX * beamLen, eyeY2 + dirY * beamLen);
+        ctx.stroke();
+        ctx.fillStyle = "#ff2d2d";
+      } else {
+        ctx.fillStyle = "#101010";
+      }
+
+      ctx.beginPath();
+      ctx.arc(eyeX1, eyeY1, eyeSize, 0, Math.PI * 2);
+      ctx.arc(eyeX2, eyeY2, eyeSize, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (accId === "acc_glasses") {
+        ctx.fillStyle = "#09090b";
+        ctx.fillRect(x + 2, y + gSize * 0.22, gSize - 4, Math.max(3, gSize * 0.28));
+      } else if (accId === "acc_crown") {
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath();
+        ctx.moveTo(x + 3, y + 2);
+        ctx.lineTo(x + 5, y - 5);
+        ctx.lineTo(x + gSize / 2, y - 1);
+        ctx.lineTo(x + gSize - 5, y - 5);
+        ctx.lineTo(x + gSize - 3, y + 2);
+        ctx.closePath();
+        ctx.fill();
+      } else if (accId === "acc_headset") {
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x + gSize / 2, y + gSize / 2, gSize * 0.56, Math.PI, 0);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  });
+
+  // 5. EFECTOS GLOBALES DE CAPA SUPERIOR
+  if (fxId === "fx_dark" && snakeArr[0]) {
+    const hx = snakeArr[0].x * gSize + gSize / 2;
+    const hy = snakeArr[0].y * gSize + gSize / 2;
+    const fog = ctx.createRadialGradient(hx, hy, gSize * 2.2, hx, hy, gSize * 7.5);
+    fog.addColorStop(0, "rgba(0,0,0,0)");
+    fog.addColorStop(1, "rgba(0,0,0,0.92)");
+    ctx.fillStyle = fog;
+    ctx.fillRect(0, 0, w, h);
+  } else if (fxId === "fx_retro") {
+    ctx.fillStyle = "rgba(0, 0, 0, 0.18)";
+    for (let sy = 0; sy < h; sy += 4) {
+      ctx.fillRect(0, sy, w, 1);
+    }
+  } else if (fxId === "fx_vaporwave") {
+    ctx.strokeStyle = "rgba(244, 114, 182, 0.55)";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, w - 4, h - 4);
+  }
+  ctx.restore();
 }
 
 function drawSnake() {
   if (snakeCanvas.width === 0 || snakeCanvas.height === 0) return;
-
-  snakeCtx.fillStyle = "#101010";
-  snakeCtx.fillRect(0, 0, snakeCanvas.width, snakeCanvas.height);
-
-  // Cuadrícula sutil
-  snakeCtx.strokeStyle = "rgba(255, 255, 255, 0.03)";
-  snakeCtx.lineWidth = 1;
-  for (let i = 0; i <= TILE_COUNT_X; i++) {
-    snakeCtx.beginPath();
-    snakeCtx.moveTo(i * GRID_SIZE, 0);
-    snakeCtx.lineTo(i * GRID_SIZE, snakeCanvas.height);
-    snakeCtx.stroke();
-  }
-  for (let i = 0; i <= TILE_COUNT_Y; i++) {
-    snakeCtx.beginPath();
-    snakeCtx.moveTo(0, i * GRID_SIZE);
-    snakeCtx.lineTo(snakeCanvas.width, i * GRID_SIZE);
-    snakeCtx.stroke();
-  }
-
-  // Comida
-  snakeCtx.fillStyle = snakeFoodColor;
-  snakeCtx.beginPath();
-  snakeCtx.arc(
-    food.x * GRID_SIZE + GRID_SIZE / 2,
-    food.y * GRID_SIZE + GRID_SIZE / 2,
-    GRID_SIZE / 2 - 1,
-    0,
-    Math.PI * 2,
+  renderSnakeScene(
+    snakeCtx,
+    snakeCanvas.width,
+    snakeCanvas.height,
+    GRID_SIZE,
+    snake,
+    food,
+    dx,
+    dy,
+    snakeTrailHistory,
+    snakeEquippedCosmetics,
+    snakeAnimTick,
   );
-  snakeCtx.fill();
-
-  // Serpiente
-  snake.forEach((segment, index) => {
-    snakeCtx.fillStyle = index === 0 ? "#a5f78b" : snakeBodyColor;
-
-    const x = segment.x * GRID_SIZE;
-    const y = segment.y * GRID_SIZE;
-
-    // Ajustamos el radio del borde según el tamaño del cuadrado
-    const r = GRID_SIZE > 10 ? 4 : 1; // Si es muy pequeño, borde casi cuadrado
-
-    snakeCtx.beginPath();
-    snakeCtx.roundRect(x + 1, y + 1, GRID_SIZE - 2, GRID_SIZE - 2, r);
-    snakeCtx.fill();
-
-    // Ojos
-    if (index === 0) {
-      snakeCtx.fillStyle = "#101010";
-      let eyeX1, eyeY1, eyeX2, eyeY2;
-      const eyeOffset = GRID_SIZE / 3;
-      // Hacemos los ojos más pequeños si el cuadrado es pequeño
-      const eyeSize = Math.max(1, GRID_SIZE / 8);
-
-      if (dx === 1) {
-        eyeX1 = x + GRID_SIZE - eyeOffset;
-        eyeY1 = y + eyeOffset;
-        eyeX2 = x + GRID_SIZE - eyeOffset;
-        eyeY2 = y + GRID_SIZE - eyeOffset;
-      } else if (dx === -1) {
-        eyeX1 = x + eyeOffset;
-        eyeY1 = y + eyeOffset;
-        eyeX2 = x + eyeOffset;
-        eyeY2 = y + GRID_SIZE - eyeOffset;
-      } else if (dy === -1) {
-        eyeX1 = x + eyeOffset;
-        eyeY1 = y + eyeOffset;
-        eyeX2 = x + GRID_SIZE - eyeOffset;
-        eyeY2 = y + eyeOffset;
-      } else {
-        eyeX1 = x + eyeOffset;
-        eyeY1 = y + GRID_SIZE - eyeOffset;
-        eyeX2 = x + GRID_SIZE - eyeOffset;
-        eyeY2 = y + GRID_SIZE - eyeOffset;
-      }
-
-      snakeCtx.beginPath();
-      snakeCtx.arc(eyeX1, eyeY1, eyeSize, 0, Math.PI * 2);
-      snakeCtx.arc(eyeX2, eyeY2, eyeSize, 0, Math.PI * 2);
-      snakeCtx.fill();
-    }
-  });
 }
+
+function renderSnakeCosmeticsGrid() {
+  const grid = document.getElementById("snake-unlock-grid");
+  if (!grid) return;
+  const unlockedSet = new Set(snakeUnlockedCosmetics || []);
+  const items =
+    snakeCosmeticFilter === "all"
+      ? SNAKE_COSMETICS_CATALOG
+      : SNAKE_COSMETICS_CATALOG.filter((c) => c.slot === snakeCosmeticFilter);
+
+  grid.innerHTML = items
+    .map((item) => {
+      const isUnlocked = unlockedSet.has(item.id);
+      const isEquipped = snakeEquippedCosmetics[item.slot] === item.id;
+      return `
+        <button type="button" class="snake-unlock-item ${isUnlocked ? "unlocked" : "locked"} ${isEquipped ? "equipped" : ""}" data-cos-id="${item.id}" ${isUnlocked ? "" : 'title="Se desbloquea con premios de Temporada mensual"'}>
+          <div class="snake-cos-top">
+            <span class="snake-cos-slot">${item.slotLabel}</span>
+            <span class="snake-cos-rarity">${isEquipped ? "EQUIPADO" : item.rarity}</span>
+          </div>
+          <span class="ui-icon" data-iconify="${isUnlocked ? (isEquipped ? "check" : "star") : "lock"}"></span>
+          <strong class="snake-cos-name">${item.name}</strong>
+        </button>
+      `;
+    })
+    .join("");
+
+  const eqNames = Object.values(snakeEquippedCosmetics)
+    .map((id) => SNAKE_COSMETICS_CATALOG.find((c) => c.id === id)?.name)
+    .filter(Boolean);
+  const metaEl = document.getElementById("snake-preview-equipped-text");
+  if (metaEl) {
+    metaEl.textContent = eqNames.length ? eqNames.join(" · ") : "Sin aspectos equipados (estilo clásico)";
+  }
+
+  hydrateSnakeIcons(grid);
+}
+
+function startSnakeCosmeticPreview() {
+  if (snakePreviewTimer) clearInterval(snakePreviewTimer);
+  const canvas = document.getElementById("snake-cosmetic-preview");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  let pTick = 0;
+  const drawPrev = () => {
+    const optEl = document.getElementById("snake-options-screen");
+    if (!optEl || optEl.hidden) return;
+    pTick += 1;
+    const gs = 16;
+    const headX = 5 + (pTick % 16);
+    const prevSnake = [
+      { x: headX, y: 3 },
+      { x: headX - 1, y: 3 },
+      { x: headX - 2, y: 3 },
+      { x: headX - 3, y: 3 },
+      { x: headX - 4, y: 3 },
+    ];
+    const prevTrail = [
+      { x: headX - 5, y: 3, life: 0.9 },
+      { x: headX - 6, y: 3, life: 0.65 },
+      { x: headX - 7, y: 3, life: 0.4 },
+    ];
+    renderSnakeScene(ctx, canvas.width, canvas.height, gs, prevSnake, { x: 23, y: 3 }, 1, 0, prevTrail, snakeEquippedCosmetics, pTick);
+  };
+  drawPrev();
+  snakePreviewTimer = setInterval(drawPrev, 140);
+}
+
+document.getElementById("snake-cosmetic-filters")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-cos-slot]");
+  if (!btn) return;
+  snakeCosmeticFilter = btn.dataset.cosSlot || "all";
+  document.querySelectorAll("#snake-cosmetic-filters .snake-cos-filter").forEach((b) => b.classList.toggle("active", b === btn));
+  renderSnakeCosmeticsGrid();
+});
+
+document.getElementById("snake-cos-clear-btn")?.addEventListener("click", async () => {
+  snakeEquippedCosmetics = {};
+  localStorage.setItem("snakeEquippedCosmetics", "{}");
+  renderSnakeCosmeticsGrid();
+  nui("saveSnakeCosmetics", { equipped: {} }).catch(() => {});
+});
+
+document.getElementById("snake-unlock-grid")?.addEventListener("click", async (e) => {
+  const card = e.target.closest("[data-cos-id]");
+  if (!card) return;
+  const id = card.dataset.cosId;
+  const item = SNAKE_COSMETICS_CATALOG.find((c) => c.id === id);
+  if (!item) return;
+  if (!snakeUnlockedCosmetics.includes(id)) {
+    showNotification({
+      appName: "Víbora · Temporada",
+      icon: "lock",
+      title: item.name,
+      message: "Se desbloquea al finalizar el mes según tu puesto en el Ranking Mensual.",
+    });
+    return;
+  }
+  if (snakeEquippedCosmetics[item.slot] === id) {
+    delete snakeEquippedCosmetics[item.slot];
+  } else {
+    snakeEquippedCosmetics[item.slot] = id;
+  }
+  localStorage.setItem("snakeEquippedCosmetics", JSON.stringify(snakeEquippedCosmetics));
+  renderSnakeCosmeticsGrid();
+  nui("saveSnakeCosmetics", { equipped: snakeEquippedCosmetics }).catch(() => {});
+});
 
 function gameOver() {
   clearInterval(window.snakeInterval);
@@ -837,10 +1118,16 @@ const snakeOptionsScreen = document.getElementById("snake-options-screen");
 document.getElementById("snake-btn-options")?.addEventListener("click", () => {
   document.getElementById("snake-logo-screen").hidden = true;
   snakeOptionsScreen.hidden = false;
+  renderSnakeCosmeticsGrid();
+  startSnakeCosmeticPreview();
   hydrateSnakeIcons(snakeOptionsScreen);
 });
 
 document.getElementById("snake-btn-back-options")?.addEventListener("click", () => {
+  if (snakePreviewTimer) {
+    clearInterval(snakePreviewTimer);
+    snakePreviewTimer = null;
+  }
   snakeOptionsScreen.hidden = true;
   document.getElementById("snake-logo-screen").hidden = false;
   hydrateSnakeIcons(snakeLogoScreen);
@@ -850,6 +1137,8 @@ document.getElementById("snake-btn-go-options")?.addEventListener("click", () =>
   if (window.snakeInterval) clearInterval(window.snakeInterval);
   document.getElementById("snake-game-screen").hidden = true;
   snakeOptionsScreen.hidden = false;
+  renderSnakeCosmeticsGrid();
+  startSnakeCosmeticPreview();
   hydrateSnakeIcons(snakeOptionsScreen);
 });
 
@@ -901,6 +1190,7 @@ if (foodColorGroup) {
         .querySelectorAll(".snake-color-btn")
         .forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
+      snakeFoodColor = btn.dataset.color;
       localStorage.setItem("snakeFoodColor", btn.dataset.color);
     });
   });
@@ -914,6 +1204,7 @@ if (snakeColorGroup) {
         .querySelectorAll(".snake-color-btn")
         .forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
+      snakeBodyColor = btn.dataset.color;
       localStorage.setItem("snakeBodyColor", btn.dataset.color);
     });
   });
@@ -1031,52 +1322,89 @@ document.getElementById("snake-btn-confirm-register")?.addEventListener("click",
   }
 });
 
-// Función para pintar el ranking
+// Función para pintar el ranking mensual + temporada + premios
 function renderSnakeRanking(ranking) {
   const container = document.getElementById("snake-ranking-content");
   if (!container) return;
 
-  if (ranking.length === 0) {
-    container.innerHTML = `<div class="snake-ranking-loading">Aún no hay récords. ¡Sé el primero!</div>`;
-    return;
+  let html = "";
+  if (snakeSeasonInfo) {
+    html += `
+      <div class="snake-season-banner">
+        <div class="snake-season-top">
+          <span>TEMPORADA ${snakeSeasonInfo.label.toUpperCase()}</span>
+          <strong>Reseteo en ${snakeSeasonInfo.daysLeft}d</strong>
+        </div>
+        <div class="snake-season-prizes">
+          <span>1.º $15k + 3 asp.</span>
+          <span>2.º $10k + 3 asp.</span>
+          <span>3.º $5k + 2 asp.</span>
+        </div>
+      </div>
+    `;
   }
 
-  let html = "";
-  ranking.forEach((player, index) => {
-    const pos = index + 1;
-    let medal = `<span class="snake-rank-position">${pos}</span>`;
-    let itemClass = "";
-
-    // Usamos window.iconifySvg en lugar de emojis
-    if (pos === 1) {
-      medal = `<span class="snake-rank-medal">${window.iconifySvg("at-icons:medal-1st", "ui-icon")}</span>`;
-      itemClass = "is-top-1";
-    } else if (pos === 2) {
-      medal = `<span class="snake-rank-medal">${window.iconifySvg("at-icons:medal-2nd", "ui-icon")}</span>`;
-      itemClass = "is-top-2";
-    } else if (pos === 3) {
-      medal = `<span class="snake-rank-medal">${window.iconifySvg("at-icons:medal-3rd", "ui-icon")}</span>`;
-      itemClass = "is-top-3";
-    }
-
-    // Formatear tiempo si lo tuvieras
-    const timePlayed = player.time_played ? `${player.time_played} min` : "--";
-
+  if (snakePendingRewards) {
+    const names = (snakePendingRewards.items || [])
+      .map((id) => SNAKE_COSMETICS_CATALOG.find((c) => c.id === id)?.name || id)
+      .join(", ");
     html += `
-        <div class="snake-rank-item ${itemClass}">
-          <div class="snake-rank-left">
-            ${medal}
-            <span class="snake-rank-name">${player.username}</span>
-          </div>
-          <div class="snake-rank-right">
-            <span class="snake-rank-score">${player.max_score} pts</span>
-            <span class="snake-rank-time">${timePlayed}</span>
-          </div>
-        </div>
-      `;
-  });
+      <div class="snake-reward-claim-box" id="snake-reward-claim-box">
+        <strong>¡Premio Temporada ${snakePendingRewards.seasonKey} (TOP ${snakePendingRewards.rank})!</strong>
+        <span>${snakePendingRewards.cashPrize > 0 ? `+$${snakePendingRewards.cashPrize.toLocaleString("es-ES")} banco · ` : ""}${names || "Aspectos desbloqueados"}</span>
+        <button type="button" class="snake-btn-play" id="snake-claim-reward-btn" style="padding:5px 10px;font-size:11px;margin-top:6px;">Reclamar premio</button>
+      </div>
+    `;
+  }
 
-  container.innerHTML = html;
+  if (ranking.length === 0) {
+    container.innerHTML = html + `<div class="snake-ranking-loading">Aún no hay récords este mes. ¡Sé el primero!</div>`;
+  } else {
+    ranking.forEach((player, index) => {
+      const pos = index + 1;
+      let medal = `<span class="snake-rank-position">${pos}</span>`;
+      let itemClass = "";
+
+      if (pos === 1) {
+        medal = `<span class="snake-rank-medal">${window.iconifySvg("at-icons:medal-1st", "ui-icon")}</span>`;
+        itemClass = "is-top-1";
+      } else if (pos === 2) {
+        medal = `<span class="snake-rank-medal">${window.iconifySvg("at-icons:medal-2nd", "ui-icon")}</span>`;
+        itemClass = "is-top-2";
+      } else if (pos === 3) {
+        medal = `<span class="snake-rank-medal">${window.iconifySvg("at-icons:medal-3rd", "ui-icon")}</span>`;
+        itemClass = "is-top-3";
+      }
+
+      const timePlayed = player.time_played ? `${player.time_played} min` : "--";
+
+      html += `
+          <div class="snake-rank-item ${itemClass}">
+            <div class="snake-rank-left">
+              ${medal}
+              <span class="snake-rank-name">${player.username}</span>
+            </div>
+            <div class="snake-rank-right">
+              <span class="snake-rank-score">${player.max_score} pts</span>
+              <span class="snake-rank-time">${timePlayed}</span>
+            </div>
+          </div>
+        `;
+    });
+    container.innerHTML = html;
+  }
+
+  document.getElementById("snake-claim-reward-btn")?.addEventListener("click", async () => {
+    const res = await nui("claimSnakeRewards", {});
+    snakePendingRewards = null;
+    document.getElementById("snake-reward-claim-box")?.remove();
+    showNotification({
+      appName: "Víbora · Temporada",
+      icon: "trophy",
+      title: "Premios reclamados",
+      message: res?.cashPaid > 0 ? `Recibiste $${res.cashPaid.toLocaleString("es-ES")} y tus nuevos aspectos en Opciones.` : "Tus nuevos aspectos ya están disponibles en Opciones.",
+    });
+  });
 }
 
 const togglePanelBtn = document.getElementById("snake-toggle-panel-btn");
@@ -1132,6 +1460,18 @@ if (togglePanelBtn) {
         snakeUser = data.user;
       } else {
         snakeUser = null;
+      }
+
+      if (data.season) {
+        snakeSeasonInfo = data.season;
+      }
+      if (data.cosmetics) {
+        if (Array.isArray(data.cosmetics.unlocked)) snakeUnlockedCosmetics = data.cosmetics.unlocked;
+        if (data.cosmetics.equipped && typeof data.cosmetics.equipped === "object") {
+          snakeEquippedCosmetics = data.cosmetics.equipped;
+          localStorage.setItem("snakeEquippedCosmetics", JSON.stringify(snakeEquippedCosmetics));
+        }
+        snakePendingRewards = data.cosmetics.pendingRewards || null;
       }
 
       // 2. Pintamos el ranking

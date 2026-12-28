@@ -414,11 +414,7 @@
         box-shadow 0.18s ease;
 }
 
-/* Spotlight al pasar el ratón */
-.gallery-groups:has(.gallery-media-card:hover) .gallery-media-card:not(:hover) {
-    opacity: 0.44;
-}
-
+/* Hover limpio sin oscurecer el resto de imágenes */
 .gallery-media-card:hover {
     opacity: 1 !important;
     z-index: 3;
@@ -2237,4 +2233,351 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+/* Popover de metadatos / información */
+.gallery-info-popover {
+    position: absolute;
+    top: 62px;
+    right: 18px;
+    z-index: 40;
+    width: 270px;
+    background: linear-gradient(180deg, #15151a 0%, #0b0b0e 100%);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 3px;
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.72);
+    overflow: hidden;
+}
+
+.gallery-info-list {
+    display: flex;
+    flex-direction: column;
+    padding: 6px 12px 10px;
+}
+
+.gallery-info-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 11px;
+}
+
+.gallery-info-row:last-child {
+    border-bottom: none;
+}
+
+.gallery-info-row span {
+    color: rgba(255, 255, 255, 0.54);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.gallery-info-row strong {
+    color: #ffffff;
+    font-weight: 700;
+    text-align: right;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ==================== POPOVERS COMPARTIR Y EDITAR EN VISOR ==================== */
+.gallery-share-popover,
+.gallery-edit-popover {
+    position: absolute;
+    top: 62px;
+    right: 18px;
+    width: 310px;
+    max-width: calc(100% - 36px);
+    z-index: 45;
+    background: #141418;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 3px;
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.78);
+    overflow: hidden;
+}
+
+.gallery-share-body,
+.gallery-edit-body {
+    padding: 11px 12px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.gallery-share-row {
+    display: flex;
+    gap: 6px;
+}
+
+.gallery-share-input {
+    flex: 1;
+    background: #0c0c10;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 2px;
+    color: #ffffff;
+    font-size: 11.5px;
+    padding: 6px 9px;
+    outline: none;
+}
+
+.gallery-share-input:focus {
+    border-color: rgba(255, 255, 255, 0.45);
+}
+
+.gallery-share-contacts {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 155px;
+    overflow-y: auto;
+}
+
+.gallery-share-contact-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 9px;
+    border-radius: 2px;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: rgba(255, 255, 255, 0.03);
+    color: #ffffff;
+    font-size: 11.5px;
+    cursor: pointer;
+    text-align: left;
+}
+
+.gallery-share-contact-btn:hover {
+    background: #ffffff;
+    color: #0a0a0d;
+}
+
+.gallery-share-contact-btn span {
+    font-size: 10px;
+    opacity: 0.65;
+}
+
+.gallery-edit-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.gallery-edit-preset {
+    height: 24px;
+    padding: 0 8px;
+    border-radius: 2px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.04);
+    color: rgba(255, 255, 255, 0.8);
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.gallery-edit-preset.active {
+    background: #ffffff;
+    color: #0a0a0d;
+    border-color: #ffffff;
+}
+
+.gallery-edit-slider-row {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.gallery-edit-slider-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.62);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+.gallery-edit-slider-row input[type="range"] {
+    width: 100%;
+    accent-color: #ffffff;
+    cursor: pointer;
+}
+
+.gallery-edit-tools-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 5px;
+}
+
+.gallery-edit-tool-btn {
+    height: 28px;
+    border-radius: 2px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.04);
+    color: #ffffff;
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.gallery-edit-tool-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.gallery-edit-save-btn {
+    width: 100%;
+    height: 32px;
+    border-radius: 2px;
+    border: 1px solid #ffffff;
+    background: #ffffff;
+    color: #0a0a0d;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.gallery-edit-save-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* ==================== INVITACIONES PENDIENTES DE CARPETAS COMPARTIDAS ==================== */
+.gallery-pending-invites-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.gallery-pending-invite-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.gallery-pending-invite-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.gallery-pending-invite-info strong {
+    font-size: 12.5px;
+    color: #ffffff;
+}
+
+.gallery-pending-invite-info span {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.62);
+}
+
+.gallery-pending-invite-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+/* ==================== EDITOR Y CORTADOR DE VÍDEO EN GALERÍA ==================== */
+.ge-video-trim-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.ge-trim-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.ge-trim-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.ge-segments-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 130px;
+  overflow-y: auto;
+}
+
+.ge-seg-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 10px;
+}
+
+.ge-seg-num {
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.65);
+  min-width: 18px;
+}
+
+.ge-seg-row label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 9.5px;
+}
+
+.ge-seg-inp {
+  width: 48px;
+  padding: 3px 5px;
+  border-radius: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(8, 8, 12, 0.9);
+  color: #ffffff;
+  font-size: 10px;
+}
+
+.ge-seg-dur {
+  margin-left: auto;
+  font-weight: 800;
+  color: #ffffff;
+  min-width: 32px;
+  text-align: right;
+}
+
+.ge-seg-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+  font-size: 10px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.ge-seg-btn:hover {
+  background: #ffffff;
+  color: #0a0a0d;
 }

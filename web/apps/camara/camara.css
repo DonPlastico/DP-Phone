@@ -689,3 +689,286 @@ body.camera-dragging * {
     place-items: center;
     cursor: pointer;
 }
+
+/* ==================== SELECTOR UNIVERSAL DE GALERÍA Y URL ==================== */
+.dp-uni-media-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(6, 7, 9, 0.82);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.dp-uni-media-overlay[hidden] {
+    display: none !important;
+}
+
+.dp-uni-media-card {
+    width: min(680px, 100%);
+    max-height: 82%;
+    background: #101216;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 6px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+}
+
+.dp-uni-media-card.is-narrow {
+    width: min(460px, 100%);
+}
+
+.dp-uni-media-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    background: #14171c;
+}
+
+.dp-uni-media-head h3 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    color: #f4f4f5;
+    letter-spacing: 0.02em;
+}
+
+.dp-uni-media-close {
+    height: 28px;
+    padding: 0 11px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: #1a1d24;
+    color: #e4e4e7;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.dp-uni-media-close:hover {
+    background: #252932;
+    color: #ffffff;
+}
+
+.dp-uni-media-body {
+    padding: 14px;
+    overflow-y: auto;
+    flex: 1;
+    min-height: 0;
+}
+
+.dp-uni-media-empty {
+    padding: 28px 12px;
+    text-align: center;
+    color: #8e94a0;
+    font-size: 12px;
+}
+
+.dp-uni-gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+    gap: 8px;
+}
+
+.dp-uni-gallery-item {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 4px;
+    background: #0b0d10;
+    overflow: hidden;
+    cursor: pointer;
+    transition: border-color 0.14s ease, transform 0.14s ease;
+}
+
+.dp-uni-gallery-item:hover {
+    border-color: #ffffff;
+    transform: scale(1.02);
+}
+
+.dp-uni-gallery-item img,
+.dp-uni-gallery-item video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.dp-uni-vid-tag {
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    padding: 2px 5px;
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+
+.dp-uni-url-body {
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.dp-uni-url-input {
+    width: 100%;
+    height: 36px;
+    padding: 0 11px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: #0b0d10;
+    color: #f4f4f5;
+    font: inherit;
+    font-size: 12px;
+    outline: none;
+    box-sizing: border-box;
+}
+
+.dp-uni-url-input:focus {
+    border-color: rgba(255, 255, 255, 0.45);
+}
+
+.dp-uni-url-preview {
+    width: 100%;
+    max-height: 220px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: #07080a;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px;
+    box-sizing: border-box;
+}
+
+.dp-uni-url-preview img,
+.dp-uni-url-preview video {
+    max-width: 100%;
+    max-height: 204px;
+    object-fit: contain;
+    display: block;
+}
+
+.dp-uni-url-error {
+    color: #f87171;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.dp-uni-url-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 4px;
+}
+
+.dp-uni-url-submit {
+    height: 28px;
+    padding: 0 13px;
+    border-radius: 4px;
+    border: 1px solid #f4f4f5;
+    background: #f4f4f5;
+    color: #0b0d10;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.dp-uni-url-submit:hover {
+    background: #ffffff;
+}
+
+.dp-uni-vo-btn {
+    height: 28px;
+    padding: 0 9px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: #171a20;
+    color: #d4d4d8;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+}
+
+.dp-uni-vo-btn.active {
+    background: #f4f4f5;
+    border-color: #f4f4f5;
+    color: #0b0d10;
+}
+
+.dp-uni-vo-ring {
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    border: 1.5px dashed currentColor;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+/* Botones inline compactos reutilizables (Galería / Cámara) */
+.dp-media-src-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+}
+
+.dp-media-src-row > input {
+    flex: 1;
+    min-width: 0;
+}
+
+.dp-media-src-btn {
+    height: 32px;
+    padding: 0 9px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: #191c22;
+    color: #e4e4e7;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.dp-media-src-btn:hover {
+    background: #242933;
+    border-color: rgba(255, 255, 255, 0.28);
+    color: #ffffff;
+}
+
+.dp-media-src-btn .ui-icon,
+.dp-media-src-btn svg {
+    width: 13px;
+    height: 13px;
+}
