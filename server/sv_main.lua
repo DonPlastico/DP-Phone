@@ -6692,6 +6692,32 @@ local function bankGetPlayerAccounts(Player)
         }
     }
 
+    local isJobMaxRank = false
+    if job and job.name and QBCore.Shared.Jobs and QBCore.Shared.Jobs[job.name] and type(QBCore.Shared.Jobs[job.name].grades) == 'table' then
+        local maxG = -1
+        for gk in pairs(QBCore.Shared.Jobs[job.name].grades) do
+            local n = tonumber(gk)
+            if n and n > maxG then maxG = n end
+        end
+        local curG = tonumber(job.grade and job.grade.level) or 0
+        isJobMaxRank = (maxG >= 0 and curG >= maxG) or (maxG < 0 and job.isboss == true)
+    else
+        isJobMaxRank = job and job.isboss == true
+    end
+
+    local isGangMaxRank = false
+    if gang and gang.name and QBCore.Shared.Gangs and QBCore.Shared.Gangs[gang.name] and type(QBCore.Shared.Gangs[gang.name].grades) == 'table' then
+        local maxG = -1
+        for gk in pairs(QBCore.Shared.Gangs[gang.name].grades) do
+            local n = tonumber(gk)
+            if n and n > maxG then maxG = n end
+        end
+        local curG = tonumber(gang.grade and gang.grade.level) or 0
+        isGangMaxRank = (maxG >= 0 and curG >= maxG) or (maxG < 0 and gang.isboss == true)
+    else
+        isGangMaxRank = gang and gang.isboss == true
+    end
+
     local rows = MySQL.query.await('SELECT id, citizenid, account_name, account_balance, account_type, users FROM bank_accounts') or {}
     local seen = { Personal = true }
     for _, r in ipairs(rows) do
@@ -6703,9 +6729,9 @@ local function bankGetPlayerAccounts(Player)
                 canAccess = true
             elseif r.users and tostring(r.users):find(cid, 1, true) then
                 canAccess = true
-            elseif aType == 'job' and name == job.name and job.isboss then
+            elseif aType == 'job' and name == job.name and isJobMaxRank then
                 canAccess = true
-            elseif aType == 'gang' and name == gang.name and gang.isboss then
+            elseif aType == 'gang' and name == gang.name and isGangMaxRank then
                 canAccess = true
             end
             if canAccess then

@@ -14,16 +14,21 @@ local PORTAL_JOBS = {
             passPrefix = 'LSPD-04',
         },
         sheriff = {
-            code = 'BSDP',
-            shortName = 'BSDP · BCSO',
+            code = 'BCSD',
+            shortName = 'BCSD · BCSO',
             fullName = "Blaine County Sheriff's Office",
             jurisdiction = 'Distrito Norte · Blaine County',
-            passPrefix = 'BSDP-04',
+            passPrefix = 'BCSD-04',
         },
-    },
-    ems = {
+        bcso = {
+            code = 'BCSD',
+            shortName = 'BCSD · BCSO',
+            fullName = "Blaine County Sheriff's Office",
+            jurisdiction = 'Distrito Norte · Blaine County',
+            passPrefix = 'BCSD-04',
+        },
         ambulance = {
-            code = 'SAED',
+            code = 'EMS',
             shortName = 'SAED · EMS',
             fullName = 'San Andreas Emergency Department',
             jurisdiction = 'Pillbox Hill Medical Center',
@@ -117,6 +122,23 @@ end
 -- CREACIÓN DE TABLAS SQL
 -- ============================================================================
 CreateThread(function()
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS dp_phone_job_divisions (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            portal VARCHAR(32) NOT NULL,
+            job_name VARCHAR(48) NOT NULL,
+            code VARCHAR(24) NOT NULL,
+            name VARCHAR(96) NOT NULL,
+            description TEXT NULL,
+            roles_json TEXT NULL,
+            permissions_json TEXT NULL,
+            is_active TINYINT(1) NOT NULL DEFAULT 1,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            UNIQUE KEY uniq_job_div_code (portal, job_name, code),
+            INDEX idx_job_div_lookup (portal, job_name)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ]])
+
     MySQL.query.await([[
         CREATE TABLE IF NOT EXISTS dp_phone_job_accounts (
             id INT AUTO_INCREMENT PRIMARY KEY,
@@ -1003,6 +1025,12 @@ local function formatAccount(row, Player)
     local isBoss = isOwnerOnline and Player.PlayerData.job and (Player.PlayerData.job.isboss == true or gradeLevel >= 3) or false
     local onDuty = isOwnerOnline and Player.PlayerData.job and (Player.PlayerData.job.onduty == true) or false
 
+    local metaNotes = safeJsonDecode(row.notes, {})
+    local prof = (type(metaNotes) == 'table' and type(metaNotes.profile) == 'table') and metaNotes.profile or {}
+    local avatarUrl = (type(prof.avatar) == 'string' and prof.avatar ~= '' and prof.avatar)
+        or (type(metaNotes) == 'table' and type(metaNotes.avatar) == 'string' and metaNotes.avatar)
+        or ''
+
     return {
         id = tonumber(row.id),
         portal = row.portal,
@@ -1014,6 +1042,17 @@ local function formatAccount(row, Player)
         division = row.division or 'General',
         internalLicenses = safeJsonDecode(row.internal_licenses_json, {}),
         notes = row.notes or '',
+        avatar = avatarUrl,
+        profile = {
+            avatar = avatarUrl,
+            callsign = tostring(prof.callsign or ''),
+            workPhone = tostring(prof.workPhone or (type(metaNotes) == 'table' and metaNotes.workPhone) or ''),
+            email = tostring(prof.email or ''),
+            specialty = tostring(prof.specialty or ''),
+            signature = tostring(prof.signature or ''),
+            bio = tostring(prof.bio or ''),
+            defaultView = tostring(prof.defaultView or 'home'),
+        },
         gradeName = gradeName,
         gradeLevel = gradeLevel,
         isBoss = isBoss,
@@ -1042,6 +1081,17 @@ local function fetchStaffList(portal, jobName)
     end
 
     local onlineByCid = {}
+    local avatarByCid = {}
+    local okAv, avRows = pcall(function()
+        return MySQL.query.await('SELECT citizenid, mugshot_front FROM dp_phone_citizen_profiles WHERE mugshot_front IS NOT NULL AND mugshot_front != ""')
+    end)
+    if okAv and type(avRows) == 'table' then
+        for _, ar in ipairs(avRows) do
+            if ar.citizenid and ar.mugshot_front and ar.mugshot_front ~= '' then
+                avatarByCid[tostring(ar.citizenid)] = tostring(ar.mugshot_front)
+            end
+        end
+    end
     for _, pId in ipairs(QBCore.Functions.GetPlayers()) do
         local p = QBCore.Functions.GetPlayer(pId)
         if p and p.PlayerData and p.PlayerData.job and p.PlayerData.job.name == jobName then
@@ -1126,6 +1176,7 @@ local function fetchStaffList(portal, jobName)
                 profStatus = metaNotes.profStatus or 'Activo',
                 hireDate = metaNotes.hireDate or '',
                 workPhone = metaNotes.workPhone or onl.phone or '',
+                avatar = avatarByCid[cid] or '',
             }
         end
     end
@@ -1151,6 +1202,7 @@ local function fetchStaffList(portal, jobName)
                 profStatus = metaNotes.profStatus or 'Activo',
                 hireDate = metaNotes.hireDate or '',
                 workPhone = metaNotes.workPhone or '',
+                avatar = avatarByCid[cid] or '',
             }
         end
     end
@@ -1242,10 +1294,35 @@ local function fetchPortalPayload(portal, jobName, accountRow, Player)
         savedBlip = Player.PlayerData.metadata['police_blip']
     end
 
+    local mdtDivisions = {}
+    local mdtTempRadios = {}
+    if GetResourceState('DP-PoliceJob') == 'started' then
+        local okDiv, divs = pcall(function() return exports['DP-PoliceJob']:GetMdtDivisions(portal, jobName) end)
+        if okDiv and type(divs) == 'table' then mdtDivisions = divs end
+    end
+    if GetResourceState('DP-Radio') == 'started' then
+        local okRad, rads = pcall(function() return exports['DP-Radio']:GetTempRadios() end)
+        if okRad and type(rads) == 'table' then mdtTempRadios = rads end
+    end
+
+    local societyBalance = 0
+    local okBank, bankRow = pcall(function()
+        return MySQL.single.await(
+            'SELECT account_balance FROM bank_accounts WHERE account_name = ? LIMIT 1',
+            { jobName }
+        )
+    end)
+    if okBank and bankRow and bankRow.account_balance ~= nil then
+        societyBalance = tonumber(bankRow.account_balance) or 0
+    end
+
     return {
         account = formatAccount(accountRow, Player),
         records = records,
         staff = staff,
+        divisions = mdtDivisions,
+        tempRadios = mdtTempRadios,
+        societyBalance = societyBalance,
         dutyStartedAt = dutyStartedAt,
         serverNow = os.time(),
         radioChannel = 'NINGUNO',
@@ -1498,6 +1575,66 @@ lib.callback.register('dp-phone:server:jobPortalChangePassword', function(src, d
     return { ok = true, displayName = nextName, toast = 'Credenciales actualizadas correctamente.' }
 end)
 
+lib.callback.register('dp-phone:server:jobPortalUpdateMyProfile', function(src, data)
+    if type(data) ~= 'table' then return { ok = false, message = 'Datos inválidos.' } end
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player or not Player.PlayerData then return { ok = false, message = 'Jugador no encontrado.' } end
+    local cid = tostring(Player.PlayerData.citizenid or '')
+    local accountId = tonumber(data.accountId) or 0
+
+    local acc = MySQL.single.await('SELECT * FROM dp_phone_job_accounts WHERE id = ? LIMIT 1', { accountId })
+    if not acc or tostring(acc.citizenid) ~= cid then
+        return { ok = false, message = 'No puedes editar un perfil que no es tuyo.' }
+    end
+
+    local nextName = trim(data.displayName)
+    if #nextName < 2 then nextName = acc.display_name end
+    nextName = nextName:sub(1, 90)
+
+    local avatar = trim(data.avatar):sub(1, 512)
+    local lowerAv = avatar:lower()
+    if lowerAv:find('%.mp4') or lowerAv:find('%.webm') or lowerAv:find('%.mov') or lowerAv:find('data:video/') then
+        return { ok = false, message = 'Solo se permiten fotografías para la foto de perfil.' }
+    end
+
+    local metaNotes = parseAccountNotes(acc.notes)
+    local workPhone = trim(data.workPhone):sub(1, 40)
+    metaNotes.workPhone = workPhone
+    metaNotes.avatar = avatar
+    metaNotes.profile = {
+        avatar = avatar,
+        callsign = trim(data.callsign):sub(1, 32),
+        workPhone = workPhone,
+        email = trim(data.email):sub(1, 90),
+        specialty = trim(data.specialty):sub(1, 120),
+        signature = trim(data.signature):sub(1, 120),
+        bio = trim(data.bio):sub(1, 500),
+        defaultView = trim(data.defaultView):sub(1, 32),
+    }
+
+    MySQL.update.await(
+        'UPDATE dp_phone_job_accounts SET display_name = ?, notes = ? WHERE id = ?',
+        { nextName, json.encode(metaNotes), acc.id }
+    )
+
+    -- Sincronizar foto con la ficha ciudadana si existe
+    if avatar ~= '' then
+        pcall(function()
+            MySQL.update.await(
+                'UPDATE dp_phone_citizen_profiles SET mugshot_front = ? WHERE citizenid = ?',
+                { avatar, cid }
+            )
+        end)
+    end
+
+    return {
+        ok = true,
+        displayName = nextName,
+        profile = metaNotes.profile,
+        toast = 'Perfil actualizado correctamente.',
+    }
+end)
+
 lib.callback.register('dp-phone:server:jobPortalToggleDuty', function(src, data)
     local Player = QBCore.Functions.GetPlayer(src)
     if not Player or not Player.PlayerData or not Player.PlayerData.job then return { ok = false } end
@@ -1595,6 +1732,10 @@ lib.callback.register('dp-phone:server:jobPortalDeleteRecord', function(src, dat
     if not row then return { ok = false, message = 'Registro no encontrado en tu cuerpo.' } end
     if row.category == 'report' and not isBoss and tostring(row.author_cid or '') ~= cid then
         return { ok = false, message = 'Solo el autor del informe o el Jefe del cuerpo pueden eliminarlo.' }
+    end
+    local gradeLevel = Player and Player.PlayerData and Player.PlayerData.job and Player.PlayerData.job.grade and tonumber(Player.PlayerData.job.grade.level) or 0
+    if row.category == 'decoration' and not (isBoss or gradeLevel >= 10) then
+        return { ok = false, message = 'Solo los rangos más altos pueden revocar condecoraciones.' }
     end
 
     MySQL.query.await('DELETE FROM dp_phone_job_records WHERE id = ? AND job_name = ?', { id, jobName })
@@ -2647,450 +2788,6 @@ lib.callback.register('dp-phone:server:getMyLicenses', function(src)
     }
 end)
 
--- ============================================================================
--- ANUNCIOS DEPARTAMENTALES (CREAR CON FORMATO + FIJAR + LECTURA POR AGENTE)
--- ============================================================================
-local function isAnnouncementCommand(Player)
-    if not Player or not Player.PlayerData or not Player.PlayerData.job then return false end
-    local job = Player.PlayerData.job
-    if job.isboss then return true end
-    local gLevel = tonumber(job.grade and job.grade.level) or 0
-    if gLevel >= 10 then return true end
-    local gName = tostring(job.grade and job.grade.name or ''):lower()
-    if gName:find('teniente') or gName:find('capit') or gName:find('comand') or gName:find('comis') or gName:find('jefe') or gName:find('sheriff') then
-        return true
-    end
-    return false
-end
-
-lib.callback.register('dp-phone:server:jobPortalSaveAnnouncement', function(src, data)
-    if type(data) ~= 'table' then return { ok = false, message = 'Datos inválidos.' } end
-    local Player = QBCore.Functions.GetPlayer(src)
-    if not Player or not Player.PlayerData then return { ok = false, message = 'Jugador no encontrado.' } end
-    if not isAnnouncementCommand(Player) then
-        return { ok = false, message = 'Solo rangos de Teniente o superior pueden publicar comunicados.' }
-    end
-
-    local portal = trim(data.portal)
-    local jobName = trim(data.jobName)
-    local title = trim(data.title):sub(1, 180)
-    local body = tostring(data.body or ''):sub(1, 8000)
-    local deptTag = trim(data.deptTag):sub(1, 48)
-    local layout = data.layout == 'wide' and 'wide' or 'grid'
-    local pinned = data.pinned == true
-    local tags = type(data.tags) == 'table' and data.tags or {}
-
-    if title == '' or trim(body) == '' then
-        return { ok = false, message = 'Completa el título y el contenido del anuncio.' }
-    end
-
-    local ci = Player.PlayerData.charinfo or {}
-    local authorName = trim((ci.firstname or '') .. ' ' .. (ci.lastname or ''))
-    if authorName == '' then authorName = Player.PlayerData.citizenid or 'Mando' end
-
-    local meta = {
-        pinned = pinned,
-        layout = pinned and 'wide' or layout,
-        tags = tags,
-        deptTag = deptTag ~= '' and deptTag or 'LSPD · COMUNICADO',
-        readBy = {},
-    }
-
-    local id = MySQL.insert.await([[
-        INSERT INTO dp_phone_job_records
-            (portal, job_name, category, title, subtitle, body, status, meta_json, author_cid, author_name)
-        VALUES (?, ?, 'announcement', ?, ?, ?, ?, ?, ?, ?)
-    ]], {
-        portal ~= '' and portal or 'mdt',
-        jobName ~= '' and jobName or 'police',
-        title,
-        meta.deptTag,
-        body,
-        pinned and 'fijado' or 'activo',
-        json.encode(meta),
-        Player.PlayerData.citizenid or '',
-        authorName,
-    })
-
-    return { ok = true, id = id }
-end)
-
-lib.callback.register('dp-phone:server:jobPortalTogglePinAnnouncement', function(src, data)
-    if type(data) ~= 'table' then return { ok = false } end
-    local Player = QBCore.Functions.GetPlayer(src)
-    if not isAnnouncementCommand(Player) then
-        return { ok = false, message = 'Solo rangos de Teniente o superior pueden fijar anuncios.' }
-    end
-    local id = tonumber(data.id) or 0
-    if id <= 0 then return { ok = false } end
-
-    local row = MySQL.single.await(
-        "SELECT id, meta_json, status FROM dp_phone_job_records WHERE id = ? AND category = 'announcement' LIMIT 1",
-        { id }
-    )
-    if not row then return { ok = false } end
-
-    local meta = safeJsonDecode(row.meta_json, {})
-    local nextPinned = not (meta.pinned == true or row.status == 'fijado')
-    meta.pinned = nextPinned
-    if nextPinned then meta.layout = 'wide' end
-
-    MySQL.update.await(
-        'UPDATE dp_phone_job_records SET status = ?, meta_json = ? WHERE id = ?',
-        { nextPinned and 'fijado' or 'activo', json.encode(meta), id }
-    )
-    return { ok = true, pinned = nextPinned }
-end)
-
-lib.callback.register('dp-phone:server:jobPortalToggleAnnouncementRead', function(src, data)
-    if type(data) ~= 'table' then return { ok = false } end
-    local Player = QBCore.Functions.GetPlayer(src)
-    if not Player or not Player.PlayerData then return { ok = false } end
-    local id = tonumber(data.id) or 0
-    if id <= 0 then return { ok = false } end
-
-    local row = MySQL.single.await(
-        "SELECT id, meta_json FROM dp_phone_job_records WHERE id = ? AND category = 'announcement' LIMIT 1",
-        { id }
-    )
-    if not row then return { ok = false } end
-
-    local cid = tostring(Player.PlayerData.citizenid or '')
-    local ci = Player.PlayerData.charinfo or {}
-    local fullName = trim((ci.firstname or '') .. ' ' .. (ci.lastname or ''))
-    if fullName == '' then fullName = cid end
-    local gradeName = (Player.PlayerData.job and Player.PlayerData.job.grade and Player.PlayerData.job.grade.name) or 'Agente'
-
-    local meta = safeJsonDecode(row.meta_json, {})
-    local readBy = type(meta.readBy) == 'table' and meta.readBy or {}
-    local nextList = {}
-    local existed = false
-    for _, entry in ipairs(readBy) do
-        if type(entry) == 'table' and tostring(entry.citizenid or '') == cid then
-            existed = true
-        else
-            nextList[#nextList + 1] = entry
-        end
-    end
-
-    local isRead = false
-    if not existed then
-        isRead = true
-        nextList[#nextList + 1] = {
-            citizenid = cid,
-            name = fullName,
-            gradeName = gradeName,
-            readAt = os.date('%d/%m %H:%M'),
-        }
-    end
-
-    meta.readBy = nextList
-    MySQL.update.await('UPDATE dp_phone_job_records SET meta_json = ? WHERE id = ?', { json.encode(meta), id })
-    return { ok = true, isRead = isRead, readBy = nextList }
-end)
-
--- ============================================================================
--- BRIEFINGS DEPARTAMENTALES (ACTAS, NOTAS EN VIVO, PIZARRA Y MULTIMEDIA)
--- Solo encargados autorizados (Teniente+, Jefatura, división RTD/Comando) editan
--- ============================================================================
-local function isBriefingEditor(Player, portal)
-    if not Player or not Player.PlayerData then return false end
-    if isAnnouncementCommand(Player) then return true end
-    local cid = tostring(Player.PlayerData.citizenid or '')
-    if cid ~= '' then
-        local acc = MySQL.single.await(
-            'SELECT division, internal_licenses_json FROM dp_phone_job_accounts WHERE portal = ? AND citizenid = ? LIMIT 1',
-            { portal ~= '' and portal or 'mdt', cid }
-        )
-        if acc then
-            local div = tostring(acc.division or ''):lower()
-            if div:find('rtd') or div:find('academia') or div:find('mando') or div:find('jefatura') then
-                return true
-            end
-            local lics = safeJsonDecode(acc.internal_licenses_json, {})
-            if type(lics) == 'table' then
-                for _, l in ipairs(lics) do
-                    if tostring(l):lower():find('instructor') or tostring(l):lower():find('rtd') then
-                        return true
-                    end
-                end
-            end
-        end
-    end
-    return false
-end
-
-lib.callback.register('dp-phone:server:jobPortalSaveBriefing', function(src, data)
-    if type(data) ~= 'table' then return { ok = false, message = 'Datos inválidos.' } end
-    local Player = QBCore.Functions.GetPlayer(src)
-    if not Player or not Player.PlayerData then return { ok = false, message = 'Jugador no encontrado.' } end
-
-    local portal = trim(data.portal)
-    if portal == '' then portal = 'mdt' end
-    if not isBriefingEditor(Player, portal) then
-        return { ok = false, message = 'Solo los encargados de Briefing (Teniente+ o RTD) pueden crear o editar.' }
-    end
-
-    local id = tonumber(data.id) or 0
-    local jobName = trim(data.jobName)
-    if jobName == '' then jobName = (Player.PlayerData.job and Player.PlayerData.job.name) or 'police' end
-    local title = trim(data.title):sub(1, 180)
-    if title == '' then title = 'Briefing de Turno' end
-    local body = tostring(data.body or ''):sub(1, 16000)
-    local status = (data.status == 'finalizado') and 'finalizado' or 'en_curso'
-    local meta = type(data.meta) == 'table' and data.meta or {}
-
-    local ci = Player.PlayerData.charinfo or {}
-    local actorName = trim((ci.firstname or '') .. ' ' .. (ci.lastname or ''))
-    if actorName == '' then actorName = Player.PlayerData.citizenid or 'Encargado' end
-    local actorRank = (Player.PlayerData.job and Player.PlayerData.job.grade and Player.PlayerData.job.grade.name) or 'Agente'
-
-    meta.dateIso = trim(meta.dateIso) ~= '' and trim(meta.dateIso) or os.date('%Y-%m-%d')
-    meta.timeStr = trim(meta.timeStr) ~= '' and trim(meta.timeStr) or os.date('%H:%M')
-    meta.shiftType = trim(meta.shiftType) ~= '' and trim(meta.shiftType) or 'Turno General'
-    if trim(meta.hostName) == '' then meta.hostName = actorName end
-    if trim(meta.hostRank) == '' then meta.hostRank = actorRank end
-    meta.lastEditedBy = actorName
-    meta.lastEditedAt = os.date('%d/%m %H:%M')
-    if type(meta.notes) ~= 'table' then meta.notes = {} end
-    if type(meta.units) ~= 'table' then meta.units = {} end
-    if type(meta.media) ~= 'table' then meta.media = {} end
-
-    local subtitle = meta.dateIso .. ' ' .. meta.timeStr
-    local metaJson = json.encode(meta)
-
-    if id > 0 then
-        MySQL.update.await([[
-            UPDATE dp_phone_job_records
-            SET title = ?, subtitle = ?, body = ?, status = ?, meta_json = ?
-            WHERE id = ? AND category = 'briefing'
-        ]], { title, subtitle, body, status, metaJson, id })
-        return { ok = true, id = id }
-    else
-        local newId = MySQL.insert.await([[
-            INSERT INTO dp_phone_job_records
-                (portal, job_name, category, title, subtitle, body, status, meta_json, author_cid, author_name)
-            VALUES (?, ?, 'briefing', ?, ?, ?, ?, ?, ?, ?)
-        ]], {
-            portal,
-            jobName,
-            title,
-            subtitle,
-            body,
-            status,
-            metaJson,
-            Player.PlayerData.citizenid or '',
-            meta.hostName,
-        })
-        return { ok = true, id = newId }
-    end
-end)
-
-lib.callback.register('dp-phone:server:jobPortalDeleteBriefing', function(src, data)
-    if type(data) ~= 'table' then return { ok = false } end
-    local Player = QBCore.Functions.GetPlayer(src)
-    if not isBriefingEditor(Player, trim(data.portal)) then
-        return { ok = false, message = 'No tienes permiso para eliminar briefings.' }
-    end
-    local id = tonumber(data.id) or 0
-    if id <= 0 then return { ok = false } end
-    MySQL.query.await("DELETE FROM dp_phone_job_records WHERE id = ? AND category = 'briefing'", { id })
-    return { ok = true }
-end)
-
--- ============================================================================
--- CITAS LSPD / BSDP (ATENCIÓN CIUDADANA + CITACIONES INTERNAS DE MANDOS)
--- ============================================================================
-lib.callback.register('dp-phone:server:jobPortalSaveAppointment', function(src, data)
-    if type(data) ~= 'table' then return { ok = false, message = 'Datos inválidos.' } end
-    local Player = QBCore.Functions.GetPlayer(src)
-    if not Player or not Player.PlayerData then return { ok = false, message = 'Jugador no encontrado.' } end
-
-    local portal = trim(data.portal) ~= '' and trim(data.portal) or 'mdt'
-    local jobName = trim(data.jobName) ~= '' and trim(data.jobName) or ((Player.PlayerData.job and Player.PlayerData.job.name) or 'police')
-    local scope = data.scope == 'internal' and 'internal' or 'citizen'
-    local targetName = trim(data.targetName):sub(1, 96)
-    local targetCid = trim(data.targetCid):sub(1, 64)
-    local phone = trim(data.phone):sub(1, 32)
-    local modality = trim(data.modality):sub(1, 64)
-    local dept = trim(data.dept):sub(1, 64)
-    local appointmentStr = trim(data.appointmentStr):sub(1, 40)
-    local body = trim(data.body):sub(1, 3000)
-
-    if targetName == '' or body == '' then
-        return { ok = false, message = 'Completa el nombre y el motivo de la cita.' }
-    end
-
-    local ci = Player.PlayerData.charinfo or {}
-    local actorName = trim((ci.firstname or '') .. ' ' .. (ci.lastname or ''))
-    if actorName == '' then actorName = Player.PlayerData.citizenid or 'Agente' end
-
-    local meta = {
-        scope = scope,
-        modality = modality ~= '' and modality or 'Presencial',
-        dept = dept ~= '' and dept or 'Administrativo',
-        phone = phone ~= '' and phone or 'Sin teléfono',
-        registeredStr = os.date('%d/%m/%Y %H:%M'),
-        appointmentStr = appointmentStr,
-        handledBy = '',
-    }
-
-    local id = MySQL.insert.await([[
-        INSERT INTO dp_phone_job_records
-            (portal, job_name, category, title, subtitle, body, status, target_cid, target_name, meta_json, author_cid, author_name)
-        VALUES (?, ?, 'appointment', ?, ?, ?, 'pendiente', ?, ?, ?, ?, ?)
-    ]], {
-        portal,
-        jobName,
-        targetName,
-        meta.dept,
-        body,
-        targetCid,
-        targetName,
-        json.encode(meta),
-        Player.PlayerData.citizenid or '',
-        actorName,
-    })
-
-    return { ok = true, id = id }
-end)
-
-lib.callback.register('dp-phone:server:jobPortalUpdateAppointmentStatus', function(src, data)
-    if type(data) ~= 'table' then return { ok = false } end
-    local Player = QBCore.Functions.GetPlayer(src)
-    if not Player or not Player.PlayerData then return { ok = false } end
-    local id = tonumber(data.id) or 0
-    local nextStatus = trim(data.status)
-    if id <= 0 then return { ok = false } end
-    if nextStatus ~= 'pendiente' and nextStatus ~= 'atendida' and nextStatus ~= 'cancelada' then
-        nextStatus = 'atendida'
-    end
-
-    local row = MySQL.single.await(
-        "SELECT id, meta_json FROM dp_phone_job_records WHERE id = ? AND category = 'appointment' LIMIT 1",
-        { id }
-    )
-    if not row then return { ok = false } end
-
-    local ci = Player.PlayerData.charinfo or {}
-    local actorName = trim((ci.firstname or '') .. ' ' .. (ci.lastname or ''))
-    if actorName == '' then actorName = Player.PlayerData.citizenid or 'Agente' end
-
-    local meta = safeJsonDecode(row.meta_json, {})
-    if nextStatus == 'atendida' then
-        meta.handledBy = actorName
-        if trim(meta.appointmentStr) == '' then
-            meta.appointmentStr = os.date('%d/%m/%Y %H:%M')
-        end
-    end
-    if trim(data.appointmentStr) ~= '' then
-        meta.appointmentStr = trim(data.appointmentStr):sub(1, 40)
-    end
-
-    MySQL.update.await(
-        'UPDATE dp_phone_job_records SET status = ?, meta_json = ? WHERE id = ?',
-        { nextStatus, json.encode(meta), id }
-    )
-    return { ok = true, status = nextStatus, meta = meta }
-end)
-
--- ============================================================================
--- INFORMES POLICIALES COMPLETOS (VINCULACIONES, CARGOS, EVIDENCIAS Y ANEXOS)
--- ============================================================================
-lib.callback.register('dp-phone:server:jobPortalSaveReport', function(src, data)
-    if type(data) ~= 'table' then return { ok = false, message = 'Datos inválidos.' } end
-    local Player = QBCore.Functions.GetPlayer(src)
-    if not Player or not Player.PlayerData then return { ok = false, message = 'Jugador no encontrado.' } end
-
-    local id = tonumber(data.id) or 0
-    local portal = trim(data.portal) ~= '' and trim(data.portal) or 'mdt'
-    local jobName = (Player.PlayerData.job and Player.PlayerData.job.name) or 'police'
-    local title = trim(data.title):sub(1, 180)
-    if title == '' then title = 'Informe policial sin título' end
-    local body = tostring(data.body or ''):sub(1, 20000)
-    local status = trim(data.status)
-    if status == '' then status = 'registrado' end
-    local meta = type(data.meta) == 'table' and data.meta or {}
-
-    local ci = Player.PlayerData.charinfo or {}
-    local actorName = trim((ci.firstname or '') .. ' ' .. (ci.lastname or ''))
-    if actorName == '' then actorName = Player.PlayerData.citizenid or 'Agente' end
-
-    local isSheriff = jobName:lower():find('sheriff') or jobName:lower():find('bcso')
-    local corp = trim(meta.corp) ~= '' and trim(meta.corp) or (isSheriff and 'BCSD' or 'LSPD')
-    meta.corp = corp
-    if type(meta.tags) ~= 'table' then meta.tags = {} end
-    if type(meta.suspects) ~= 'table' then meta.suspects = {} end
-    if type(meta.vehicles) ~= 'table' then meta.vehicles = {} end
-    if type(meta.officers) ~= 'table' then meta.officers = {} end
-    if type(meta.witnesses) ~= 'table' then meta.witnesses = {} end
-    if type(meta.charges) ~= 'table' then meta.charges = {} end
-    if type(meta.evidences) ~= 'table' then meta.evidences = {} end
-    if type(meta.notes) ~= 'table' then meta.notes = {} end
-    meta.lastEditedBy = actorName
-    meta.lastEditedAt = os.date('%d/%m/%Y %H:%M')
-
-    if id > 0 then
-        local existing = MySQL.single.await("SELECT subtitle, author_cid, meta_json FROM dp_phone_job_records WHERE id = ? AND category = 'report' AND job_name = ? LIMIT 1", { id, jobName })
-        if not existing then return { ok = false, message = 'Informe no pertenece a tu cuerpo.' } end
-
-        local myCid = tostring(Player.PlayerData.citizenid or '')
-        local isBoss = Player.PlayerData.job and Player.PlayerData.job.isboss == true or false
-        local isAuthor = tostring(existing.author_cid or '') ~= '' and tostring(existing.author_cid or '') == myCid
-        local existingMeta = safeJsonDecode(existing.meta_json, {})
-        local isInvolved = false
-        if type(existingMeta.officers) == 'table' then
-            for _, off in ipairs(existingMeta.officers) do
-                if type(off) == 'table' and tostring(off.cid or '') ~= '' and tostring(off.cid or '') == myCid then
-                    isInvolved = true
-                    break
-                end
-            end
-        end
-        if not isInvolved and type(existingMeta.tacCommander) == 'table' and tostring(existingMeta.tacCommander.cid or '') ~= '' and tostring(existingMeta.tacCommander.cid or '') == myCid then
-            isInvolved = true
-        end
-
-        if not (isBoss or isAuthor or isInvolved) then
-            return { ok = false, message = 'Solo el autor, los agentes implicados o el Jefe del cuerpo pueden editar este informe.' }
-        end
-
-        local repNum = trim(meta.reportNumber) ~= '' and trim(meta.reportNumber) or existing.subtitle or (corp .. '-' .. tostring(id))
-        meta.reportNumber = repNum
-        MySQL.update.await([[
-            UPDATE dp_phone_job_records
-            SET title = ?, subtitle = ?, body = ?, status = ?, meta_json = ?
-            WHERE id = ? AND category = 'report' AND job_name = ?
-        ]], { title, repNum, body, status, json.encode(meta), id, jobName })
-        return { ok = true, id = id, reportNumber = repNum }
-    else
-        local count = MySQL.scalar.await(
-            "SELECT COUNT(*) FROM dp_phone_job_records WHERE portal = ? AND job_name = ? AND category = 'report'",
-            { portal, jobName }
-        ) or 0
-        local repNum = corp .. '-' .. tostring(tonumber(count) + 56)
-        meta.reportNumber = repNum
-        if #meta.officers == 0 then
-            meta.officers = { { name = actorName, cid = Player.PlayerData.citizenid or '' } }
-        end
-        local newId = MySQL.insert.await([[
-            INSERT INTO dp_phone_job_records
-                (portal, job_name, category, title, subtitle, body, status, meta_json, author_cid, author_name)
-            VALUES (?, ?, 'report', ?, ?, ?, ?, ?, ?, ?)
-        ]], {
-            portal,
-            jobName,
-            title,
-            repNum,
-            body,
-            status,
-            json.encode(meta),
-            Player.PlayerData.citizenid or '',
-            actorName,
-        })
-        return { ok = true, id = newId, reportNumber = repNum }
-    end
-end)
 
 lib.callback.register('dp-phone:server:jobPortalToggleInternalLicense', function(src, data)
     if type(data) ~= 'table' then return { ok = false, message = 'Datos inválidos.' } end

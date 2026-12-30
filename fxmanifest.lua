@@ -29,7 +29,10 @@ server_scripts {
 dependencies {
     'qb-core',
     'ox_lib',
-    'oxmysql'
+    'oxmysql',
+    'DP-PoliceJob',
+    'DP-Radio',
+    'qb-ambulancejob'
 }
 
 -- Ruta principal de la interfaz web del teléfono (UI)

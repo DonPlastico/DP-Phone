@@ -5098,7 +5098,6 @@ const APP_CONTAINER_IDS = {
   garage: "garage-app",
   social: "social-app",
   mdt: "mdt-app",
-  ems: "ems-app",
   mechanic: "taller-app",
   taxi: "taxi-app",
   stocks: "bawsaq-app",

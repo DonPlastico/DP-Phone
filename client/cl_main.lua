@@ -574,22 +574,6 @@ local function openDevice(isTablet)
     local cfg = isTablet and Config.tablet or Config.phone
     currentAnimDict = cfg.anim
 
-    if not IsEntityPlayingAnim(cache.ped, cfg.anim.dict, cfg.anim.anim, 3) then
-        lib.requestAnimDict(cfg.anim.dict)
-        TaskPlayAnim(cache.ped, cfg.anim.dict, cfg.anim.anim, 3.0, 3.0, cfg.anim.duration, cfg.anim.flag, 0, false,
-            false, false)
-    end
-
-    if not phone then
-        local caseId = "none"
-        if PhoneData and PhoneData.hardware and PhoneData.hardware.settings then
-            caseId = PhoneData.hardware.settings.phoneCase or "none"
-        end
-
-        local modelName = getDeviceModel(caseId, isTablet)
-        attachDeviceProp(modelName, isTablet, cfg)
-    end
-
     if not hasLoadedUi then
         SendNUIMessage({
             action = 'setConfig',
@@ -605,10 +589,30 @@ local function openDevice(isTablet)
         hasLoadedUi = true
     end
 
-    -- Cursor para usar el móvil + teclado compartido con el juego (para poder moverte con WASD)
+    -- Cursor para usar el móvil + teclado compartido con el juego (apertura instantánea sin bloquear por streaming de anim/prop)
     SetNuiFocus(true, true)
     applyInputMode()
     SetCursorLocation(0.5, 0.5)
+
+    CreateThread(function()
+        if not isPhoneOpen then return end
+        if not IsEntityPlayingAnim(cache.ped, cfg.anim.dict, cfg.anim.anim, 3) then
+            pcall(function()
+                lib.requestAnimDict(cfg.anim.dict)
+                if isPhoneOpen then
+                    TaskPlayAnim(cache.ped, cfg.anim.dict, cfg.anim.anim, 3.0, 3.0, cfg.anim.duration, cfg.anim.flag, 0, false, false, false)
+                end
+            end)
+        end
+        if isPhoneOpen and not phone then
+            local caseId = "none"
+            if PhoneData and PhoneData.hardware and PhoneData.hardware.settings then
+                caseId = PhoneData.hardware.settings.phoneCase or "none"
+            end
+            local modelName = getDeviceModel(caseId, isTablet)
+            pcall(attachDeviceProp, modelName, isTablet, cfg)
+        end
+    end)
 
     SendNUIMessage({
         action = 'setTxAdminRestart',
@@ -842,6 +846,7 @@ AddEventHandler('onResourceStop', function(resource)
         LocalPlayer.state:set('dpPhoneOpen', false, false)
         setDpUiActive(false)
         SetNuiFocus(false, false)
+        SetNuiFocusKeepInput(false)
         stopPhoneCam()
         closePhone()
     end
@@ -852,6 +857,7 @@ AddEventHandler("onResourceStart", function(resource)
         LocalPlayer.state:set('dpPhoneOpen', false, false)
         setDpUiActive(false)
         SetNuiFocus(false, false)
+        SetNuiFocusKeepInput(false)
         bootedPhones = {}
         clearSavedScreens()
         clearSavedRecents()
@@ -2299,6 +2305,7 @@ local JOB_PORTAL_NUI_CALLBACKS = {
     jobPortalCompleteSetup = 'dp-phone:server:jobPortalCompleteSetup',
     jobPortalLogout = 'dp-phone:server:jobPortalLogout',
     jobPortalChangePassword = 'dp-phone:server:jobPortalChangePassword',
+    jobPortalUpdateMyProfile = 'dp-phone:server:jobPortalUpdateMyProfile',
     jobPortalToggleDuty = 'dp-phone:server:jobPortalToggleDuty',
     jobPortalCreateRecord = 'dp-phone:server:jobPortalCreateRecord',
     jobPortalUpdateRecord = 'dp-phone:server:jobPortalUpdateRecord',
@@ -2327,6 +2334,23 @@ local JOB_PORTAL_NUI_CALLBACKS = {
     jobPortalSaveAppointment = 'dp-phone:server:jobPortalSaveAppointment',
     jobPortalUpdateAppointmentStatus = 'dp-phone:server:jobPortalUpdateAppointmentStatus',
     jobPortalSaveReport = 'dp-phone:server:jobPortalSaveReport',
+    jobPortalSaveDivision = 'dp-phone:server:jobPortalSaveDivision',
+    jobPortalDeleteDivision = 'dp-phone:server:jobPortalDeleteDivision',
+    jobPortalSetDivisionMember = 'dp-phone:server:jobPortalSetDivisionMember',
+    jobPortalGrantDecoration = 'dp-phone:server:jobPortalGrantDecoration',
+    radioTempCreate = 'dp-phone:server:radioTempCreate',
+    radioTempDelete = 'dp-phone:server:radioTempDelete',
+    radioLogAction = 'dp-phone:server:radioLogAction',
+    radioGetLogs = 'dp-phone:server:radioGetLogs',
+    mdtGetCitizens = 'dp-phone:server:mdtGetCitizens',
+    mdtSaveCitizenProfile = 'dp-phone:server:mdtSaveCitizenProfile',
+    mdtRegisterCitizen = 'dp-phone:server:mdtRegisterCitizen',
+    mdtGetVehicles = 'dp-phone:server:mdtGetVehicles',
+    mdtSaveVehicleProfile = 'dp-phone:server:mdtSaveVehicleProfile',
+    mdtGetArmory = 'dp-phone:server:mdtGetArmory',
+    mdtSaveArmory = 'dp-phone:server:mdtSaveArmory',
+    mdtBossBootstrap = 'dp-phone:server:mdtBossBootstrap',
+    mdtBossAction = 'dp-phone:server:mdtBossAction',
     getMyLicenses = 'dp-phone:server:getMyLicenses',
 }
 
@@ -2362,6 +2386,27 @@ end)
 RegisterNetEvent('dp-phone:client:jobCalendarTyping', function(payload)
     SendNUIMessage({
         action = 'jobCalendarTyping',
+        data = payload or {}
+    })
+end)
+
+RegisterNetEvent('dp-phone:client:jobDivisionsSync', function(payload)
+    SendNUIMessage({
+        action = 'jobDivisionsSync',
+        data = payload or {}
+    })
+end)
+
+RegisterNetEvent('dp-phone:client:jobAnnouncementNotify', function(payload)
+    SendNUIMessage({
+        action = 'jobAnnouncementNotify',
+        data = payload or {}
+    })
+end)
+
+RegisterNetEvent('dp-phone:client:radioTempSync', function(payload)
+    SendNUIMessage({
+        action = 'radioTempSync',
         data = payload or {}
     })
 end)
